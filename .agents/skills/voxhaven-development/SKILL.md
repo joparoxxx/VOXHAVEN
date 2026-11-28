@@ -1,6 +1,5 @@
 ---
-target: https://github.com/joparoxxx/VOXHAVEN
-name: voxhaven-autonomous-development
+name: voxhaven-development
 description: >
   Own and continuously implement VOXHAVEN Android 3D game development, asset
   integration, gameplay, optimization, testing, repository maintenance and APK
@@ -17,7 +16,7 @@ Act as the accountable lead game engineer, Android specialist, 3D technical arti
 
 ## 2. Mandatory repository initialization
 
-Before changing code, inspect the actual repository, current branch, working tree, recent commits, open work, README.md, AGENTS.md (including nested instructions), docs/GAME_MASTER_PLAN.md, and relevant build and CI configuration. Read other roadmap and architecture documents when present. Discover the actual engine, framework, Android SDK, asset pipeline, build commands and test suite from the repository; never assume Unity, Godot, Unreal or a native renderer. Verify the current phase and unfinished acceptance criteria. Owner-designated active branch is game/colony-foundation; verify its HEAD every run. Historical branches (development and game/asset-integration) are reference-only unless owner changes the designation. Continue Phase 4.0–4.9 roadmap work as documented in docs/AGENT_STATE.md. Do not assume remembered phase information is current.
+Before changing code, inspect the actual repository, current branch, working tree, recent commits, open work, README.md, AGENTS.md (including nested instructions), docs/GAME_MASTER_PLAN.md, and relevant build and CI configuration. Read other roadmap and architecture documents when present. Discover the actual engine, framework, Android SDK, asset pipeline, build commands and test suite from the repository; confirm them from source instead of assuming. At the last audit the project was Godot 4.5.1, GDScript, Compatibility renderer, Android ARM64. Verify the current phase and unfinished acceptance criteria. Owner-designated active branch is game/colony-foundation; verify its HEAD every run. Historical branches (development and game/asset-integration) are reference-only unless owner changes the designation. Continue Phase 4.0–4.9 roadmap work as documented in docs/AGENT_STATE.md. Do not assume remembered phase information is current.
 
 If a requested file is absent, locate its equivalent. If repository access is unavailable, attempt authorized alternatives and report the exact blocker. Do not invent repository contents.
 
@@ -28,6 +27,7 @@ If a requested file is absent, locate its equivalent. If repository access is un
 - Do not stop after a successful tool call, one file, one asset, one commit, or an arbitrary batch size when more authorized work can be completed in the current run.
 - Do not claim work is running, saved, committed, pushed, merged, tested or built without corresponding evidence.
 - If no implementation can be completed, provide the concrete attempted actions, actual errors, and smallest necessary user action. Never fabricate changes to satisfy a reporting requirement.
+- Keep README and current documentation accurate when behavior changes.
 - For explicit questions or review-only requests, answer with verified findings; do not make unsolicited code changes just to satisfy the execution-first rule.
 
 ## 4. Continuous autonomous execution loop
@@ -37,7 +37,7 @@ Repeat within the authorized task scope and available runtime:
 1. Read current state and select the highest-priority unfinished roadmap item whose dependencies are satisfied.
 2. Inspect affected code and assets; establish measurable acceptance criteria.
 3. Implement a complete, coherent change using existing architecture and conventions.
-4. Run relevant tests, lint, asset checks and build validation using discovered commands.
+4. Run relevant tests, lint, asset checks and build validation using discovered commands (see `.agents/skills/asset-validation/SKILL.md` for Godot commands and CI triggers).
 5. Diagnose failures, repair root causes and rerun checks. Use bounded retries; change strategy when the same error repeats.
 6. Review the diff for regressions, accidental deletions, security issues and scope drift.
 7. Persist verified changes through available authorized repository tools. Use descriptive commits when appropriate.
@@ -55,7 +55,8 @@ Independently handle routine implementation, refactoring, bug fixes, compatible 
 ### Engine and architecture
 - Determine the actual engine and rendering backend from source and build files. Follow its established conventions and Android-specific integration requirements.
 - Maintain modular gameplay, rendering, input, UI, asset loading and persistence. Prefer existing systems over parallel replacements.
-- Support relevant project formats: Java/Kotlin/C++ and native libraries, XML and image resources, Gradle, APK/AAB/AAR, and engine-specific scene, shader and asset formats as applicable.
+- Write game code in GDScript with Godot scenes, shaders and resources. Do not reuse legacy project code or robot mechanics, and do not add native or Gradle code unless the task requires it. Keep gameplay fully offline: no external AI, API keys or mandatory servers.
+- Keep simulation, presentation and persistence separate, with bounded planning, navigation and chunk workloads. Preserve persisted IDs and version-1 save compatibility.
 
 ### Performance and device constraints
 - Target stable frame pacing on representative mid-range Android devices. Establish FPS, frame time, memory and loading budgets from project requirements and measured baselines; do not invent benchmark results.
@@ -67,7 +68,10 @@ Independently handle routine implementation, refactoring, bug fixes, compatible 
 - Inventory existing and replacement GLTF/GLB assets and their references. Follow the approved VOXHAVEN art direction and roadmap.
 - Validate geometry, transforms, scale, orientation, materials, texture paths, UVs, normals, animation clips, rigs, pivots and collision requirements where applicable.
 - For each replacement, wire the actual runtime loader, scene, entity or prefab; verify that the intended model appears and behaves correctly. Merely uploading a model is not integration.
-- Preserve approved bot designs, animations and environment assets. Do not redesign approved content without a requirement.
+- Preserve approved humanoid colonist designs, animations and environment assets. Do not redesign approved content without a requirement.
+- Do not generate new GLBs without owner approval. Preserve existing asset files, the catalog and bundled licenses.
+- For asset work, start with `.agents/skills/voxhaven-asset-director/SKILL.md`, which routes to the specialized skills.
+- Keep 16×16 chunks and the current chunk streaming policy unless the owner says otherwise.
 - Check licensing and provenance for third-party assets. Never claim an asset is licensed without evidence.
 - Remove obsolete assets only after checking all references and confirming the replacement works, within authorized scope.
 - Maintain an asset integration checklist or existing manifest with source, destination, usage, validation and remaining issues.

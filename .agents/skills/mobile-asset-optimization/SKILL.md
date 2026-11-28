@@ -1,12 +1,27 @@
 ---
 name: mobile-asset-optimization
-description: Optimize voxel assets for Android.
+description: Profile or optimize VOXHAVEN assets, rendering and frame rate on Android.
 ---
 
 # mobile-asset-optimization
 
-Measure baseline frame time, draw calls, triangles and memory on representative scenes. Prefer shared meshes, atlases, batching or instancing where supported. Avoid per-frame allocations and unnecessary materials. Preserve 16×16 chunks. Test fresh and existing saves; report measured results rather than guessed FPS.
+## Target
+
+Android ARM64, Godot 4.5.1, Compatibility renderer (`gl_compatibility`), ETC2/ASTC import enabled. Goal: 30 FPS first; 60 FPS only after profiling.
+
+## Do not change without owner instruction
+
+The 16×16 chunk size and zoom-based streaming (`MIN_RADIUS = 2`, `MAX_RADIUS = 4`, `UNLOAD_BUFFER = 1`). The owner already rejected reducing the radius to gain FPS.
+
+## Method
+
+- Measure a baseline (frame time, draw calls, triangles, memory) on representative scenes, change one thing, then measure again with the same world, device and camera.
+- Use the HUD (FPS, Chunks, Queue, Mesh, Gravity/s, AI/s) to separate meshing from simulation cost.
+- Prefer shared meshes and materials, atlases, and batching or instancing where Compatibility supports it. Trees are currently individual scene instances.
+- Avoid per-frame allocations, unnecessary materials and copying `world.edits` for every chunk job; reuse the cached mesh snapshot.
+- Test both a fresh world and an existing saved world. Test the old save first; Tools → New World (Backup) archives it. Never ask the user to clear app storage.
+- Report measured results, not guessed FPS. Software rendering in CI is not a performance measurement. Without a device, mark device performance NOT RUN.
 
 ## Completion gate
 
-Report changed paths, actual checks executed, failures and remaining work. Do not modify main or unrelated gameplay systems.
+Report changed paths, checks actually executed with PASS / FAIL / NOT RUN, failures and remaining work. Keep CI results separate from physical-device results. Do not modify `main` or unrelated gameplay systems.
