@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   # Triggered only when the APK workflow itself changes.
   # Ordinary gameplay commits do not launch an APK export.
-  # QA export: static water blocks, transparent lake rendering and saved water edits (af4abf1).
+  # QA export: static water, translucent mesh and parser fix (f783aae).
   push:
     branches:
       - game/colony-foundation
