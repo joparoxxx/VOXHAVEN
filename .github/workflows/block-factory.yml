@@ -1,0 +1,26 @@
+name: Block Factory BL1
+on:
+  push:
+    branches: [game/colony-foundation]
+    paths:
+      - 'tools/block_factory/**'
+      - '.github/workflows/block-factory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.3.0
+      - run: python tools/block_factory/generate.py
+      - run: python tools/block_factory/validate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxhaven-bl1-prototypes
+          path: assets/generated_blocks/
+          if-no-files-found: error
