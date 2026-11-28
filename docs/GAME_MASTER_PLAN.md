@@ -55,3 +55,14 @@ Six approved biome directions: grasslands (grass/dirt), forest (grass/tree/wood)
 ### Gameplay and acceptance
 Mining removes blocks and yields physical resources through inventory transactions; colonists reserve jobs, navigate to reachable faces, haul drops, and update paths after terrain edits. Construction places blocks with occupancy and support checks as appropriate. Use existing KayKit Resource Bits and RPG Tools Bits for drops and equipment, Kenney Factory Kit for production lines. Test deterministic seeds, chunk seams, ore distribution, safe spawn, mining/placement, save/load round trips, collision and navigation invalidation, and mobile frame time/memory. Implement a small playable graybox before expanding world size. Integrate terrain foundation before construction and exploration roadmap stages.
 
+
+## Block library expansion roadmap — 2026-11-29
+See [Master Block Library](BLOCK_LIBRARY.md) for the detailed catalog, block states, asset standards and acceptance gates. All expansion milestones below are planned, not verified complete. Existing assets must be audited and reused first; no new GLB generation is authorized by this documentation update.
+
+- [ ] BL1 — World foundation (~60 assets): terrain, water, vegetation, basic ores; prioritize existing water asset integration and registry validation.
+- [ ] BL2 — Construction (~100): planks, bricks, walls, stairs, slabs, doors, windows, roofs.
+- [ ] BL3 — Colony and survival (~80): farming, crafting, storage, workstations and processing.
+- [ ] BL4 — Biome expansion (~100): desert, jungle, swamp, snow, mountains and underground.
+- [ ] BL5 — Decoration and advanced systems (~160): furniture, ruins, machinery, lighting and special structures.
+
+Planning target: approximately 500 base assets, excluding state/color variants. Integrate incrementally alongside the existing implementation order; preserve 16×16 horizontal chunks, chunk meshing, offline simulation and Android performance gates. Validate licensing, visual consistency, collisions, stable IDs, save compatibility and physical-device performance before marking milestones complete. Initial 30 FPS target; 60 FPS stretch.
