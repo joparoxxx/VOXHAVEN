@@ -64,7 +64,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 						continue
 					else:
 						var corners: PackedVector2Array = atlas.get(Vector2i(block,DIRS.find(d)),PackedVector2Array())
-						_append_face(vertices,normals,colors,uvs,indices,p,d,TINTS[block] if corners.size()==4 else COLORS[block],corners)
+						_append_face(vertices,normals,colors,uvs,indices,p,d,TINTS[block] if corners.size()==4 else COLORS[block],corners,false)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
