@@ -9,7 +9,7 @@ const TINTS = [Color.WHITE,Color.WHITE,Color.WHITE,Color.WHITE,Color("d6bf83"),C
 # Water geometry rides alongside the solid mesh in the same worker pass.
 const WATER_COLOR := Color(0.14,0.51,0.81,0.62)
 
-static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Array,colors: PackedColorArray,uvs: PackedVector2Array,indices: PackedInt32Array,p: Vector3i,d: Vector3i,tint: Color,uv_corners: PackedVector2Array = PackedVector2Array(),is_water: bool = false) -> void:
+static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Array,colors: PackedColorArray,uvs: PackedVector2Array,indices: PackedInt32Array,p: Vector3i,d: Vector3i,tint: Color,uv_corners: PackedVector2Array,is_water: bool) -> void:
 	var n := Vector3(d)
 	var u := Vector3.UP if d.y == 0 else Vector3.RIGHT
 	var v := n.cross(u)

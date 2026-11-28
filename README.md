@@ -122,6 +122,15 @@ The UI and multitouch input are prototypes; physical Android device testing rema
 
 The HUD shows **FPS, Chunks, Queue, Mesh, Gravity/s and AI/s**. A busy mesh queue may indicate rendering work; high gravity/AI readings indicate simulation work. The actual idle FPS impact needs testing with both the old save and a fresh world on the same phone.
 
+### Water blocks (static lakes)
+
+VOXHAVEN now includes **Water** as block ID 10 (appended after Gold, preserving all existing block IDs). Low terrain below water level **Y=22** fills with still water. Its blue semi-transparent mesh is generated alongside the 16×16 terrain chunk in one background worker pass, but is rendered separately **without collision**. The shoreline and exposed solid faces remain visible.
+
+- **Tools → Place Water** places a water voxel on a solid surface for testing or building.
+- Water is not mineable or haulable. Colonists cannot path through water or treat it as solid walking support.
+- Existing version-1 saves remain compatible. Manually placed water blocks use the existing `edits` persistence format.
+- This is a first static-water implementation: **no flowing water, swimming, drinking, water collection or fluid propagation yet**. Those systems remain future roadmap work. The 16×16 chunk size and zoom-based loading/unloading settings are unchanged.
+
 ## Compact tools and single Mine workflow
 
 The Android toolbar now keeps **Mine**, **Select**, **Tools**, **Worker**, **Job**, a **Camera ON/OFF switch**, and **Save** together, with smaller controls for depth, zoom and simulation speed. Secondary actions (**Pan, Place, Stockpile, Inspect, Cancel**) live in the Tools menu; camera reset lives in Tools → Reset Camera. Independent Dig/Chop/Chop Area buttons have been removed.

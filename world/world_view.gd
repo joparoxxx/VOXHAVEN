@@ -10,7 +10,7 @@ const StockpileView = preload("res://world/stockpile_view.gd")
 const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
-const TOOL_OPTIONS := ["Pan","Place","Stockpile","Inspect","Cancel","Reset Camera","New World (Backup)"]
+const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","New World (Backup)"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
 var colony := Colony.new()
@@ -460,6 +460,7 @@ func select_action(action: String) -> void:
 		"Pan": status.text = "Pan: drag to move the camera"
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
 		"Place": status.text = "Place: tap a surface"
+		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap any block"
 		"Cancel": status.text = "Cancel: tap a designation to remove"
 
@@ -472,7 +473,7 @@ func pick_block(screen: Vector2) -> void:
 	var hit := _ray_hit(screen)
 	if hit.is_empty():
 		return
-	var placing := action_mode == "Place" or action_mode == "Stockpile"
+	var placing := action_mode == "Place" or action_mode == "Place Water" or action_mode == "Stockpile"
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
@@ -495,6 +496,9 @@ func pick_block(screen: Vector2) -> void:
 		"Place":
 			if edit_block(p,World.Block.DIRT):
 				status.text = "Block placed"
+		"Place Water":
+			if edit_block(p,World.Block.WATER):
+				status.text = "Still water placed"
 		"Stockpile":
 			if hit.normal.y < 0.9:
 				status.text = "Choose a flat top surface for storage"
