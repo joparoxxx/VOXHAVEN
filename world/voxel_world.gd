@@ -2,7 +2,9 @@ extends RefCounted
 ## Deterministic terrain data. Coordinates are global, including negative chunks.
 const CHUNK_SIZE := 16
 const HEIGHT := 64
-enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD }
+const WATER_LEVEL := 22
+# WATER is appended, never inserted, to preserve persisted block identifiers.
+enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD, WATER }
 enum Biome { GRASSLAND, FOREST, DESERT, FROZEN, MOUNTAIN, VOLCANIC }
 var world_seed: int
 var elevation := FastNoiseLite.new()
@@ -37,7 +39,7 @@ func block_at(p: Vector3i) -> int:
 	if p.y < 0 or p.y >= HEIGHT: return Block.AIR
 	if edits.has(p): return edits[p]
 	var h := surface_at(p.x, p.z)
-	if p.y > h: return Block.AIR
+	if p.y > h: return Block.WATER if p.y <= WATER_LEVEL else Block.AIR
 	var biome := biome_at(p.x, p.z)
 	if p.y == h:
 		match biome:
@@ -55,7 +57,7 @@ func block_at(p: Vector3i) -> int:
 	return Block.DARK_STONE if p.y < 8 else Block.STONE
 
 func set_block(p: Vector3i, block: int) -> bool:
-	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.GOLD: return false
+	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.WATER: return false
 	if not edits.has(p) or int(edits[p]) != block:
 		edit_revision += 1
 	edits[p] = block
@@ -94,7 +96,7 @@ func generate_chunk(chunk: Vector2i) -> PackedByteArray:
 					continue
 				var h := column_heights[offset]
 				if y > h:
-					data[index] = Block.AIR
+					data[index] = Block.WATER if y <= WATER_LEVEL else Block.AIR
 					continue
 				var biome := column_biomes[offset]
 				if y == h:

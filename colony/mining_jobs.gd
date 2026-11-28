@@ -55,7 +55,7 @@ func is_protected(p: Vector3i) -> bool:
 func designate(p: Vector3i) -> bool:
  if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p):
   return false
- if terrain.block_at(p) == World.Block.AIR:
+ if terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
   return false
  designations[p] = 0
  return true
@@ -103,7 +103,7 @@ func reserve(c: Colonist) -> bool:
   var p: Vector3i = key
   if int(designations[p]) != 0:
    continue
-  if terrain.block_at(p) == World.Block.AIR:
+  if terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
    cancel(p)
    continue
   # Keep saved/pending jobs, but do not reserve them while occupied.
@@ -148,7 +148,7 @@ func complete(c: Colonist) -> bool:
   release(c.id)
   return false
  var block := terrain.block_at(p)
- if block == World.Block.AIR:
+ if block in [World.Block.AIR,World.Block.WATER]:
   cancel(p)
   return false
  # Last-moment guard: an occupant may have walked onto the block

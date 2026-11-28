@@ -53,6 +53,7 @@ var pending: Array[Vector2i] = []
 var focus := Vector3(8,28,8)
 var camera: Camera3D
 var material := ShaderMaterial.new()
+var water_material := StandardMaterial3D.new()
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -101,6 +102,11 @@ func _ready() -> void:
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
 	home_focus = focus
 	atlas = Atlas.build_lookup()
+	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water_material.albedo_color = Color(0.12,0.47,0.78,0.63)
+	water_material.metallic = 0.0
+	water_material.roughness = 0.24
+	water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Keep the user's Cube World pixel texture, but soften high-frequency detail
 	# and mute strong greens/browns without changing source assets or block data.
 	material.shader = preload("res://world/terrain_soft_palette.gdshader")
@@ -652,7 +658,7 @@ func _process(_delta: float) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and in_window(active_key):
-			build_chunk(active_key,Mesher.upload(arrays))
+			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays))
 		elif in_window(active_key) and not pending.has(active_key):
 			pending.append(active_key)
 	if not worker.is_started() and not pending.is_empty():
@@ -660,7 +666,8 @@ func _process(_delta: float) -> void:
 		active_revision = revision
 		var snapshot := _mesh_world_snapshot()
 		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas)) != OK:
-			build_chunk(active_key,Mesher.upload(Mesher.generate(snapshot,active_key,atlas)))
+			var generated := Mesher.generate(snapshot,active_key,atlas)
+			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated))
 	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
 		get_tree().quit(0 if chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1) else 1)
 
@@ -670,7 +677,7 @@ func in_window(key: Vector2i) -> bool:
 func _exit_tree() -> void:
 	if worker.is_started(): worker.wait_to_finish()
 
-func build_chunk(key: Vector2i, mesh: ArrayMesh) -> void:
+func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
 		chunks.erase(key)
@@ -680,6 +687,13 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh) -> void:
 	node.position = Vector3(key.x*16,0,key.y*16)
 	add_child(node)
 	if mesh.get_surface_count()>0: node.create_trimesh_collision()
+	if water_mesh != null and water_mesh.get_surface_count()>0:
+		var water_node := MeshInstance3D.new()
+		water_node.mesh = water_mesh
+		water_node.material_override = water_material
+		water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(water_node)
+		# Visual only; no collision shape or physics cost.
 	Decor.populate(world,key,node,colony.woodcut.harvested)
 	chunks[key] = node
 

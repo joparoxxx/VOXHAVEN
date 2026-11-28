@@ -21,6 +21,34 @@ func _initialize() -> void:
 	# The optimized chunk generator must match the procedural block_at
 	# reference exactly, including negative chunk coordinates and terrain edits.
 	# Performance work cannot alter seed, caves, ore, biome or the 16x16 layout.
+	# Surface water is a new appended ID; old block IDs and saves are stable.
+	ok = ok and World.Block.GOLD == 9 and World.Block.WATER == 10
+	ok = ok and World.CHUNK_SIZE == 16 and World.WATER_LEVEL < World.HEIGHT
+	var wet_x := 0
+	var wet_z := 0
+	var found_basin := false
+	for z in range(-160,161,8):
+		if found_basin: break
+		for x in range(-160,161,8):
+			if a.surface_at(x,z) < World.WATER_LEVEL:
+				wet_x = x
+				wet_z = z
+				found_basin = true
+				break
+	ok = ok and found_basin
+	if found_basin:
+		var water_cell := Vector3i(wet_x,World.WATER_LEVEL,wet_z)
+		ok = ok and a.block_at(water_cell) == World.Block.WATER
+		ok = ok and a.block_at(water_cell+Vector3i.UP) == World.Block.AIR
+		var wet_chunk := a.generate_chunk(a.chunk_of(water_cell))
+		var lx := posmod(wet_x,World.CHUNK_SIZE)
+		var lz := posmod(wet_z,World.CHUNK_SIZE)
+		var pos_idx := (World.WATER_LEVEL*World.CHUNK_SIZE+lz)*World.CHUNK_SIZE+lx
+		ok = ok and int(wet_chunk[pos_idx]) == World.Block.WATER
+		var above := Vector3i(wet_x,World.WATER_LEVEL+1,wet_z)
+		ok = ok and a.set_block(above,World.Block.WATER)
+		ok = ok and a.block_at(above) == World.Block.WATER
+		ok = ok and a.set_block(above,World.Block.AIR)
 	var mismatch := ""
 	for key in [Vector2i.ZERO,Vector2i(-1,2)]:
 		var generated := a.generate_chunk(key)
