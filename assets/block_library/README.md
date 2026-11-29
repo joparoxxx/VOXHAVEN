@@ -24,3 +24,5 @@ assets/block_library/
 Use lowercase snake_case stable IDs. Keep one canonical model per ID. Shared atlases must not be duplicated by category. Registry entries must identify model path, texture references, render pass and validation status. Keep source generation scripts under tools/block_factory. Generated staging output under assets/generated_blocks is not the canonical release library.
 
 BL1: 49 terrain and 20 liquid/ice prototypes. Binary import pending; this document establishes the layout only. Do not mark assets imported or production-ready until files exist and validation passes. No gameplay or chunk changes.
+
+BL-R3 runtime: shared/textures/bl_r3_runtime_atlas.png and shared/registries/bl_r3_runtime.json map the existing 10 non-air block IDs to 30 padded face cells. Remaining offline BL1–BL7 assets are not registered for gameplay. See tools/block_factory/pack_runtime_atlas.py; Godot and Android verification must be recorded separately.

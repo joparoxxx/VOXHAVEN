@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
-// Preserve the original Quaternius Cube World Pixel Blocks art.
+// Preserve the original VOXHAVEN BL-R3/BL3 terrain colors.
 // Linear/mipmap sampling removes aggressive pixel shimmer when zoomed out.
 uniform sampler2D terrain_texture : source_color, filter_linear_mipmap, repeat_disable;
 

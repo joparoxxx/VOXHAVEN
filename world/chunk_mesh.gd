@@ -2,8 +2,7 @@ extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const DIRS = [Vector3i(1,0,0),Vector3i(-1,0,0),Vector3i(0,1,0),Vector3i(0,-1,0),Vector3i(0,0,1),Vector3i(0,0,-1)]
 const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"),Color("d6bf83"),Color("e4eef4"),Color("45434b"),Color("b77950"),Color("a9b8c2"),Color("d8ad42")]
-# Tint reused Cube World pixels for biomes/ore materials without adding new textures.
-const TINTS = [Color.WHITE,Color.WHITE,Color.WHITE,Color.WHITE,Color("d6bf83"),Color.WHITE,Color("6b6872"),Color("d9a07b"),Color("cad5df"),Color("f6d36e")]
+# Original atlas supplies final material colors; no extra tint.
 
 # Alpha water is visual-only: never included in terrain collision meshes.
 # Water geometry rides alongside the solid mesh in the same worker pass.
@@ -59,12 +58,13 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 						neighbor = world.block_at(origin+q)
 					if block == World.Block.WATER:
 						if neighbor == World.Block.AIR:
-							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,PackedVector2Array(),true)
+							var water_corners: PackedVector2Array = atlas.get(Vector2i(block,DIRS.find(d)),PackedVector2Array())
+							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,water_corners,true)
 					elif neighbor != World.Block.AIR and neighbor != World.Block.WATER:
 						continue
 					else:
 						var corners: PackedVector2Array = atlas.get(Vector2i(block,DIRS.find(d)),PackedVector2Array())
-						_append_face(vertices,normals,colors,uvs,indices,p,d,TINTS[block] if corners.size()==4 else COLORS[block],corners,false)
+						_append_face(vertices,normals,colors,uvs,indices,p,d,Color.WHITE if corners.size()==4 else COLORS[block],corners,false)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

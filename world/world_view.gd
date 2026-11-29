@@ -102,15 +102,17 @@ func _ready() -> void:
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
 	home_focus = focus
 	atlas = Atlas.build_lookup()
+	var terrain_texture := load(Atlas.TEXTURE_PATH) as Texture2D
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_material.albedo_color = Color(0.12,0.47,0.78,0.63)
+	water_material.albedo_color = Color(1.0,1.0,1.0,0.63)
+	water_material.albedo_texture = terrain_texture
+	water_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	water_material.metallic = 0.0
 	water_material.roughness = 0.24
 	water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# Keep the user's Cube World pixel texture, but soften high-frequency detail
-	# and mute strong greens/browns without changing source assets or block data.
+	# Original textures use the existing owner-approved soft palette.
 	material.shader = preload("res://world/terrain_soft_palette.gdshader")
-	material.set_shader_parameter("terrain_texture", load(Atlas.TEXTURE_PATH) as Texture2D)
+	material.set_shader_parameter("terrain_texture", terrain_texture)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55,-35,0)
 	add_child(light)
@@ -673,7 +675,15 @@ func _process(_delta: float) -> void:
 			var generated := Mesher.generate(snapshot,active_key,atlas)
 			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated))
 	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
-		get_tree().quit(0 if chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1) else 1)
+		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
+		if smoke_ok and "--terrain-preview" in OS.get_cmdline_user_args():
+			set_process(false)
+			await RenderingServer.frame_post_draw
+			var preview := get_viewport().get_texture().get_image()
+			smoke_ok = preview != null and not preview.is_empty()
+			if smoke_ok:
+				smoke_ok = preview.save_png("res://terrain_preview.png") == OK
+		get_tree().quit(0 if smoke_ok else 1)
 
 func in_window(key: Vector2i) -> bool:
 	return absi(key.x-center_chunk.x)<=render_radius and absi(key.y-center_chunk.y)<=render_radius
