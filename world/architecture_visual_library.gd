@@ -2,7 +2,7 @@ extends RefCounted
 ## BL-R7.1: original source-derived building shapes; visual resources only.
 ## No persisted block IDs or placement rules. Main-thread lazy mesh cache.
 const Data = preload("res://world/architecture_data.gd")
-const ATLAS = preload("res://assets/block_library/shared/textures/bl_r7_architecture_atlas.png")
+const ATLAS_PATH := "res://assets/block_library/shared/textures/bl_r7_architecture_atlas.png"
 static var _cache: Dictionary = {}
 static var _material: StandardMaterial3D
 
@@ -35,8 +35,14 @@ static func mesh_for(id: String) -> ArrayMesh:
 	if _cache.has(key):
 		return _cache[key] as ArrayMesh
 	if _material == null:
+		# This library is preloaded by the autoload registry before a clean editor
+		# import has registered the PNG resource. Load only when a mesh is needed.
+		var atlas: Texture2D = load(ATLAS_PATH) as Texture2D
+		if atlas == null:
+			push_error("BL-R7 architecture atlas unavailable: " + ATLAS_PATH)
+			return null
 		_material = StandardMaterial3D.new()
-		_material.albedo_texture = ATLAS
+		_material.albedo_texture = atlas
 		_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_material.roughness = 1.0
 		_material.metallic = 0.0

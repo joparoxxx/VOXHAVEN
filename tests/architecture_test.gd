@@ -6,6 +6,10 @@ const Registry = preload("res://core/asset_registry.gd")
 func _initialize() -> void:
 	var ids: PackedStringArray = Architecture.asset_ids()
 	var ok: bool = ids.size() == 160 and Data.SHAPES.size() == 11 and Data.MATERIALS.size() == 20
+	var atlas: Texture2D = load(Architecture.ATLAS_PATH) as Texture2D
+	ok = ok and atlas != null
+	if atlas != null:
+		ok = ok and atlas.get_width() == 256 and atlas.get_height() == 256
 	var seen: Dictionary = {}
 	var shared: Material = null
 	var registry: Node = Registry.new()
@@ -46,6 +50,10 @@ func _initialize() -> void:
 			ok = ok and is_equal_approx((uv[c]-uv[a]).length()*8.0,(vertices[c]-vertices[a]).length())
 		if shared == null:
 			shared = mesh.surface_get_material(0)
+			var standard: StandardMaterial3D = shared as StandardMaterial3D
+			ok = ok and standard != null
+			if standard != null:
+				ok = ok and standard.albedo_texture == atlas
 		ok = ok and shared != null and shared == mesh.surface_get_material(0)
 		var visual: Node3D = registry.instantiate_asset(id)
 		if visual == null:
