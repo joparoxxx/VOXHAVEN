@@ -1,6 +1,7 @@
 extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const TreeVisual = preload("res://world/tree_visual_library.gd")
+const SmallVegetation = preload("res://world/small_vegetation.gd")
 # Retained Cube World scenes and scale as a visual fallback. BL-R6 meshes
 # are authored directly in block units and need no additional scale.
 const TREE_SCALE := 0.56
@@ -44,3 +45,4 @@ static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dic
 			tree.scale = Vector3.ONE * TREE_SCALE
 		parent.add_child(tree)
 		tree.position = Vector3(p)-parent.position+Vector3(0.5,0,0.5)
+	SmallVegetation.populate(world,key,parent)

@@ -1,0 +1,413 @@
+{
+  "version": 1,
+  "source_archive": "VOXHAVEN_BL2_Remastered.zip",
+  "source_sha256": "a53ddefa9c3562ec4c109513d6a63aaa80129362c9c1a459c25ffe44d5a39155",
+  "atlas": "bl_r6_small_vegetation.png",
+  "atlas_size": 128,
+  "assets": [
+    {
+      "id": "oak_sapling",
+      "source": "vegetation/models/oak/oak_sapling.glb",
+      "source_sha256": "eba1acd39c8485e4c413344effd682ce6d79f989cf3b0793e67fed6ee7221a5e",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "birch_sapling",
+      "source": "vegetation/models/birch/birch_sapling.glb",
+      "source_sha256": "69f3ebba634a99f110f8c975c008941bd8d40c730e891603c6cd62cb8a81d93d",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "spruce_sapling",
+      "source": "vegetation/models/spruce/spruce_sapling.glb",
+      "source_sha256": "e5a5243e48620bf6e871174742ae94cbff7b932c1408ba9213daa76924df922b",
+      "triangles": 44,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "dark_oak_sapling",
+      "source": "vegetation/models/dark_oak/dark_oak_sapling.glb",
+      "source_sha256": "570a4152a2459f1a040c1d161ff31f299b38f2c0df45b5f08ee3b67b4d501972",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "jungle_sapling",
+      "source": "vegetation/models/jungle/jungle_sapling.glb",
+      "source_sha256": "42c95ce076d0d80451b220c7f3e6bb90cbe074a6bb0174396c56254519e9eb71",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "acacia_sapling",
+      "source": "vegetation/models/acacia/acacia_sapling.glb",
+      "source_sha256": "6ceb585f14b02ea04aa2aa685438d69a0bdc70ef9c3b2f1b8c49982d2f975a72",
+      "triangles": 60,
+      "bounds": [
+        [
+          -0.375,
+          0.0,
+          -0.25
+        ],
+        [
+          0.4375,
+          0.8125,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "cherry_blossom_sapling",
+      "source": "vegetation/models/cherry_blossom/cherry_blossom_sapling.glb",
+      "source_sha256": "4d51a6dc85ad777f2bcb124b52207050b8a67d7b968473279f2137ddf9e7e97d",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "mangrove_sapling",
+      "source": "vegetation/models/mangrove/mangrove_sapling.glb",
+      "source_sha256": "8b3fdee8f63db8e7c4a91a67093470dd72ff45e5d529bed82abd9ee099b58ff1",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "willow_sapling",
+      "source": "vegetation/models/willow/willow_sapling.glb",
+      "source_sha256": "324daccd8a9c0bd643a4844d7d6f20eeca10095aa45bef43d8e719372f62535a",
+      "triangles": 42,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        [
+          0.25,
+          1.0,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "palm_sapling",
+      "source": "vegetation/models/palm/palm_sapling.glb",
+      "source_sha256": "0ef30d08f0173e7419ad751cd6fe638b16e44c92f45233d3dd3f4a404a598e82",
+      "triangles": 60,
+      "bounds": [
+        [
+          -0.375,
+          0.0,
+          -0.25
+        ],
+        [
+          0.4375,
+          0.8125,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "leafy_bush",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 52,
+      "bounds": [
+        [
+          -0.375,
+          0.0,
+          -0.25
+        ],
+        [
+          0.375,
+          0.625,
+          0.25
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "berry_bush",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 44,
+      "bounds": [
+        [
+          -0.3125,
+          0.0,
+          -0.3125
+        ],
+        [
+          0.3125,
+          0.5625,
+          0.3125
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "wildflower_red",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 80,
+      "bounds": [
+        [
+          -0.1875,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.25,
+          0.625,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "wildflower_gold",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 80,
+      "bounds": [
+        [
+          -0.1875,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.25,
+          0.75,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "wildflower_white",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 80,
+      "bounds": [
+        [
+          -0.1875,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.25,
+          0.625,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "wildflower_blue",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 80,
+      "bounds": [
+        [
+          -0.1875,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.25,
+          0.75,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "forest_fern",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 100,
+      "bounds": [
+        [
+          -0.3125,
+          0.0,
+          -0.3125
+        ],
+        [
+          0.3125,
+          0.625,
+          0.3125
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "meadow_grass",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 36,
+      "bounds": [
+        [
+          -0.25,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.25,
+          0.5,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    },
+    {
+      "id": "tall_grass",
+      "source": "original procedural design",
+      "source_sha256": null,
+      "triangles": 36,
+      "bounds": [
+        [
+          -0.1875,
+          0.0,
+          -0.1875
+        ],
+        [
+          0.1875,
+          0.75,
+          0.1875
+        ]
+      ],
+      "author": "VOXHAVEN procedural generator",
+      "license": "owner review pending",
+      "status": "offline_validated"
+    }
+  ],
+  "limitations": [
+    "Visual only; no plant growth, harvesting or collision",
+    "Approximate texel density",
+    "Godot/device verification pending"
+  ]
+}
