@@ -53,7 +53,7 @@ var pending: Array[Vector2i] = []
 var focus := Vector3(8,28,8)
 var camera: Camera3D
 var material := ShaderMaterial.new()
-var water_material := StandardMaterial3D.new()
+var water_material := ShaderMaterial.new()
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -103,13 +103,7 @@ func _ready() -> void:
 	home_focus = focus
 	atlas = Atlas.build_lookup()
 	var terrain_texture := load(Atlas.TEXTURE_PATH) as Texture2D
-	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_material.albedo_color = Color(1.0,1.0,1.0,0.63)
-	water_material.albedo_texture = terrain_texture
-	water_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	water_material.metallic = 0.0
-	water_material.roughness = 0.24
-	water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water_material.shader = preload("res://world/water_surface.gdshader")
 	# Original textures use the existing owner-approved soft palette.
 	material.shader = preload("res://world/terrain_soft_palette.gdshader")
 	material.set_shader_parameter("terrain_texture", terrain_texture)

@@ -7,9 +7,33 @@ const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"
 
 # Alpha water is visual-only: never included in terrain collision meshes.
 # Water geometry rides alongside the solid mesh in the same worker pass.
-const WATER_COLOR := Color(0.14,0.51,0.81,0.62)
+# Water vertex red channel carries the shoreline mask, not a material tint.
+const WATER_COLOR := Color(0.0,0.0,0.0,1.0)
 
-static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Array,colors: PackedColorArray,uvs: PackedVector2Array,indices: PackedInt32Array,p: Vector3i,d: Vector3i,tint: Color,uv_corners: PackedVector2Array,is_water: bool) -> void:
+static func _sample_block(world: World, data: PackedByteArray, origin: Vector3i, q: Vector3i) -> int:
+	if q.x >= 0 and q.x < World.CHUNK_SIZE and q.z >= 0 and q.z < World.CHUNK_SIZE and q.y >= 0 and q.y < World.HEIGHT:
+		return int(data[(q.y*World.CHUNK_SIZE+q.z)*World.CHUNK_SIZE+q.x])
+	return world.block_at(origin+q)
+
+static func water_shore_at_corner(world: World, data: PackedByteArray, origin: Vector3i, corner: Vector3i) -> float:
+	# All four cells around a world-space corner agree, even across chunk seams.
+	for dz in [-1,0]:
+		for dx in [-1,0]:
+			var block := _sample_block(world,data,origin,corner+Vector3i(dx,0,dz))
+			if block != World.Block.AIR and block != World.Block.WATER:
+				return 1.0
+	return 0.0
+
+static func water_top_shore(world: World, data: PackedByteArray, origin: Vector3i, p: Vector3i) -> PackedFloat32Array:
+	# Matches the +Y face order in _append_face: x-/z+, x+/z+, x+/z-, x-/z-.
+	return PackedFloat32Array([
+		water_shore_at_corner(world,data,origin,p+Vector3i(0,0,1)),
+		water_shore_at_corner(world,data,origin,p+Vector3i(1,0,1)),
+		water_shore_at_corner(world,data,origin,p+Vector3i(1,0,0)),
+		water_shore_at_corner(world,data,origin,p)
+	])
+
+static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Array,colors: PackedColorArray,uvs: PackedVector2Array,indices: PackedInt32Array,p: Vector3i,d: Vector3i,tint: Color,uv_corners: PackedVector2Array,is_water: bool,lower_water: bool = true,shore: PackedFloat32Array = PackedFloat32Array()) -> void:
 	var n := Vector3(d)
 	var u := Vector3.UP if d.y == 0 else Vector3.RIGHT
 	var v := n.cross(u)
@@ -18,11 +42,11 @@ static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Arra
 	var base := vertices.size()
 	for i in 4:
 		var vertex: Vector3 = points[i]
-		if is_water and vertex.y > float(p.y)+0.5:
+		if is_water and lower_water and vertex.y > float(p.y)+0.5:
 			vertex.y -= 0.12
 		vertices.append(vertex)
 		normals.append(n)
-		colors.append(tint)
+		colors.append(Color(shore[i],0.0,0.0,1.0) if shore.size() == 4 else tint)
 		uvs.append(uv_corners[i] if uv_corners.size()==4 else Vector2.ZERO)
 	for idx in [0,2,1,0,3,2]:
 		indices.append(base+idx)
@@ -62,7 +86,13 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 					if block == World.Block.WATER:
 						if neighbor == World.Block.AIR:
 							var water_corners: PackedVector2Array = atlas.get(Vector2i(block,DIRS.find(d)),PackedVector2Array())
-							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,water_corners,true)
+							var shore := PackedFloat32Array()
+							if d == Vector3i.UP:
+								shore = water_top_shore(world,data,origin,p)
+							# Lower only an exposed top. Full-height submerged side faces
+							# meet the next water voxel without a vertical slit.
+							var lower_water := d == Vector3i.UP or _sample_block(world,data,origin,p+Vector3i.UP) == World.Block.AIR
+							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,water_corners,true,lower_water,shore)
 					elif neighbor != World.Block.AIR and neighbor != World.Block.WATER:
 						continue
 					else:

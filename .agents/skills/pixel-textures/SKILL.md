@@ -7,7 +7,7 @@ description: Create or change VOXHAVEN pixel-art textures, atlases, UVs or the t
 
 ## Current runtime look (owner-directed)
 
-- Terrain UVs come from `assets/library/Quaternius_Cube_World/Pixel Blocks/` with `Blocks_PixelArt.png`, extracted by `world/terrain_atlas.gd`.
+- Terrain UVs now use the original BL-R4 runtime atlas via `world/terrain_atlas.gd`. The old Cube World assets are retained unchanged. Water uses the separate BL-R5 world-space shader.
 - `world/terrain_soft_palette.gdshader` deliberately uses **linear mipmap filtering**, saturation 0.76 and contrast 0.78, because the owner found sharp, high-contrast terrain tiring to look at. **Do not switch terrain back to nearest filtering** without a new owner instruction, even though `docs/BLOCK_LIBRARY.md` lists nearest filtering for planned blocks.
 - For other textures, follow the consuming material and ask when the intended filtering is unclear.
 
