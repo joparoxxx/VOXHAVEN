@@ -1,0 +1,819 @@
+[
+  {
+    "id": "female_colonist",
+    "path": "assets/block_library/characters/models/female_colonist.glb",
+    "sha256": "b3def7a5d0ca0a25df53e939444d070c0b0dd5ddf901552f6eb64167b918a3e8",
+    "config": {
+      "role": "female_colonist",
+      "body": "female",
+      "hair": "bob",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": null,
+      "headgear": null,
+      "backgear": null
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 43548,
+    "bin_bytes": 30920,
+    "mesh_nodes": 6,
+    "nodes": 17,
+    "vertices": 600,
+    "triangles": 300,
+    "keys": 1349,
+    "accessors": 36,
+    "bounds": [
+      [
+        -0.3599999969005585,
+        -2.8610229518832853e-08,
+        -0.2890000343322754
+      ],
+      [
+        0.3599999969005585,
+        1.7730000007152558,
+        0.2305000126361847
+      ]
+    ],
+    "screen": [],
+    "flagged": 0
+  },
+  {
+    "id": "female_colonist_axe",
+    "path": "assets/block_library/characters/models/female_colonist_axe.glb",
+    "sha256": "ac40acda5df4341f6cc3cd1de3886fb2de0ea507646319ce9d04ee25c7d4f2db",
+    "config": {
+      "role": "female_colonist",
+      "body": "female",
+      "hair": "bob",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "axe",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "9014da4a7cc04fa4e0901eae89391a7367eb431dd746fca97d20f456ddee8270"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 48556,
+    "bin_bytes": 34000,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 708,
+    "triangles": 336,
+    "keys": 1349,
+    "accessors": 40,
+    "bounds": [
+      [
+        -0.3599999969005585,
+        -2.8610229518832853e-08,
+        -0.2890000343322754
+      ],
+      [
+        0.37392657317472056,
+        1.7730000007152558,
+        0.7235459608143662
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.7755575615628914e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.7755575615628914e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "female_colonist_crate",
+    "path": "assets/block_library/characters/models/female_colonist_crate.glb",
+    "sha256": "072e4237f94a653057cf6dfeb53b8afd017ec89424c255a5cd94388aa5b8d9af",
+    "config": {
+      "role": "female_colonist",
+      "body": "female",
+      "hair": "bob",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "crate",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "4d4a7b6055b8ece453c7891129c98375908980a4e92be25608dc51da19eba8d9"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 44604,
+    "bin_bytes": 31220,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 708,
+    "triangles": 336,
+    "keys": 1318,
+    "accessors": 35,
+    "bounds": [
+      [
+        -0.3599999969005585,
+        -2.8610229518832853e-08,
+        -0.2890000343322754
+      ],
+      [
+        0.3599999969005585,
+        1.7730000007152558,
+        0.6317578590857772
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 6.661338147750939e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 6.661338147750939e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "female_colonist_pickaxe",
+    "path": "assets/block_library/characters/models/female_colonist_pickaxe.glb",
+    "sha256": "b61b79686dc0b2590a5fa7927a757da9430295b9be73c7cb0bd95340fac6b834",
+    "config": {
+      "role": "female_colonist",
+      "body": "female",
+      "hair": "bob",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "pickaxe",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "1e691213270aed29064a2801cba722edf86712859a0fcfae7a7e2ac70531a2ce"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 49292,
+    "bin_bytes": 34872,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 744,
+    "triangles": 348,
+    "keys": 1349,
+    "accessors": 40,
+    "bounds": [
+      [
+        -0.3599999969005585,
+        -2.8610229518832853e-08,
+        -0.2890000343322754
+      ],
+      [
+        0.3599999969005585,
+        1.7730000007152558,
+        0.8870634100309404
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "hauler__short__crate",
+    "path": "assets/block_library/characters/models/hauler__short__crate.glb",
+    "sha256": "36f68ecc712bac1bdfed5b39d8ede14bd50808529c9d68a73944602fdf4b3c5a",
+    "config": {
+      "role": "hauler",
+      "body": "short",
+      "hair": "curly",
+      "skin": "deep",
+      "color": "black",
+      "face": "friendly",
+      "equipment": "crate",
+      "headgear": null,
+      "backgear": null
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 53008,
+    "bin_bytes": 39408,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 948,
+    "triangles": 456,
+    "keys": 1318,
+    "accessors": 35,
+    "bounds": [
+      [
+        -0.39999999821186066,
+        1.678466787780053e-08,
+        -0.32099997997283936
+      ],
+      [
+        0.39999999821186066,
+        1.6167999836921692,
+        0.5943351620059503
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "lumberjack__bulky__axe",
+    "path": "assets/block_library/characters/models/lumberjack__bulky__axe.glb",
+    "sha256": "6be95e38036799429881333b8c72bacb6b8b7d24da2d97fb31284c8a784f4cc0",
+    "config": {
+      "role": "lumberjack",
+      "body": "bulky",
+      "hair": "side_part",
+      "skin": "brown",
+      "color": "auburn",
+      "face": "stern",
+      "equipment": "axe",
+      "headgear": null,
+      "backgear": null
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 51496,
+    "bin_bytes": 36776,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 780,
+    "triangles": 372,
+    "keys": 1349,
+    "accessors": 40,
+    "bounds": [
+      [
+        -0.5119999974131584,
+        -1.792907722286685e-08,
+        -0.29399996995925903
+      ],
+      [
+        0.5297151020446453,
+        1.7330000007152557,
+        0.7311459702557418
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.7755575615628914e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.7755575615628914e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "male_colonist",
+    "path": "assets/block_library/characters/models/male_colonist.glb",
+    "sha256": "254b8db2e95a2ea0be58fe710e94ccfac055df0679fba08022db9bf4b2c4bd7b",
+    "config": {
+      "role": "male_colonist",
+      "body": "male",
+      "hair": "short_crop",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": null,
+      "headgear": null,
+      "backgear": null
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 41740,
+    "bin_bytes": 29180,
+    "mesh_nodes": 6,
+    "nodes": 17,
+    "vertices": 552,
+    "triangles": 276,
+    "keys": 1349,
+    "accessors": 36,
+    "bounds": [
+      [
+        -0.39999999821186066,
+        -2.8610229518832853e-08,
+        -0.29399996995925903
+      ],
+      [
+        0.39999999821186066,
+        1.7680000054836273,
+        0.2305000126361847
+      ]
+    ],
+    "screen": [],
+    "flagged": 0
+  },
+  {
+    "id": "male_colonist_axe",
+    "path": "assets/block_library/characters/models/male_colonist_axe.glb",
+    "sha256": "ab293fbb0759047e62d8b34ef41612d0c23ea541d5402125f57bf99db4360c3e",
+    "config": {
+      "role": "male_colonist",
+      "body": "male",
+      "hair": "short_crop",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "axe",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "6488c9dfe713e8b1c7fcb552a808f881b30f3801cd8bb5181d5f198042877899"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 46724,
+    "bin_bytes": 32252,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 660,
+    "triangles": 312,
+    "keys": 1349,
+    "accessors": 40,
+    "bounds": [
+      [
+        -0.39999999821186066,
+        -2.8610229518832853e-08,
+        -0.29399996995925903
+      ],
+      [
+        0.4147081489654055,
+        1.7680000054836273,
+        0.7311459702557419
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "male_colonist_crate",
+    "path": "assets/block_library/characters/models/male_colonist_crate.glb",
+    "sha256": "ef854d5bdccd8546cbb6dff606f90169d3baf4db3336e069a3e4fbb45d612d39",
+    "config": {
+      "role": "male_colonist",
+      "body": "male",
+      "hair": "short_crop",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "crate",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "d877318555e740c58944824f4a076a4444d5ee377f10839e99e89373c868cf59"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 42812,
+    "bin_bytes": 29500,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 660,
+    "triangles": 312,
+    "keys": 1318,
+    "accessors": 35,
+    "bounds": [
+      [
+        -0.39999999821186066,
+        -2.8610229518832853e-08,
+        -0.29399996995925903
+      ],
+      [
+        0.39999999821186066,
+        1.7680000054836273,
+        0.6467269555274427
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.220446049250313e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 3.3306690738754696e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 2.220446049250313e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "male_colonist_pickaxe",
+    "path": "assets/block_library/characters/models/male_colonist_pickaxe.glb",
+    "sha256": "db0d1e02d79bc69f8b9508c364f8f7391971f22dee72fbb6743c531a9ce32143",
+    "config": {
+      "role": "male_colonist",
+      "body": "male",
+      "hair": "short_crop",
+      "skin": "medium",
+      "color": "dark_brown",
+      "face": "neutral",
+      "equipment": "pickaxe",
+      "headgear": null,
+      "backgear": null,
+      "quiver_fit": null,
+      "hair_policy": "selected hairstyle",
+      "texture_size": [
+        128,
+        128
+      ],
+      "base_sha256": "4593147910172fc01c7126ca8f731c8f48389b67b0b5880721bf5447b912f561"
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 47640,
+    "bin_bytes": 33132,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 696,
+    "triangles": 324,
+    "keys": 1349,
+    "accessors": 40,
+    "bounds": [
+      [
+        -0.39999999821186066,
+        -2.8610229518832853e-08,
+        -0.29399996995925903
+      ],
+      [
+        0.39999999821186066,
+        1.7680000054836273,
+        0.9008393055074821
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  },
+  {
+    "id": "miner__muscular__pickaxe",
+    "path": "assets/block_library/characters/models/miner__muscular__pickaxe.glb",
+    "sha256": "0ff9df02e64c2804366ea0990c7072e3d32c000e3161c6f9f1cbb065d15aaf27",
+    "config": {
+      "role": "miner",
+      "body": "muscular",
+      "hair": "bun",
+      "skin": "tan",
+      "color": "black",
+      "face": "focused",
+      "equipment": "pickaxe",
+      "headgear": null,
+      "backgear": null
+    },
+    "author": "VOXHAVEN procedural CL1",
+    "license": "owner review pending",
+    "status": "offline validated; Godot NOT RUN",
+    "bytes": 48652,
+    "bin_bytes": 34356,
+    "mesh_nodes": 7,
+    "nodes": 19,
+    "vertices": 744,
+    "triangles": 348,
+    "keys": 1349,
+    "accessors": 38,
+    "bounds": [
+      [
+        -0.49199999675750733,
+        -2.8610229518832853e-08,
+        -0.4099999964237213
+      ],
+      [
+        0.49199999675750733,
+        1.8569999623298645,
+        0.9008393055074821
+      ]
+    ],
+    "screen": [
+      {
+        "clip": "Idle",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Punch",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Walk_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      },
+      {
+        "clip": "Idle_Hold",
+        "flags": 0,
+        "details": {},
+        "grip_drift": 4.440892098500626e-16,
+        "floor_penetration": 0
+      }
+    ],
+    "flagged": 0
+  }
+]

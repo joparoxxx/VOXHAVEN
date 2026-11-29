@@ -14,6 +14,7 @@ assets/block_library/
   structures/models/<block_id>.glb
   functional/models/<block_id>.glb
   decoration/models/<block_id>.glb
+  characters/models/<character_id>.glb
   shared/textures/<atlas_id>.png
   shared/materials/<material_id>.tres
   shared/registries/<category>.json

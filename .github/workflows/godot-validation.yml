@@ -103,6 +103,11 @@ jobs:
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/colonist_models_test.gd 2>&1 | tee colonist_models.log
           if grep -E 'SCRIPT ERROR:|ERROR:' colonist_models.log; then exit 1; fi
+      - name: CL1 model and animation integration
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/cl1_models_test.gd 2>&1 | tee cl1_models.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' cl1_models.log; then exit 1; fi
       - name: Colony simulation and AI tests
         run: |
           set -o pipefail

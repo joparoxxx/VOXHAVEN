@@ -1,0 +1,80 @@
+extends SceneTree
+const CL1 = preload("res://colony/cl1_visual_library.gd")
+const View = preload("res://colony/colonist_view.gd")
+const State = preload("res://colony/colonist_state.gd")
+var failures: Array[String] = []
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures.append(message)
+		push_error(message)
+
+func _initialize() -> void:
+	call_deferred("run_tests")
+
+func run_tests() -> void:
+	for id in CL1.IDS:
+		var scene := CL1.scene_for(id)
+		check(scene != null, id + ": import")
+		if scene == null: continue
+		var m := scene.instantiate() as Node3D
+		check(m != null, id + ": Node3D")
+		if m == null: continue
+		root.add_child(m)
+		check(CL1.has_all_clips(m), id + ": five clips")
+		for socket in CL1.SOCKETS:
+			check(m.find_child(socket, true, false) is Node3D, id + ": " + socket)
+		var meshes := m.find_children("*", "MeshInstance3D", true, false)
+		check(meshes.size() >= 6 and meshes.size() <= 9, id + ": mesh instances")
+		for node in meshes:
+			var mesh := node as MeshInstance3D
+			check(mesh.mesh != null, id + ": mesh data")
+			if mesh.mesh == null: continue
+			for surface in range(mesh.mesh.get_surface_count()):
+				var material := mesh.get_active_material(surface) as StandardMaterial3D
+				check(material != null and material.albedo_texture != null, id + ": texture")
+		for node in m.find_children("*", "AnimationPlayer", true, false):
+			var player := node as AnimationPlayer
+			for clip in CL1.CLIPS:
+				var key := CL1.clip_key(player, clip)
+				if key == &"": continue
+				var animation := player.get_animation(key)
+				check(animation.length > 0.0 and animation.get_track_count() > 0, id + ": " + clip)
+				animation.loop_mode = Animation.LOOP_LINEAR
+				player.play(key)
+				player.advance(0.0)
+				player.advance(animation.length * 0.5)
+				player.advance(animation.length)
+				check(player.is_playing(), id + ": loop " + clip)
+		m.free()
+	# Test the actual view, not only the imported scenes.
+	for role in ["Miner", "Woodcutter", "Hauler", "Generalist"]:
+		var c := State.new(1, "CL1 test", Vector3i.ZERO)
+		c.job_role = role
+		var view := View.new()
+		root.add_child(view)
+		view.setup(c)
+		check(view.using_cl1, role + ": no legacy fallback")
+		check(view.model.scale.is_equal_approx(Vector3.ONE), role + ": scale")
+		var active_id := view.active_model_id
+		c.position = Vector3i(1,0,0)
+		c.activity = "Walking"
+		view.sync_state(c, 0.1, 0.1)
+		check(absf(view.position.x-0.9) < 0.001, role + ": unchanged movement")
+		check(view.active_model_id == active_id, role + ": stable model during movement")
+		for player in view.animation_players:
+			if CL1.clip_key(player, "Walk") != &"":
+				check(absf(player.speed_scale-4.0/CL1.nominal_speed(active_id)) < 0.01, role + ": gait speed")
+		if role == "Hauler":
+			check(view.equipment != null and not view.equipment.visible, "Hauler: empty hands")
+			c.activity = "Carrying resources"
+			view.sync_state(c, 0.1)
+			check(view.equipment != null and view.equipment.visible, "Hauler: crate visible")
+		if role == "Generalist":
+			for activity in ["Mining", "Chopping", "Carrying resources", "Idle"]:
+				c.activity = activity
+				view.sync_state(c, 0.1)
+				check(view.using_cl1 and view.active_model_id == CL1.model_id(role, c.id, activity), "Generalist: " + activity)
+		view.free()
+	print("CL1 Godot import and view integration: ", "PASS" if failures.is_empty() else "FAIL")
+	quit(0 if failures.is_empty() else 1)
