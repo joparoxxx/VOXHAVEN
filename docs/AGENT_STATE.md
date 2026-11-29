@@ -163,3 +163,10 @@
 
 ### BL-R4/R5 CI recovery
 - Godot validation run 46281996970 on 65822fc failed asset import due to GDScript type inference for `lower_water` (world/chunk_mesh.gd:94) and `gx` (tests/terrain_atlas_test.gd:71). Fixed with explicit bool and int declarations; unchanged expressions, shader, geometry, tests and gameplay. New exact-revision CI pending; no tests disabled.
+
+## 2026-11-30 BL-R6 first tree refinement candidate
+- Exact revision f4bff43 Godot validation passed (https://github.com/joparoxxx/VOXHAVEN/actions/runs/46301507596), including BL-R4/R5, CL1 and world smoke.
+- Reused the existing BL2 medium tree source designs for oak, birch and spruce, inspected old runtime GLTF bounds and triangle counts. New procedural ArrayMesh geometry is authored on a 1/16-unit grid with exposed merged cuboid faces and one 128×128 padded atlas. No GLB generated. Heights 3.4375, 3.75, 4.3125 blocks approximately preserve previous slot heights (3.405, 3.725, 4.315). Canopies intentionally narrower for four-block spacing.
+- Previous slot triangles 1090/778/1136, new 140/92/92; cached one-surface meshes share a material. One visual MeshInstance per tree; no added physics or nodes per foliage cuboid. Old trees and assets retained. Tree positions, species hash index, harvest filtering, mining protection, world seeds, saves, camera and chunk streaming untouched.
+- Offline PASS: grid bounds, face uniqueness, clockwise outward winding, <=200 triangles, 9 extruded atlas cells, byte-identical rebuild of texture, manifest, GDScript data and preview. Generator tools/block_factory/generate_trees.py requires prior BL2 Remastered source archive, numpy and Pillow. Manifest retains original source hashes and pending owner license selection.
+- Tests check cached mesh identity, shared material, one surface, triangle counts, bounds, UVs and winding; existing placement/harvest checks retained. Exact revision Godot CI and physical Android performance/visual review pending. Full per-face atlas mapping has approximate texel density. Remaining seven tree species and other vegetation assets are not yet integrated. No new gameplay block types.

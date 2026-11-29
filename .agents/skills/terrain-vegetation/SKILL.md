@@ -18,7 +18,7 @@ Saves store the seed and edited blocks, not the generated terrain. Changing nois
 
 ## Trees
 
-`world/terrain_decor.gd` places three Cube World trees at scale 0.56 on forest grass. `Decor.tree_positions` also drives woodcutting, protection of the blocks under a tree, and harvested-tree persistence, so placement changes affect gameplay and saves. `MiningJobs.is_tree_above` hardcodes the same 4-block grid (offset 2); change both together.
+`world/terrain_decor.gd` places three BL-R6 tree meshes authored in block units on forest grass; the old Cube World trees at scale 0.56 remain fallback. `Decor.tree_positions` also drives woodcutting, protection of the blocks under a tree, and harvested-tree persistence, so placement changes affect gameplay and saves. `MiningJobs.is_tree_above` hardcodes the same 4-block grid (offset 2); change both together.
 
 Living trees and living colonists protect every block below them in the same column. Preserve this.
 
