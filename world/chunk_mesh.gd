@@ -1,5 +1,6 @@
 extends RefCounted
 const World = preload("res://world/voxel_world.gd")
+const Atlas = preload("res://world/terrain_atlas.gd")
 const DIRS = [Vector3i(1,0,0),Vector3i(-1,0,0),Vector3i(0,1,0),Vector3i(0,-1,0),Vector3i(0,0,1),Vector3i(0,0,-1)]
 const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"),Color("d6bf83"),Color("e4eef4"),Color("45434b"),Color("b77950"),Color("a9b8c2"),Color("d8ad42")]
 # Original atlas supplies final material colors; no extra tint.
@@ -49,6 +50,8 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 				if block == World.Block.AIR:
 					continue
 				var p := Vector3i(x,y,z)
+				var texture_key := block
+				var variant_selected := false
 				for d in DIRS:
 					var q: Vector3i = p+d
 					var neighbor: int
@@ -63,7 +66,15 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 					elif neighbor != World.Block.AIR and neighbor != World.Block.WATER:
 						continue
 					else:
-						var corners: PackedVector2Array = atlas.get(Vector2i(block,DIRS.find(d)),PackedVector2Array())
+						# Pick once per exposed voxel; no new meshes or shader branches.
+						if not variant_selected:
+							variant_selected = true
+							if not atlas.is_empty():
+								texture_key = Atlas.variant_key(block,origin+p)
+						var face_index := DIRS.find(d)
+						var corners: PackedVector2Array = atlas.get(Vector2i(texture_key,face_index),PackedVector2Array())
+						if corners.is_empty() and texture_key != block:
+							corners = atlas.get(Vector2i(block,face_index),PackedVector2Array())
 						_append_face(vertices,normals,colors,uvs,indices,p,d,Color.WHITE if corners.size()==4 else COLORS[block],corners,false)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

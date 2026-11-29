@@ -26,3 +26,5 @@ Use lowercase snake_case stable IDs. Keep one canonical model per ID. Shared atl
 BL1: 49 terrain and 20 liquid/ice prototypes. Binary import pending; this document establishes the layout only. Do not mark assets imported or production-ready until files exist and validation passes. No gameplay or chunk changes.
 
 BL-R3 runtime: shared/textures/bl_r3_runtime_atlas.png and shared/registries/bl_r3_runtime.json map the existing 10 non-air block IDs to 30 padded face cells. Remaining offline BL1–BL7 assets are not registered for gameplay. See tools/block_factory/pack_runtime_atlas.py; Godot and Android verification must be recorded separately.
+
+BL-R4: shared/textures/bl_r4_runtime_atlas.png, shared/registries/bl_r4_runtime.json and tools/block_factory/refine_seamless.py provide 84 face cells, 4px padding, deterministic variations and the retained ore/water pixels. Original BL-R3 files remain for reference. No new block IDs or GLBs.

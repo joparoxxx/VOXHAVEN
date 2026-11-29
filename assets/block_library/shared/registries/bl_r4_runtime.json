@@ -1,0 +1,708 @@
+{
+  "version": "BL-R4-runtime-v1",
+  "author": "VOXHAVEN procedural generator",
+  "license": "owner review pending",
+  "status": "offline_validated",
+  "source_sha256": "7fa641bcea38228c718696c5c0578b0e9e91e1c11eb714f1b230a67d37cd4508",
+  "atlas_sha256": "e3a6e76cd1b62bc241f704ddd6366980b51f244c4ea0a7cf9c4701feaaec5bdd",
+  "atlas_size": [
+    512,
+    512
+  ],
+  "tile_size": 32,
+  "padding": 4,
+  "stride": 40,
+  "columns": 12,
+  "entries": [
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 0,
+      "face": "top",
+      "tile": 0,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 0,
+      "face": "side",
+      "tile": 1,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 2,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 0,
+      "face": "top",
+      "tile": 3,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 0,
+      "face": "side",
+      "tile": 4,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 5,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 0,
+      "face": "top",
+      "tile": 6,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 0,
+      "face": "side",
+      "tile": 7,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 8,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 0,
+      "face": "top",
+      "tile": 9,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 0,
+      "face": "side",
+      "tile": 10,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 11,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 0,
+      "face": "top",
+      "tile": 12,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 0,
+      "face": "side",
+      "tile": 13,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 14,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 0,
+      "face": "top",
+      "tile": 15,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 0,
+      "face": "side",
+      "tile": 16,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 17,
+      "effective_px": 16
+    },
+    {
+      "block_id": 7,
+      "asset_id": "copper_ore",
+      "variant": 0,
+      "face": "top",
+      "tile": 18,
+      "effective_px": 32
+    },
+    {
+      "block_id": 7,
+      "asset_id": "copper_ore",
+      "variant": 0,
+      "face": "side",
+      "tile": 19,
+      "effective_px": 32
+    },
+    {
+      "block_id": 7,
+      "asset_id": "copper_ore",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 20,
+      "effective_px": 32
+    },
+    {
+      "block_id": 8,
+      "asset_id": "silver_ore",
+      "variant": 0,
+      "face": "top",
+      "tile": 21,
+      "effective_px": 32
+    },
+    {
+      "block_id": 8,
+      "asset_id": "silver_ore",
+      "variant": 0,
+      "face": "side",
+      "tile": 22,
+      "effective_px": 32
+    },
+    {
+      "block_id": 8,
+      "asset_id": "silver_ore",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 23,
+      "effective_px": 32
+    },
+    {
+      "block_id": 9,
+      "asset_id": "gold_ore",
+      "variant": 0,
+      "face": "top",
+      "tile": 24,
+      "effective_px": 32
+    },
+    {
+      "block_id": 9,
+      "asset_id": "gold_ore",
+      "variant": 0,
+      "face": "side",
+      "tile": 25,
+      "effective_px": 32
+    },
+    {
+      "block_id": 9,
+      "asset_id": "gold_ore",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 26,
+      "effective_px": 32
+    },
+    {
+      "block_id": 10,
+      "asset_id": "still_water",
+      "variant": 0,
+      "face": "top",
+      "tile": 27,
+      "effective_px": 32
+    },
+    {
+      "block_id": 10,
+      "asset_id": "still_water",
+      "variant": 0,
+      "face": "side",
+      "tile": 28,
+      "effective_px": 32
+    },
+    {
+      "block_id": 10,
+      "asset_id": "still_water",
+      "variant": 0,
+      "face": "bottom",
+      "tile": 29,
+      "effective_px": 32
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 1,
+      "face": "top",
+      "tile": 30,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 1,
+      "face": "side",
+      "tile": 31,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 32,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 1,
+      "face": "top",
+      "tile": 33,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 1,
+      "face": "side",
+      "tile": 34,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 35,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 1,
+      "face": "top",
+      "tile": 36,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 1,
+      "face": "side",
+      "tile": 37,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 38,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 1,
+      "face": "top",
+      "tile": 39,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 1,
+      "face": "side",
+      "tile": 40,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 41,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 1,
+      "face": "top",
+      "tile": 42,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 1,
+      "face": "side",
+      "tile": 43,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 44,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 1,
+      "face": "top",
+      "tile": 45,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 1,
+      "face": "side",
+      "tile": 46,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 1,
+      "face": "bottom",
+      "tile": 47,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 2,
+      "face": "top",
+      "tile": 48,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 2,
+      "face": "side",
+      "tile": 49,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 50,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 2,
+      "face": "top",
+      "tile": 51,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 2,
+      "face": "side",
+      "tile": 52,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 53,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 2,
+      "face": "top",
+      "tile": 54,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 2,
+      "face": "side",
+      "tile": 55,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 56,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 2,
+      "face": "top",
+      "tile": 57,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 2,
+      "face": "side",
+      "tile": 58,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 59,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 2,
+      "face": "top",
+      "tile": 60,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 2,
+      "face": "side",
+      "tile": 61,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 62,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 2,
+      "face": "top",
+      "tile": 63,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 2,
+      "face": "side",
+      "tile": 64,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 2,
+      "face": "bottom",
+      "tile": 65,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 3,
+      "face": "top",
+      "tile": 66,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 3,
+      "face": "side",
+      "tile": 67,
+      "effective_px": 16
+    },
+    {
+      "block_id": 1,
+      "asset_id": "grass",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 68,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 3,
+      "face": "top",
+      "tile": 69,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 3,
+      "face": "side",
+      "tile": 70,
+      "effective_px": 16
+    },
+    {
+      "block_id": 2,
+      "asset_id": "dirt",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 71,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 3,
+      "face": "top",
+      "tile": 72,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 3,
+      "face": "side",
+      "tile": 73,
+      "effective_px": 16
+    },
+    {
+      "block_id": 3,
+      "asset_id": "stone",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 74,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 3,
+      "face": "top",
+      "tile": 75,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 3,
+      "face": "side",
+      "tile": 76,
+      "effective_px": 16
+    },
+    {
+      "block_id": 4,
+      "asset_id": "sand",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 77,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 3,
+      "face": "top",
+      "tile": 78,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 3,
+      "face": "side",
+      "tile": 79,
+      "effective_px": 16
+    },
+    {
+      "block_id": 5,
+      "asset_id": "snow_block",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 80,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 3,
+      "face": "top",
+      "tile": 81,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 3,
+      "face": "side",
+      "tile": 82,
+      "effective_px": 16
+    },
+    {
+      "block_id": 6,
+      "asset_id": "deepslate",
+      "variant": 3,
+      "face": "bottom",
+      "tile": 83,
+      "effective_px": 16
+    }
+  ],
+  "checks": {
+    "padding_cells": 84,
+    "exact_edge_pair_checks": 560,
+    "retained_ore_water_tiles": 12,
+    "variant_distribution_128x128": [
+      4054,
+      4060,
+      4196,
+      4074
+    ],
+    "Godot": "NOT RUN",
+    "Android": "NOT RUN"
+  },
+  "limitations": [
+    "Same-material edge match, not arbitrary cross-material blend",
+    "Deep mip levels may mix atlas islands",
+    "Physical Android profiling pending"
+  ]
+}
