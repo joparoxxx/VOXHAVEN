@@ -5,6 +5,7 @@ const SAMPLES = [
 	"assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/pickaxe.gltf",
 	"assets/library/kenney_fantasy-town-kit_2.0/Models/GLB format/cart.glb"
 ]
+const ARCHITECTURE_SAMPLES = ["oak_plank_block","stone_brick_slab","birch_plank_stairs","spruce_plank_wall","sandstone_pillar","structures_clay_brick_arch","structures_dark_wood_gate","structures_oak_plank_fence","structures_slate_roof","structures_stone_brick_tower","structures_oak_plank_bridge"]
 var camera: Camera3D
 var yaw := 0.7
 var distance := 12.0
@@ -30,14 +31,22 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	update_camera()
-	for i in SAMPLES.size():
-		var model := Assets.instantiate_asset(SAMPLES[i])
+	var architecture: bool = "--architecture" in OS.get_cmdline_user_args()
+	var samples: Array = ARCHITECTURE_SAMPLES if architecture else SAMPLES
+	if architecture:
+		distance = 18.0
+		update_camera()
+	for i in samples.size():
+		var model := Assets.instantiate_asset(samples[i])
 		if model == null:
 			failures += 1
-			push_error("Missing sample: " + SAMPLES[i])
+			push_error("Missing sample: " + str(samples[i]))
 			continue
 		add_child(model)
-		model.position = Vector3((i - 1.5) * 3.0, 0.05, 0)
+		if architecture:
+			model.position = Vector3((i%4-1.5)*3.5,0.05,(floori(float(i)/4.0)-1)*3.5)
+		else:
+			model.position = Vector3((i - 1.5) * 3.0, 0.05, 0)
 		var players := model.find_children("*", "AnimationPlayer", true, false)
 		for player in players:
 			for clip in player.get_animation_list():
@@ -45,7 +54,7 @@ func _ready() -> void:
 				if "idle" in clip.to_lower():
 					player.play(clip)
 					break
-	print("Asset lab: ", SAMPLES.size() - failures, "/", SAMPLES.size())
+	print("Asset lab: ", samples.size() - failures, "/", samples.size())
 	if "--smoke" in OS.get_cmdline_user_args():
 		get_tree().quit(1 if failures > 0 else 0)
 

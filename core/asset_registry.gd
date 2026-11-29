@@ -1,4 +1,5 @@
 extends Node
+const Architecture = preload("res://world/architecture_visual_library.gd")
 const CATALOG = "res://assets/ASSET_CATALOG.txt"
 var paths: Dictionary = {}
 
@@ -18,7 +19,7 @@ func rebuild() -> void:
 
 func instantiate_asset(id: String) -> Node3D:
 	if not paths.has(id):
-		return null
+		return Architecture.instantiate(id)
 	var resource := load(paths[id]) as PackedScene
 	if resource == null:
 		return null
