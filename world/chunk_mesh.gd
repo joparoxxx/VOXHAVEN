@@ -91,7 +91,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 								shore = water_top_shore(world,data,origin,p)
 							# Lower only an exposed top. Full-height submerged side faces
 							# meet the next water voxel without a vertical slit.
-							var lower_water := d == Vector3i.UP or _sample_block(world,data,origin,p+Vector3i.UP) == World.Block.AIR
+							var lower_water: bool = d == Vector3i.UP or _sample_block(world,data,origin,p+Vector3i.UP) == World.Block.AIR
 							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,water_corners,true,lower_water,shore)
 					elif neighbor != World.Block.AIR and neighbor != World.Block.WATER:
 						continue

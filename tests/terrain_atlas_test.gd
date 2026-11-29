@@ -68,7 +68,7 @@ func _initialize() -> void:
 			if ns[i] != Vector3.UP or not is_equal_approx(verts[i].y,61.0):
 				continue
 			var center := (verts[i]+verts[i+1]+verts[i+2]+verts[i+3])*0.25
-			var gx := floori(center.x)+chunk.x*16
+			var gx: int = floori(center.x)+chunk.x*16
 			if floori(center.z) != 10 or not gx in [-1,0,15,16]:
 				continue
 			var key := Atlas.variant_key(World.Block.GRASS,Vector3i(gx,60,10))
