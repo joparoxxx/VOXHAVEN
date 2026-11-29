@@ -21,9 +21,16 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 				result.append(p+Vector3i.UP)
 	return result
 
+# Visual-only selection. Forest uses six compatible species; tropical and dry
+# species remain in the library for future biomes. Position/harvest keys unchanged.
+const FOREST_SPECIES = [0,1,2,3,6,8]
+
+static func tree_visual_index(p: Vector3i) -> int:
+	return int(FOREST_SPECIES[posmod(hash(p),FOREST_SPECIES.size())])
+
 static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dictionary = {}) -> void:
 	for p in tree_positions(world,key,harvested):
-		var index: int = posmod(hash(p), TREES.size())
+		var index: int = tree_visual_index(p)
 		var shared_mesh: ArrayMesh = TreeVisual.mesh_for(index)
 		var tree: Node3D
 		if shared_mesh != null:
@@ -32,7 +39,7 @@ static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dic
 			visual.name = "Tree_" + TreeVisual.SPECIES[index]
 			tree = visual
 		else:
-			tree = TREES[index].instantiate() as Node3D
+			tree = TREES[posmod(hash(p), TREES.size())].instantiate() as Node3D
 			if tree == null: continue
 			tree.scale = Vector3.ONE * TREE_SCALE
 		parent.add_child(tree)

@@ -1,9 +1,9 @@
 extends RefCounted
-## BL-R6 presentation library. Three immutable meshes and one shared material.
+## BL-R6 presentation library. Ten immutable meshes and one shared material.
 ## Built lazily on the main thread, never in chunk meshing workers.
-const Data = preload("res://world/tree_mesh_data.gd")
-const ATLAS = preload("res://assets/block_library/shared/textures/bl_r6_tree_atlas.png")
-const SPECIES = ["oak","birch","spruce"]
+const Data = preload("res://world/tree_mesh_data_compact.gd")
+const ATLAS = preload("res://assets/block_library/shared/textures/bl_r6_all_tree_atlas.png")
+const SPECIES = ["oak","birch","spruce","dark_oak","jungle","acacia","cherry_blossom","mangrove","willow","palm"]
 static var _meshes: Array[ArrayMesh] = []
 static var _material: StandardMaterial3D
 
@@ -22,12 +22,23 @@ static func mesh_for(index: int) -> ArrayMesh:
 		var normals := PackedVector3Array()
 		var uvs := PackedVector2Array()
 		var indices := PackedInt32Array()
-		for quad in Data.QUADS[index]:
+		var packed: PackedByteArray = Marshalls.base64_to_raw(Data.QUADS_BASE64[index])
+		if packed.is_empty() or packed.size() % 15 != 0:
+			return null
+		for offset in range(0,packed.size(),15):
 			var base: int = vertices.size()
+			var normal_code: int = packed[offset+12]
+			var n := Vector3.ZERO
+			n[normal_code >> 1] = 1.0 if (normal_code & 1) == 1 else -1.0
+			var tile: int = packed[offset+13]
+			var x: int = (tile % 6)*40+4
+			var y: int = floori(float(tile)/6.0)*40+4
+			var flags: int = packed[offset+14]
 			for j in 4:
-				vertices.append(quad[j])
-				normals.append(quad[4])
-				uvs.append(quad[5+j])
+				var k: int = offset+j*3
+				vertices.append(Vector3(packed[k]-128,packed[k+1]-128,packed[k+2]-128)/16.0)
+				normals.append(n)
+				uvs.append(Vector2(x+32*((flags >> (2*j)) & 1),y+32*((flags >> (2*j+1)) & 1))/256.0)
 			for j in [0,1,2,0,2,3]:
 				indices.append(base+int(j))
 		var arrays := []

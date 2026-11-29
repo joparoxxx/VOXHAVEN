@@ -32,3 +32,5 @@ BL-R4: shared/textures/bl_r4_runtime_atlas.png, shared/registries/bl_r4_runtime.
 BL-R5: world/water_surface.gdshader is original procedural water presentation, shared across the existing water meshes. Existing BL-R4 atlas and registry are unchanged. Status: integration candidate; engine/device verification pending.
 
 BL-R6 runtime tree candidate: shared/textures/bl_r6_tree_atlas.png, shared/registries/bl_r6_trees.json, world/tree_mesh_data.gd and world/tree_visual_library.gd. Three original BL2-derived species share cached one-surface meshes and material; old assets retained. See tools/block_factory/generate_trees.py for deterministic generation.
+
+BL-R6.2: shared/textures/bl_r6_all_tree_atlas.png, shared/registries/bl_r6_all_trees.json and world/tree_mesh_data_compact.gd contain the expanded 10-species library. Regenerate with tools/block_factory/generate_all_trees.py --source <BL2 archive> --out <dir>, then python tools/block_factory/pack_tree_quads.py <dir>. Old assets retained. Six forest visuals are wired; four reserved for future biomes.

@@ -22,9 +22,10 @@ func _initialize() -> void:
 	ok = ok and count>0
 	# Test the actual runtime meshes without modifying placement or harvest rules.
 	var material: Material = null
-	var expected_triangles := [140,92,92]
-	var expected_heights := [3.4375,3.75,4.3125]
-	for i in 3:
+	var expected_triangles := [140,92,92,98,88,76,140,88,86,136]
+	var expected_heights := [3.4375,3.75,4.3125,4.0,5.0,3.875,3.875,4.0,3.75,4.75]
+	ok = ok and TreeVisual.SPECIES.size() == expected_triangles.size()
+	for i in expected_triangles.size():
 		var mesh: ArrayMesh = TreeVisual.mesh_for(i)
 		if mesh == null:
 			ok = false
@@ -52,6 +53,15 @@ func _initialize() -> void:
 		if material == null:
 			material = mesh.surface_get_material(0)
 		ok = ok and material != null and material == mesh.surface_get_material(0)
+	# All forest choices are deterministic and available; other biomes are not added.
+	var visual_choices: Dictionary = {}
+	for gz in range(-32,33,4):
+		for gx in range(-32,33,4):
+			var p := Vector3i(gx,25,gz)
+			var index: int = Decor.tree_visual_index(p)
+			ok = ok and Decor.FOREST_SPECIES.has(index) and index == Decor.tree_visual_index(p)
+			visual_choices[index] = true
+	ok = ok and visual_choices.size() == Decor.FOREST_SPECIES.size()
 	print("BL-R6 shared tree meshes: ","PASS" if ok else "FAIL")
 	print("Decoration test: ", "PASS" if ok else "FAIL", " trees=",count)
 	quit(0 if ok else 1)
