@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 Frontier UI V1 integration
+- Owner-approved original 172-asset atlas integrated with reusable Godot theme and current HUD. Source atlas checksum verified; current gameplay signals preserved. Future-screen assets are present but future gameplay is not implemented.
+- Added atlas/theme and touch-target checks to controls regression. Godot 4.5.1 CI and Android device QA pending; no APK verified for this revision.
+
+
 ## 2026-11-30 colonist path avoidance
 - After a short yield, workers can replan around occupied cells using the existing bounded A* search. A stable worker-ID tie-break prevents both workers choosing the same detour in a head-on encounter; reservations are retained when a detour succeeds.
 - If no route exists the existing timeout releases the reservation while leaving the job pending. Physical Android behavior and performance remain NOT RUN; no guarantee of resolving an impassable one-cell corridor.

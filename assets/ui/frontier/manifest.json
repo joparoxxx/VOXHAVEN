@@ -1,0 +1,2025 @@
+{
+  "pack": "VOXHAVEN Frontier UI v1",
+  "author": "OpenAI / ChatGPT",
+  "source": "Original deterministic pixel artwork, owner-approved 2026-11-30. Exact original atlas.",
+  "license": "Project owner may use, modify and distribute these generated assets; no third-party artwork included.",
+  "status": "Owner approved; Godot/Android validation pending",
+  "atlas": "ui_atlas.png",
+  "atlas_size": [
+    512,
+    1024
+  ],
+  "atlas_blob_sha": "1be28ad14b5ba098a86bf2a7b632d382478e9dbe",
+  "filter": "nearest UI only",
+  "nine_slice_order": [
+    "left",
+    "top",
+    "right",
+    "bottom"
+  ],
+  "assets": {
+    "button_neutral_normal": {
+      "rect": [
+        2,
+        2,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_normal": {
+      "rect": [
+        86,
+        2,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_neutral_hover": {
+      "rect": [
+        122,
+        2,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_hover": {
+      "rect": [
+        206,
+        2,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_neutral_pressed": {
+      "rect": [
+        242,
+        2,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_pressed": {
+      "rect": [
+        326,
+        2,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_neutral_selected": {
+      "rect": [
+        362,
+        2,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_selected": {
+      "rect": [
+        446,
+        2,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_neutral_disabled": {
+      "rect": [
+        2,
+        38,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_disabled": {
+      "rect": [
+        86,
+        38,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_neutral_focus": {
+      "rect": [
+        122,
+        38,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_neutral_focus": {
+      "rect": [
+        206,
+        38,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_normal": {
+      "rect": [
+        242,
+        38,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_normal": {
+      "rect": [
+        326,
+        38,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_hover": {
+      "rect": [
+        362,
+        38,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_hover": {
+      "rect": [
+        446,
+        38,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_pressed": {
+      "rect": [
+        2,
+        74,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_pressed": {
+      "rect": [
+        86,
+        74,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_selected": {
+      "rect": [
+        122,
+        74,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_selected": {
+      "rect": [
+        206,
+        74,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_disabled": {
+      "rect": [
+        242,
+        74,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_disabled": {
+      "rect": [
+        326,
+        74,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_primary_focus": {
+      "rect": [
+        362,
+        74,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_primary_focus": {
+      "rect": [
+        446,
+        74,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_normal": {
+      "rect": [
+        2,
+        110,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_normal": {
+      "rect": [
+        86,
+        110,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_hover": {
+      "rect": [
+        122,
+        110,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_hover": {
+      "rect": [
+        206,
+        110,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_pressed": {
+      "rect": [
+        242,
+        110,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_pressed": {
+      "rect": [
+        326,
+        110,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_selected": {
+      "rect": [
+        362,
+        110,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_selected": {
+      "rect": [
+        446,
+        110,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_disabled": {
+      "rect": [
+        2,
+        146,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_disabled": {
+      "rect": [
+        86,
+        146,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_danger_focus": {
+      "rect": [
+        122,
+        146,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_danger_focus": {
+      "rect": [
+        206,
+        146,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_normal": {
+      "rect": [
+        242,
+        146,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_normal": {
+      "rect": [
+        326,
+        146,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_hover": {
+      "rect": [
+        362,
+        146,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_hover": {
+      "rect": [
+        446,
+        146,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_pressed": {
+      "rect": [
+        2,
+        182,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_pressed": {
+      "rect": [
+        86,
+        182,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_selected": {
+      "rect": [
+        122,
+        182,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_selected": {
+      "rect": [
+        206,
+        182,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_disabled": {
+      "rect": [
+        242,
+        182,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_disabled": {
+      "rect": [
+        326,
+        182,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "button_utility_focus": {
+      "rect": [
+        362,
+        182,
+        80,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "square_utility_focus": {
+      "rect": [
+        446,
+        182,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "panel": {
+      "rect": [
+        2,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "panel_inset": {
+      "rect": [
+        70,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "panel_header": {
+      "rect": [
+        138,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "tooltip": {
+      "rect": [
+        206,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "dialog": {
+      "rect": [
+        274,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "toast": {
+      "rect": [
+        342,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "panel_warning": {
+      "rect": [
+        410,
+        218,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "panel_error": {
+      "rect": [
+        2,
+        270,
+        64,
+        48
+      ],
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "border_selection": {
+      "rect": [
+        70,
+        270,
+        32,
+        32
+      ],
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "border_valid": {
+      "rect": [
+        106,
+        270,
+        32,
+        32
+      ],
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "border_invalid": {
+      "rect": [
+        142,
+        270,
+        32,
+        32
+      ],
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "border_focus": {
+      "rect": [
+        178,
+        270,
+        32,
+        32
+      ],
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "border_queued": {
+      "rect": [
+        214,
+        270,
+        32,
+        32
+      ],
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "slot_empty": {
+      "rect": [
+        250,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "slot_hover": {
+      "rect": [
+        294,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "slot_selected": {
+      "rect": [
+        338,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "slot_locked": {
+      "rect": [
+        382,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "slot_invalid": {
+      "rect": [
+        426,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "slot_occupied": {
+      "rect": [
+        470,
+        270,
+        40,
+        40
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "fill_health": {
+      "rect": [
+        2,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_hunger": {
+      "rect": [
+        30,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_thirst": {
+      "rect": [
+        58,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_stamina": {
+      "rect": [
+        86,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_experience": {
+      "rect": [
+        114,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_progress": {
+      "rect": [
+        142,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "fill_capacity": {
+      "rect": [
+        170,
+        322,
+        24,
+        8
+      ],
+      "margins": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "bar_track": {
+      "rect": [
+        198,
+        322,
+        64,
+        12
+      ],
+      "margins": [
+        5,
+        4,
+        5,
+        4
+      ]
+    },
+    "slider_track": {
+      "rect": [
+        266,
+        322,
+        64,
+        8
+      ],
+      "margins": [
+        5,
+        2,
+        5,
+        2
+      ]
+    },
+    "scroll_track": {
+      "rect": [
+        334,
+        322,
+        8,
+        64
+      ],
+      "margins": [
+        2,
+        5,
+        2,
+        5
+      ]
+    },
+    "scroll_thumb": {
+      "rect": [
+        346,
+        322,
+        8,
+        24
+      ],
+      "margins": [
+        2,
+        5,
+        2,
+        5
+      ]
+    },
+    "slider_thumb": {
+      "rect": [
+        358,
+        322,
+        14,
+        20
+      ],
+      "margins": [
+        4,
+        5,
+        4,
+        5
+      ]
+    },
+    "tab_normal": {
+      "rect": [
+        376,
+        322,
+        48,
+        24
+      ],
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "tab_selected": {
+      "rect": [
+        428,
+        322,
+        48,
+        24
+      ],
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "badge": {
+      "rect": [
+        480,
+        322,
+        24,
+        18
+      ],
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "separator": {
+      "rect": [
+        2,
+        390,
+        32,
+        3
+      ],
+      "margins": [
+        5,
+        1,
+        5,
+        1
+      ]
+    },
+    "toggle_on": {
+      "rect": [
+        38,
+        390,
+        40,
+        20
+      ],
+      "margins": null
+    },
+    "toggle_off": {
+      "rect": [
+        82,
+        390,
+        40,
+        20
+      ],
+      "margins": null
+    },
+    "check_off": {
+      "rect": [
+        126,
+        390,
+        20,
+        20
+      ],
+      "margins": null
+    },
+    "check_on": {
+      "rect": [
+        150,
+        390,
+        20,
+        20
+      ],
+      "margins": null
+    },
+    "radio_off": {
+      "rect": [
+        174,
+        390,
+        20,
+        20
+      ],
+      "margins": null
+    },
+    "radio_on": {
+      "rect": [
+        198,
+        390,
+        20,
+        20
+      ],
+      "margins": null
+    },
+    "input_normal": {
+      "rect": [
+        222,
+        390,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "input_focus": {
+      "rect": [
+        290,
+        390,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "dropdown_normal": {
+      "rect": [
+        358,
+        390,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "dropdown_open": {
+      "rect": [
+        426,
+        390,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "list_item_normal": {
+      "rect": [
+        2,
+        426,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "list_item_selected": {
+      "rect": [
+        70,
+        426,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "menu_background": {
+      "rect": [
+        138,
+        426,
+        64,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "focus_overlay": {
+      "rect": [
+        206,
+        426,
+        32,
+        32
+      ],
+      "margins": [
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "mine": {
+      "rect": [
+        242,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "woodcut": {
+      "rect": [
+        278,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "dig": {
+      "rect": [
+        314,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "select": {
+      "rect": [
+        350,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "clear_selection": {
+      "rect": [
+        386,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "cancel_order": {
+      "rect": [
+        422,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "confirm": {
+      "rect": [
+        458,
+        426,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "close": {
+      "rect": [
+        2,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "plus": {
+      "rect": [
+        38,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "minus": {
+      "rect": [
+        74,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "depth": {
+      "rect": [
+        110,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "camera": {
+      "rect": [
+        146,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "orbit": {
+      "rect": [
+        182,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "pan": {
+      "rect": [
+        218,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "zoom_in": {
+      "rect": [
+        254,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "zoom_out": {
+      "rect": [
+        290,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "inspect": {
+      "rect": [
+        326,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "place": {
+      "rect": [
+        362,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "water": {
+      "rect": [
+        398,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "stockpile": {
+      "rect": [
+        434,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "colonist": {
+      "rect": [
+        470,
+        462,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "job": {
+      "rect": [
+        2,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "save": {
+      "rect": [
+        38,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "load": {
+      "rect": [
+        74,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "new_world": {
+      "rect": [
+        110,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "pause": {
+      "rect": [
+        146,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "play": {
+      "rect": [
+        182,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "fast_forward": {
+      "rect": [
+        218,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "settings": {
+      "rect": [
+        254,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "menu": {
+      "rect": [
+        290,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "chevron_down": {
+      "rect": [
+        326,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "chevron_left": {
+      "rect": [
+        362,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "chevron_right": {
+      "rect": [
+        398,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "info": {
+      "rect": [
+        434,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "warning": {
+      "rect": [
+        470,
+        498,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "lock": {
+      "rect": [
+        2,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "build": {
+      "rect": [
+        38,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "blueprint": {
+      "rect": [
+        74,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "house": {
+      "rect": [
+        110,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "inventory": {
+      "rect": [
+        146,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "crafting": {
+      "rect": [
+        182,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "farm": {
+      "rect": [
+        218,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "food": {
+      "rect": [
+        254,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "health": {
+      "rect": [
+        290,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "stamina": {
+      "rect": [
+        326,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "happiness": {
+      "rect": [
+        362,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "rest": {
+      "rect": [
+        398,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "equipment": {
+      "rect": [
+        434,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "skills": {
+      "rect": [
+        470,
+        534,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "research": {
+      "rect": [
+        2,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "map": {
+      "rect": [
+        38,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "wood": {
+      "rect": [
+        74,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "stone": {
+      "rect": [
+        110,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "ore": {
+      "rect": [
+        146,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "coal": {
+      "rect": [
+        182,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "grass": {
+      "rect": [
+        218,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "dirt": {
+      "rect": [
+        254,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "population": {
+      "rect": [
+        290,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "clock": {
+      "rect": [
+        326,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "sun": {
+      "rect": [
+        362,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "volume": {
+      "rect": [
+        398,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "mute": {
+      "rect": [
+        434,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "back": {
+      "rect": [
+        470,
+        570,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "help": {
+      "rect": [
+        2,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "refresh": {
+      "rect": [
+        38,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "delete": {
+      "rect": [
+        74,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "filter": {
+      "rect": [
+        110,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "search": {
+      "rect": [
+        146,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "checklist": {
+      "rect": [
+        182,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "copper": {
+      "rect": [
+        218,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "silver": {
+      "rect": [
+        254,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "gold": {
+      "rect": [
+        290,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "haul": {
+      "rect": [
+        326,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "tree": {
+      "rect": [
+        362,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    },
+    "sort": {
+      "rect": [
+        398,
+        606,
+        32,
+        32
+      ],
+      "margins": null
+    }
+  }
+}

@@ -10,6 +10,7 @@ const StockpileView = preload("res://world/stockpile_view.gd")
 const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
+const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
@@ -167,15 +168,20 @@ func _ready() -> void:
 	add_child(selection_preview)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var frontier_theme := Frontier.make_theme()
 	_new_world_dialog = ConfirmationDialog.new()
 	_new_world_dialog.title = "Start a new world?"
 	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
 	_new_world_dialog.ok_button_text = "Back up & start"
 	layer.add_child(_new_world_dialog)
+	_new_world_dialog.theme = frontier_theme
+	Frontier.decorate(_new_world_dialog.get_ok_button(), "new_world", "FrontierDanger")
 	_new_world_dialog.confirmed.connect(_new_world_with_backup)
 	# Compact two-row mobile toolbar; secondary actions are in popup menus.
 	# Flow containers wrap gracefully on smaller Android viewports.
 	var panel := PanelContainer.new()
+	panel.theme = frontier_theme
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.position = Vector2(10,10)
 	panel.custom_minimum_size.x = minf(720.0,maxf(280.0,get_viewport().get_visible_rect().size.x-20.0))
 	layer.add_child(panel)
@@ -191,25 +197,33 @@ func _ready() -> void:
 		action_buttons[label] = button
 		button.custom_minimum_size = Vector2(78,44)
 		main_bar.add_child(button)
+		Frontier.decorate(button, "mine" if label == "Mine" else "select", "FrontierTool")
 		button.pressed.connect(select_action.bind(label))
 	var tools := MenuButton.new()
 	tools_menu = tools
 	tools.text = "Tools"
 	tools.custom_minimum_size = Vector2(76,44)
 	main_bar.add_child(tools)
+	Frontier.decorate(tools, "menu")
+	tools.get_popup().theme = frontier_theme
+	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world"]
 	for i in TOOL_OPTIONS.size():
-		tools.get_popup().add_item(TOOL_OPTIONS[i],i)
+		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
 	_update_camera_speed_label()
 	tools.get_popup().id_pressed.connect(_on_tool_selected)
 	worker_button = Button.new()
 	worker_button.custom_minimum_size = Vector2(78,44)
 	main_bar.add_child(worker_button)
+	Frontier.decorate(worker_button, "colonist")
 	worker_button.pressed.connect(test_control.bind("Worker"))
 	job_menu = MenuButton.new()
 	job_menu.custom_minimum_size = Vector2(100,44)
 	main_bar.add_child(job_menu)
+	Frontier.decorate(job_menu, "job")
+	job_menu.get_popup().theme = frontier_theme
+	var role_icons := ["mine", "woodcut", "haul"]
 	for i in ROLES.size():
-		job_menu.get_popup().add_item(ROLES[i],i)
+		job_menu.get_popup().add_icon_item(Frontier.icon(role_icons[i]), ROLES[i], i)
 	job_menu.get_popup().id_pressed.connect(_on_role_selected)
 	# One switch replaces fixed 45-degree rotate buttons; touch gestures
 	# always provide full orbital rotation, pitch, pan and pinch zoom.
@@ -218,11 +232,13 @@ func _ready() -> void:
 	camera_switch.toggle_mode = true
 	camera_switch.custom_minimum_size = Vector2(106,44)
 	main_bar.add_child(camera_switch)
+	Frontier.decorate(camera_switch, "camera", "FrontierCamera")
 	camera_switch.toggled.connect(_on_camera_control_toggled)
 	var save_button := Button.new()
 	save_button.text = "Save"
 	save_button.custom_minimum_size = Vector2(65,44)
 	main_bar.add_child(save_button)
+	Frontier.decorate(save_button, "save")
 	save_button.pressed.connect(select_action.bind("Save"))
 	var quick_bar := HFlowContainer.new()
 	controls.add_child(quick_bar)
@@ -230,12 +246,14 @@ func _ready() -> void:
 	clear_button.text = "Clear Selection"
 	clear_button.custom_minimum_size = Vector2(132,44)
 	quick_bar.add_child(clear_button)
+	Frontier.decorate(clear_button, "clear_selection", "FrontierDanger")
 	clear_button.pressed.connect(_clear_selection_action)
 	for step in [-1,1]:
 		var depth_button := Button.new()
 		depth_button.text = "-" if step < 0 else "+"
 		depth_button.custom_minimum_size = Vector2(44,40)
 		quick_bar.add_child(depth_button)
+		Frontier.decorate(depth_button, "minus" if step < 0 else "plus", "FrontierUtility")
 		depth_button.pressed.connect(adjust_depth.bind(step))
 		if step < 0:
 			depth_label = Label.new()
@@ -248,11 +266,13 @@ func _ready() -> void:
 		zoom_button.text = "Zoom +" if direction < 0 else "Zoom -"
 		zoom_button.custom_minimum_size = Vector2(86,40)
 		quick_bar.add_child(zoom_button)
+		Frontier.decorate(zoom_button, "zoom_in" if direction < 0 else "zoom_out", "FrontierUtility")
 		zoom_button.pressed.connect(step_zoom.bind(direction))
 	speed_button = Button.new()
 	speed_button.text = "1x"
 	speed_button.custom_minimum_size = Vector2(55,40)
 	quick_bar.add_child(speed_button)
+	Frontier.decorate(speed_button, "fast_forward", "FrontierUtility")
 	speed_button.pressed.connect(test_control.bind("1x"))
 	status = Label.new()
 	status.text = "Mine: tap a tree's ground or a block; Select for an area"
@@ -260,6 +280,8 @@ func _ready() -> void:
 	controls.add_child(status)
 	info = Label.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_theme_color_override("font_color", Frontier.MUTED)
+	info.add_theme_font_size_override("font_size", 14)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(info)
 	_refresh_worker_buttons()

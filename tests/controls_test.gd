@@ -14,6 +14,7 @@ class TestView extends "res://world/world_view.gd":
 		work_taps += 1
 
 func _initialize() -> void:
+	_check_frontier_theme()
 	var view := TestView.new()
 	view.status = Label.new()
 	view.camera_switch = Button.new()
@@ -123,3 +124,21 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAIL: ", message)
+
+func _check_frontier_theme() -> void:
+	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+	_check(frontier.REGIONS.size() == 172, "All approved Frontier assets present")
+	_check(frontier.ATLAS.get_size() == Vector2(512, 1024), "Atlas source dimensions")
+	for id in frontier.REGIONS:
+		var rect: Rect2 = frontier.REGIONS[id]
+		_check(Rect2(Vector2.ZERO, frontier.ATLAS.get_size()).encloses(rect), "Atlas rectangle: " + id)
+	var theme: Theme = frontier.make_theme()
+	for type in ["Button", "MenuButton", "FrontierTool", "FrontierCamera", "FrontierDanger"]:
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			_check(theme.get_stylebox(state, type) is StyleBoxTexture, "Frontier state: " + type + "/" + state)
+	var button := Button.new()
+	button.theme = theme
+	frontier.decorate(button, "mine", "FrontierTool")
+	_check(button.custom_minimum_size.y >= 48 and button.icon is AtlasTexture, "Touch target and icon")
+	_check(theme.get_stylebox("pressed", "FrontierTool").region_rect == frontier.REGIONS["button_primary_selected"], "Selected work tool has distinct border")
+	button.free()

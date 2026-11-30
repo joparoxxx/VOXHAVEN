@@ -6,6 +6,10 @@ Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android*
 
 > **Development preview — not a finished game.** Phase 4 colony vertical slice supports mining, woodcutting, hauling and one stockpile; construction is the next planned gameplay milestone. [BL-R9 Godot CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) passed and [BL-R10 Android QA APK](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on 0e3572c. Subsequent Mine/Select/camera changes on 628101a have [separate Godot CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) (completed / success at audit). Device performance and save upgrade are NOT RUN. Preserve old saves; use New World (Backup) rather than clearing app data.
 
+## Frontier UI V1
+
+Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Runtime CI and Android layout/performance verification pending.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)
