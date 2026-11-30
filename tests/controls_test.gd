@@ -140,5 +140,6 @@ func _check_frontier_theme() -> void:
 	button.theme = theme
 	frontier.decorate(button, "mine", "FrontierTool")
 	_check(button.custom_minimum_size.y >= 48 and button.icon is AtlasTexture, "Touch target and icon")
-	_check(theme.get_stylebox("pressed", "FrontierTool").region_rect == frontier.REGIONS["button_primary_selected"], "Selected work tool has distinct border")
+	var selected_style := theme.get_stylebox("pressed", "FrontierTool") as StyleBoxTexture
+	_check(selected_style != null and selected_style.region_rect == frontier.REGIONS["button_primary_selected"], "Selected work tool has distinct border")
 	button.free()
