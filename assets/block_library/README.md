@@ -40,3 +40,5 @@ BL-R6.3: shared/textures/bl_r6_small_vegetation.png and shared/registries/bl_r6_
 BL-R7.1: shared/textures/bl_r7_architecture_atlas.png, shared/registries/bl_r7_architecture.json, world/architecture_data.gd and world/architecture_visual_library.gd. 160 IDs and 11 compact shape templates. Regenerate with tools/block_factory/generate_construction.py --bl34 <BL3_BL4 archive> --bl567 <BL5_BL7 archive> --out <dir>. Use asset_lab.tscn -- --architecture. Visual only, no gameplay IDs.
 
 BL-R7.2: shared/textures/bl_r7_props_atlas.png, shared/registries/bl_r7_props.json, world/props_data.gd and world/props_visual_library.gd. 150 exact IDs backed by 14 source shape templates, 26 padded materials. Rebuild with tools/block_factory/generate_props.py --source <BL5_BL7 archive> --out <dir> (uses generate_construction.py). Use asset_lab.tscn -- --props. No new GLBs or gameplay behavior.
+
+BL-R8.2 runtime uses the expanded BL-R7.2 props atlas through world/architecture_prop_material.gd for both architecture and props. The original BL-R7.1 atlas is retained for audit/regression, not loaded by the runtime architecture library. No asset IDs or original source files removed.

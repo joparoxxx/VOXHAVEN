@@ -25,3 +25,5 @@ The 16×16 chunk size and zoom-based streaming (`MIN_RADIUS = 2`, `MAX_RADIUS = 
 ## Completion gate
 
 Report changed paths, checks actually executed with PASS / FAIL / NOT RUN, failures and remaining work. Keep CI results separate from physical-device results. Do not modify `main` or unrelated gameplay systems.
+
+BL-R8.2: both BL-R7 libraries share the expanded atlas/material, with identical 20 padded source cells (old atlas retained). Small plants use lazy CPU templates bounded to 19 IDs. HUD displays draw calls, primitives, engine process frame time, texture memory and static engine memory; unavailable memory counters show n/a. These are engine counters, not Android RSS or GPU timing. Use the same world, camera and simulation state when comparing; do not claim FPS gains from resource counts alone.

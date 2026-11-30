@@ -108,6 +108,11 @@ jobs:
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/tree_batching_test.gd 2>&1 | tee tree_batching.log
           if grep -E 'SCRIPT ERROR:|ERROR:' tree_batching.log; then exit 1; fi
+      - name: BL-R8 asset cache and atlas regression
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/asset_cache_test.gd 2>&1 | tee asset_cache.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' asset_cache.log; then exit 1; fi
       - name: BL-R7 architecture visual library
         run: |
           set -o pipefail

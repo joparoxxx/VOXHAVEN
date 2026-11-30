@@ -2,9 +2,9 @@ extends RefCounted
 ## BL-R7.1: original source-derived building shapes; visual resources only.
 ## No persisted block IDs or placement rules. Main-thread lazy mesh cache.
 const Data = preload("res://world/architecture_data.gd")
-const ATLAS_PATH := "res://assets/block_library/shared/textures/bl_r7_architecture_atlas.png"
+const Shared = preload("res://world/architecture_prop_material.gd")
+const ATLAS_PATH := Shared.ATLAS_PATH
 static var _cache: Dictionary = {}
-static var _material: StandardMaterial3D
 
 static func asset_ids() -> PackedStringArray:
 	var ids := PackedStringArray()
@@ -34,18 +34,9 @@ static func mesh_for(id: String) -> ArrayMesh:
 		return null
 	if _cache.has(key):
 		return _cache[key] as ArrayMesh
-	if _material == null:
-		# This library is preloaded by the autoload registry before a clean editor
-		# import has registered the PNG resource. Load only when a mesh is needed.
-		var atlas: Texture2D = load(ATLAS_PATH) as Texture2D
-		if atlas == null:
-			push_error("BL-R7 architecture atlas unavailable: " + ATLAS_PATH)
-			return null
-		_material = StandardMaterial3D.new()
-		_material.albedo_texture = atlas
-		_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_material.roughness = 1.0
-		_material.metallic = 0.0
+	var material: StandardMaterial3D = Shared.material_for()
+	if material == null:
+		return null
 	var packed: PackedByteArray = Marshalls.base64_to_raw(Data.QUADS_BASE64[key.y])
 	if packed.is_empty() or packed.size()%21 != 0:
 		return null
@@ -75,7 +66,7 @@ static func mesh_for(id: String) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	mesh.surface_set_material(0,_material)
+	mesh.surface_set_material(0,material)
 	_cache[key] = mesh
 	return mesh
 

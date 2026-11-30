@@ -6,7 +6,7 @@ const ATLAS = preload("res://assets/block_library/shared/textures/bl_r6_small_ve
 const MAX_PER_CHUNK := 6
 const FOREST_POOL = [10,11,16,17,18,17,0,1,2,3,6,8]
 const MEADOW_POOL = [12,13,14,15,17,17,18,18]
-static var _packed: Array[PackedByteArray] = []
+static var _templates: Dictionary = {}
 static var _material: StandardMaterial3D
 
 static func placements(world: World, key: Vector2i) -> Dictionary:
@@ -32,15 +32,50 @@ static func placements(world: World, key: Vector2i) -> Dictionary:
 	return result
 
 static func _ensure_resources() -> void:
-	if not _packed.is_empty():
+	if _material != null:
 		return
-	for encoded in Data.QUADS_BASE64:
-		_packed.append(Marshalls.base64_to_raw(encoded))
 	_material = StandardMaterial3D.new()
 	_material.albedo_texture = ATLAS
 	_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_material.roughness = 1.0
 	_material.metallic = 0.0
+
+# At most 19 immutable CPU-side templates. Decode only the used plant IDs,
+# once per process; no per-world/chunk retention or mutable world data.
+static func decoded_template_count() -> int:
+	return _templates.size()
+
+static func _template_for(id: int) -> Array:
+	if id < 0 or id >= Data.QUADS_BASE64.size():
+		return []
+	if _templates.has(id):
+		return _templates[id]
+	var packed: PackedByteArray = Marshalls.base64_to_raw(Data.QUADS_BASE64[id])
+	if packed.is_empty() or packed.size() % 15 != 0:
+		return []
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for offset in range(0,packed.size(),15):
+		var base: int = vertices.size()
+		var code: int = packed[offset+12]
+		var n := Vector3.ZERO
+		n[code >> 1] = 1.0 if (code & 1) == 1 else -1.0
+		var tile: int = packed[offset+13]
+		var x: int = (tile % 5)*24+4
+		var y: int = floori(float(tile)/5.0)*24+4
+		var flags: int = packed[offset+14]
+		for j in 4:
+			var k: int = offset+j*3
+			vertices.append(Vector3(packed[k]-128,packed[k+1]-128,packed[k+2]-128)/16.0)
+			normals.append(n)
+			uvs.append(Vector2(x+16*((flags >> (2*j)) & 1),y+16*((flags >> (2*j+1)) & 1))/128.0)
+		for j in [0,1,2,0,2,3]:
+			indices.append(base+int(j))
+	var result: Array = [vertices,normals,uvs,indices]
+	_templates[id] = result
+	return result
 
 static func build_mesh(plants: Dictionary, origin: Vector3) -> ArrayMesh:
 	_ensure_resources()
@@ -49,27 +84,21 @@ static func build_mesh(plants: Dictionary, origin: Vector3) -> ArrayMesh:
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for cell in plants:
-		var id: int = int(plants[cell])
-		if id < 0 or id >= _packed.size():
+		var source: Array = _template_for(int(plants[cell]))
+		if source.is_empty():
 			continue
 		var shift: Vector3 = Vector3(cell)-origin+Vector3(0.5,0,0.5)
-		var packed: PackedByteArray = _packed[id]
-		for offset in range(0,packed.size(),15):
-			var base: int = vertices.size()
-			var code: int = packed[offset+12]
-			var n := Vector3.ZERO
-			n[code >> 1] = 1.0 if (code & 1) == 1 else -1.0
-			var tile: int = packed[offset+13]
-			var x: int = (tile % 5)*24+4
-			var y: int = floori(float(tile)/5.0)*24+4
-			var flags: int = packed[offset+14]
-			for j in 4:
-				var k: int = offset+j*3
-				vertices.append(Vector3(packed[k]-128,packed[k+1]-128,packed[k+2]-128)/16.0+shift)
-				normals.append(n)
-				uvs.append(Vector2(x+16*((flags >> (2*j)) & 1),y+16*((flags >> (2*j+1)) & 1))/128.0)
-			for j in [0,1,2,0,2,3]:
-				indices.append(base+int(j))
+		var base: int = vertices.size()
+		var source_vertices: PackedVector3Array = source[0]
+		var source_normals: PackedVector3Array = source[1]
+		var source_uvs: PackedVector2Array = source[2]
+		var source_indices: PackedInt32Array = source[3]
+		for v in source_vertices:
+			vertices.append(v+shift)
+		normals.append_array(source_normals)
+		uvs.append_array(source_uvs)
+		for i in source_indices:
+			indices.append(base+i)
 	var mesh := ArrayMesh.new()
 	if not vertices.is_empty():
 		var arrays := []

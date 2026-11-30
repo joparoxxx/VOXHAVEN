@@ -304,9 +304,16 @@ func test_control(action: String) -> void:
 			simulation_speed = fmod(simulation_speed+1.0,4.0)
 			speed_button.text = "Pause" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
 
+# Godot engine counters, not process RSS or GPU timing. Some release/mobile
+# backends do not expose memory counters; show n/a instead of a false zero.
+func _memory_label(monitor: int) -> String:
+	var bytes: float = Performance.get_monitor(monitor)
+	return "%.1f MiB" % (bytes/1048576.0) if bytes > 0.0 else "n/a"
+
 func update_info() -> void:
 	if info == null: return
 	info.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Mine %d | Dig %d | Trees %d | Drops %d | Stock %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.mining.designations.size(),colony.dig.columns.size(),colony.woodcut.designations.size(),colony.logistics.unhauled_units(),colony.logistics.stored_units()]
+	info.text += "\nDraw %d | Prim %d | Frame %.1f ms | Tex %s | Engine %s" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,_memory_label(Performance.RENDER_TEXTURE_MEM_USED),_memory_label(Performance.MEMORY_STATIC)]
 	if selected_index >= 0 and selected_index < colony.colonists.size():
 		var c = colony.colonists[selected_index]
 		info.text += "\n%s / %s / %s | HP %d | Stamina %d" % [c.display_name,c.job_role,c.activity,int(c.health),int(c.stamina)]
