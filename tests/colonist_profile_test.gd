@@ -1,5 +1,6 @@
 extends SceneTree
 const Colony = preload("res://colony/colony_simulation.gd")
+const Names = preload("res://colony/colonist_names.gd")
 const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
 
@@ -20,7 +21,21 @@ func _run() -> void:
 	colony.set_role(2,"Woodcutter")
 	colony.set_role(3,"Hauler")
 	profile.bind_colony(colony,0)
-	var ok: bool = profile.selected_index == 0 and profile.name_label.text.contains("Colonist 1")
+	var ok: bool = profile.selected_index == 0 and profile.name_label.text == colony.colonists[0].display_name
+	var defaults := Names.initial_names(0,3)
+	ok = ok and Names.POOL.size() == 120 and defaults == Names.initial_names(0,3)
+	ok = ok and defaults[0] != defaults[1] and defaults[1] != defaults[2] and defaults[0] != defaults[2]
+	ok = ok and profile.name_label.text == defaults[0]
+	profile.name_edit.text = "Draft"
+	profile.refresh()
+	ok = ok and profile.name_edit.text == "Draft"
+	profile.suggest_name()
+	ok = ok and profile.name_edit.text in Names.POOL and not defaults.has(profile.name_edit.text)
+	ok = ok and profile.rename_selected("  Hiraya  ")
+	ok = ok and profile.name_label.text == "Hiraya" and colony.colonists[0].display_name == "Hiraya"
+	ok = ok and not profile.rename_selected("   ") and not profile.rename_selected("x".repeat(25))
+	ok = ok and not profile.rename_selected("bad\nname")
+	ok = ok and colony.colonists[0].display_name == "Hiraya"
 	ok = ok and profile.needs_bars.size() == 5
 	for key in profile.NEEDS:
 		var bar: ProgressBar = profile.needs_bars[key]
@@ -33,7 +48,7 @@ func _run() -> void:
 	for i in range(4):
 		ok = ok and profile.role_selector.get_item_icon(i) is AtlasTexture
 	profile.change_colonist(1)
-	ok = ok and profile.selected_index == 1 and profile.name_label.text.contains("Colonist 2")
+	ok = ok and profile.selected_index == 1 and profile.name_label.text == defaults[1] and profile.name_edit.text == defaults[1]
 	profile.select_role(2)
 	ok = ok and colony.colonists[1].job_role == "Hauler" and colony.colonists[0].job_role == "Miner"
 	profile.select_role(3)
@@ -42,7 +57,15 @@ func _run() -> void:
 	var save_path := "user://voxhaven-profile-test.json"
 	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles())
 	ok = ok and Save.restore_worker_roles(save_path) == ["Miner","Builder","Hauler"]
+	ok = ok and Save.restore_worker_names(save_path).is_empty()
+	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles(),{},colony.worker_names())
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0),0)
+	restored.restore_worker_names(Save.restore_worker_names(save_path))
+	ok = ok and restored.worker_names() == colony.worker_names() and restored.colonists[0].id == 1
+	restored.restore_worker_names({"1":"", "2":123, "3":"x".repeat(25)})
+	ok = ok and restored.worker_names() == colony.worker_names()
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
-	print("Colonist profile and job persistence: ","PASS" if ok else "FAIL")
+	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
