@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   # Triggered only when the APK workflow itself changes.
   # Ordinary gameplay commits do not launch an APK export.
-  # QA export: autonomous worker roles and Builder dirt-placement prototype.
+  # QA export: Frontier UI, editable colonist names and developer sandbox.
   push:
     branches:
       - game/colony-foundation
@@ -122,6 +122,13 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.import-cache.outputs.cache-primary-key }}
+      - name: Validate developer sandbox and colonist profile before export
+        run: |
+          set -euo pipefail
+          for test in controls_test colonist_profile_test; do
+            timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"
+            if grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then exit 1; fi
+          done
       - name: Export debug APK
         run: |
           set -o pipefail
