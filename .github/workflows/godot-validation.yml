@@ -81,6 +81,11 @@ jobs:
           set -o pipefail
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . res://scenes/asset_lab.tscn -- --architecture --smoke 2>&1 | tee architecture_smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' architecture_smoke.log; then exit 1; fi
+      - name: BL-R7 props lab smoke
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . res://scenes/asset_lab.tscn -- --props --smoke 2>&1 | tee props_smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' props_smoke.log; then exit 1; fi
       - name: Chunk mesh test
         run: |
           set -o pipefail
@@ -103,6 +108,11 @@ jobs:
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/architecture_test.gd 2>&1 | tee architecture.log
           if grep -E 'SCRIPT ERROR:|ERROR:' architecture.log; then exit 1; fi
+      - name: BL-R7 props visual library
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/props_test.gd 2>&1 | tee props.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' props.log; then exit 1; fi
       - name: Terrain atlas test
         run: |
           set -o pipefail

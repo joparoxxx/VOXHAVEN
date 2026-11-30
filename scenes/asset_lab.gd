@@ -6,6 +6,7 @@ const SAMPLES = [
 	"assets/library/kenney_fantasy-town-kit_2.0/Models/GLB format/cart.glb"
 ]
 const ARCHITECTURE_SAMPLES = ["oak_plank_block","stone_brick_slab","birch_plank_stairs","spruce_plank_wall","sandstone_pillar","structures_clay_brick_arch","structures_dark_wood_gate","structures_oak_plank_fence","structures_slate_roof","structures_stone_brick_tower","structures_oak_plank_bridge"]
+const PROPS_SAMPLES = ["functional_oak_plank_table","functional_oak_plank_bench","functional_oak_plank_chair","functional_oak_plank_shelf","functional_oak_plank_chest","functional_oak_plank_crate","functional_oak_plank_barrel","functional_oak_plank_furnace","functional_oak_plank_bed","functional_oak_plank_workbench","decoration_oak_plank_planter","decoration_oak_plank_lantern","decoration_oak_plank_statue","decoration_oak_plank_arch"]
 var camera: Camera3D
 var yaw := 0.7
 var distance := 12.0
@@ -32,8 +33,9 @@ func _ready() -> void:
 	camera.make_current()
 	update_camera()
 	var architecture: bool = "--architecture" in OS.get_cmdline_user_args()
-	var samples: Array = ARCHITECTURE_SAMPLES if architecture else SAMPLES
-	if architecture:
+	var props: bool = "--props" in OS.get_cmdline_user_args()
+	var samples: Array = PROPS_SAMPLES if props else (ARCHITECTURE_SAMPLES if architecture else SAMPLES)
+	if architecture or props:
 		distance = 18.0
 		update_camera()
 	for i in samples.size():
@@ -43,7 +45,9 @@ func _ready() -> void:
 			push_error("Missing sample: " + str(samples[i]))
 			continue
 		add_child(model)
-		if architecture:
+		if props:
+			model.position = Vector3((i%4-1.5)*3.0,0.05,(floori(float(i)/4.0)-1.5)*2.5)
+		elif architecture:
 			model.position = Vector3((i%4-1.5)*3.5,0.05,(floori(float(i)/4.0)-1)*3.5)
 		else:
 			model.position = Vector3((i - 1.5) * 3.0, 0.05, 0)

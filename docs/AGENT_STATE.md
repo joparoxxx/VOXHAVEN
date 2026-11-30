@@ -191,3 +191,9 @@
 
 ### BL-R7.1 clean import recovery
 - Godot CI 46310835016 at 6d9808e failed import because architecture_visual_library.gd preloaded an as-yet-unimported PNG through the autoload registry. Block Factory BL1 passed (46310834996). Replaced parse-time texture preload with guarded lazy runtime Texture2D loading before constructing the shared material; extended architecture test to assert atlas dimensions and material binding. No tests disabled, no asset or gameplay changes. New exact-revision Godot CI pending.
+
+## BL-R7.2 functional and decorative visuals candidate
+- BL-R7.1 clean-import recovery passed Godot validation on 1fed93d (run 46311770382).
+- Reused 150 original BL6/BL7 GLBs from VOXHAVEN_BL5_BL7.zip (80 functional, 70 decorative); 14 distinct templates, bounds and surface area preserved. Split UVs on block boundaries for consistent texel density; 56–160 triangles per prop, higher than source meshes but under 200. New 256x256 atlas has 26 padded cells; the first 20 match BL-R7.1 pixel-for-pixel, with six accents for fabric, pillow, brass, hearth, soil and amber. Accent materials are visual only; lanterns do not emit light.
+- Offline PASS: archive CRC, 150 unique IDs and source hashes, geometry equivalence, bounds, area, no duplicate quads, exact 22-byte quad encoding/decoding, atlas padding and repeat edges, deterministic rebuild and ZIP integrity. No new GLB; license owner review pending. Offline preview inspected.
+- Added lazy-loaded shared material and cached meshes, registry exact ID fallback, --props asset lab and CI mesh/UV/material tests. Original catalog unchanged. No placement, recipes, collision, interactions, navigation, terrain or save changes. Engine CI on exact revision pending; Android performance NOT RUN. Next: BL-R8 measured mobile optimization, then final integration and physical device testing.
