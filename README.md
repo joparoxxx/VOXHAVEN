@@ -32,20 +32,28 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-| Phase | Milestone | Status |
+Audit: 2026-11-30, source baseline `0d600d6` (documentation-only changes relative to gameplay revision `628101a`).
+
+| Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
-| 4.0 | Cube World terrain, characters and asset integration | Imported and validated in Godot CI; device visual QA pending |
-| 4.1 | Block selection and mining designations | Implemented and passed Godot CI; device input QA pending |
-| 4.2 | Autonomous mining and woodcutting | Implemented, automated integration tests passed; Android QA pending |
-| 4.3 | Resource drops and inventory | Basic resource records and stock counts implemented |
-| 4.4 | Hauling and storage | Visible stockpile and hauling tests passed; capacity/building pending |
-| 4.5 | Construction and blueprints | Pending |
+| 4.0 | Cube World terrain, characters and asset integration | Implemented / Godot CI PASS; device art and performance QA open |
+| 4.1 | Block selection and mining designations | Implemented / controls and mining regression CI PASS; Android gestures open |
+| 4.2 | Autonomous mining and woodcutting | Implemented / automated job tests PASS; Android gameplay QA open |
+| 4.3 | Resource drops and inventory | Prototype / logical drops and stock counts; physical drop presentation and full inventory pending |
+| 4.4 | Hauling and storage | Partial / hauling to single visible stockpile tested; capacity and storage building pending |
+| 4.5 | Construction and blueprints | NEXT / not implemented; first material-consuming blueprint vertical slice |
 | 4.6 | Colonist equipment and tools | Pending |
-| 4.7 | Farming, food and drinking | Pending |
+| 4.7 | Farming, food and drinking | Pending; needs damage exists without a verified recovery loop |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-After this vertical slice, continue with crafting, relationships, exploration, technology progression, optimization and physical-device QA. See the [master game plan](docs/GAME_MASTER_PLAN.md) for design principles and the [checkpoint](docs/AGENT_STATE.md) for the most recent verified work and blockers.
+**Current position:** Phase 4.4 prototype; Phase 4.5 is the next approved gameplay milestone, following controls/QA and reconciliation of remaining logistics prerequisites. Do not equate the visual architecture/prop library with implemented construction.
+
+**Validation gates:** [Godot CI 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) completed successfully on the controls revision, including the controls, mining, logistics, save and rendering regression suite. [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on earlier revision `0e3572c`; [debug artifact](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427/artifacts/15339231592) was present and not expired at audit. No newer APK was verified. Physical Android gestures, FPS/frame pacing, old-save upgrade and fresh-world comparison remain NOT RUN.
+
+**Next actions:** obtain and verify a controls-inclusive APK; test old saves before using New World (Backup); address confirmed gesture/performance/save regressions; reconcile storage acceptance and define the first blueprint's costs, reservation, delivery, placement, cancellation and save/load tests before implementation. Do not add lethal survival pressure until recovery is playable. Keep 16 × 16 chunks and current streaming policy.
+
+After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 
 ## Technology and architecture
 
