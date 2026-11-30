@@ -16,11 +16,14 @@ var mining: MiningJobs
 var columns: Dictionary = {} # Vector2i(x,z) -> {top:int,bottom:int}
 var active: Dictionary = {} # Vector2i(x,z) -> currently designated Vector3i
 var owned: Dictionary = {} # only jobs inserted by this planner
+# Highest pending layer, including temporarily occupied columns without a job.
+var clearance_targets: Dictionary = {} # Vector2i -> target y
 
 func reset() -> void:
  columns.clear()
  active.clear()
  owned.clear()
+ clearance_targets.clear()
 
 func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
  if terrain == null or mining == null or depth < 1 or depth > MAX_DEPTH:
@@ -75,6 +78,7 @@ func _next_solid(key: Vector2i) -> Vector3i:
 func schedule() -> void:
  if terrain == null or mining == null:
   return
+ clearance_targets.clear()
  # Remove fulfilled or externally cancelled active designations.
  for key in active.keys():
   var p: Vector3i = active[key]
@@ -100,6 +104,10 @@ func schedule() -> void:
   var limits: Dictionary = columns[key]
   highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
+ for entry in pending:
+  var target: Vector3i = entry["next"]
+  if target.y == highest_remaining:
+   clearance_targets[entry["key"]] = target.y
  # Pause lower unassigned jobs; let workers finish jobs already reserved.
  for key in active.keys():
   if not columns.has(key):
@@ -142,6 +150,7 @@ func cancel_area(first: Vector3i,last: Vector3i) -> int:
     owned.erase(p)
    active.erase(key)
   columns.erase(key)
+  clearance_targets.erase(key)
   count += 1
  return count
 
