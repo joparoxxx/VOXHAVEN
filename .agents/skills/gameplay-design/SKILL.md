@@ -46,9 +46,9 @@ For each slice, record:
 
 Preserve approved camera and unified Mine/Select direction. Read actual world_view input routing and control tests before proposing changes.
 - Define mode/state and gesture precedence explicitly: UI hit > multi-touch camera gesture > active single-touch world gesture. UI taps never fall through to the world.
-- Camera ON: orbit/rotate and tap-to-set pivot; Camera OFF: normal selection and pan as documented. Pinch zoom and two-finger pan work in both. No separate follow button.
+- Owner-directed Android mapping (2026-11-30): one-finger drag pans; two-finger drag rotates and pinch zooms in both modes. Camera ON reserves taps for pivot; OFF permits work taps. No separate follow button.
 - Mine/Select activate work mode (Camera OFF); retain the unified mine/dig/chop intent and depth selection. No extra independent dig/chop buttons.
-- Distinguish tap, drag, second-corner tap, pinch and cancel; apply consistent drag thresholds. Second finger cancels an unfinished selection gesture without creating a designation. Camera movement must never issue a work order.
+- Select is a toggle; second press disables it and clears only the preview, retaining existing orders. Touch selection uses two corner taps; desktop mouse drag remains available. Distinguish tap, pan, second-corner tap, two-finger orbit, pinch and cancel; camera movement must never issue a work order.
 - Preview selected bounds, depth, invalid/protected targets and order counts before commitment. Cancel is explicit, idempotent and releases only intended orders. Define what happens to pending selections when switching mode or losing focus.
 - Keep existing accepted orders separate from temporary gestures; pause/resume must reset transient touch state safely. Test both orientation/layout constraints used by the project, rapid mode switching, UI edges, pinch during drag, blocked targets, and old/fresh saves.
 - Keep 16x16 chunks and current streaming policy; no camera-performance workaround that silently changes those settings.
