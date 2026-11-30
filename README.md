@@ -20,6 +20,10 @@ New colonists receive three distinct names from an original 120-name offline poo
 
 Tap **Debug → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks added; runtime/Android validation pending.
 
+## Mining floor clearance
+
+Workers automatically step away from queued mining blocks beneath them, including a temporarily occupied next excavation layer that has not yet become an active designation. A bounded safe-floor search avoids occupied cells and other mining/woodcut work positions; mining prefers safe stands. Reservations are released through the existing managers, not cancelled. If no safe walkable exit exists, the block remains protected and the order stays pending. No teleporting or mining underneath living workers or trees. Regression coverage added; runtime and Android verification pending.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)
