@@ -73,6 +73,8 @@ var selected_index := 0
 var worker_button: Button
 var colonist_profile: ColonistProfile
 var info: Label
+var diagnostics: Label
+var diagnostics_button: Button
 var speed_button: Button
 var autosave_elapsed := 0.0
 var hud_elapsed := 0.0
@@ -190,6 +192,7 @@ func _ready() -> void:
 	layer.add_child(_new_world_dialog)
 	_new_world_dialog.theme = frontier_theme
 	Frontier.decorate(_new_world_dialog.get_ok_button(), "new_world", "FrontierDanger")
+	Frontier.decorate(_new_world_dialog.get_cancel_button(), "close")
 	_new_world_dialog.confirmed.connect(_new_world_with_backup)
 	# Compact two-row mobile toolbar; secondary actions are in popup menus.
 	# Flow containers wrap gracefully on smaller Android viewports.
@@ -201,6 +204,18 @@ func _ready() -> void:
 	layer.add_child(panel)
 	var controls := VBoxContainer.new()
 	panel.add_child(controls)
+	var heading := HBoxContainer.new()
+	controls.add_child(heading)
+	var title_label := Label.new()
+	title_label.text = "VOXHAVEN"
+	title_label.add_theme_font_size_override("font_size", 21)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title_label)
+	diagnostics_button = Button.new()
+	diagnostics_button.text = "Stats"
+	diagnostics_button.toggle_mode = true
+	Frontier.decorate(diagnostics_button, "info", "FrontierCamera")
+	heading.add_child(diagnostics_button)
 	var main_bar := HFlowContainer.new()
 	controls.add_child(main_bar)
 	for label in ["Mine","Select"]:
@@ -282,14 +297,31 @@ func _ready() -> void:
 	status = Label.new()
 	status.text = "Pan: drag one finger | Two fingers: rotate or pinch | Select: tap two corners"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls.add_child(status)
+	var status_panel := PanelContainer.new()
+	status_panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset", Vector4(10,6,10,6)))
+	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls.add_child(status_panel)
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_panel.add_child(status)
 	info = Label.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_theme_color_override("font_color", Frontier.MUTED)
 	info.add_theme_font_size_override("font_size", 14)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(info)
+	diagnostics = Label.new()
+	diagnostics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diagnostics.add_theme_color_override("font_color", Frontier.MUTED)
+	diagnostics.add_theme_font_size_override("font_size", 13)
+	diagnostics.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diagnostics.hide()
+	controls.add_child(diagnostics)
+	diagnostics_button.toggled.connect(_toggle_diagnostics)
 	_refresh_worker_buttons()
+
+func _toggle_diagnostics(enabled: bool) -> void:
+	diagnostics.visible = enabled
+	update_info()
 
 func _on_tool_selected(index: int) -> void:
 	if index < 0 or index >= TOOL_OPTIONS.size():
@@ -389,7 +421,7 @@ func _open_colonist_profile() -> void:
 	if colonist_profile == null or colony.colonists.is_empty():
 		return
 	colonist_profile.bind_colony(colony,selected_index)
-	colonist_profile.popup_centered(Vector2i(420,350))
+	colonist_profile.popup_centered(Vector2i(460,480))
 
 func _on_profile_selected(index: int) -> void:
 	selected_index = index
@@ -412,6 +444,7 @@ func test_control(action: String) -> void:
 		"1x":
 			simulation_speed = fmod(simulation_speed+1.0,4.0)
 			speed_button.text = "Pause" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
+			speed_button.icon = Frontier.icon("pause" if simulation_speed == 0.0 else ("play" if simulation_speed == 1.0 else "fast_forward"))
 
 # Godot engine counters, not process RSS or GPU timing. Some release/mobile
 # backends do not expose memory counters; show n/a instead of a false zero.
@@ -423,11 +456,15 @@ func update_info() -> void:
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if info == null: return
-	info.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Mine %d | Dig %d | Trees %d | Drops %d | Stock %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.mining.designations.size(),colony.dig.columns.size(),colony.woodcut.designations.size(),colony.logistics.unhauled_units(),colony.logistics.stored_units()]
-	info.text += "\nDraw %d | Prim %d | Frame %.1f ms | Tex %s | Engine %s" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,_memory_label(Performance.RENDER_TEXTURE_MEM_USED),_memory_label(Performance.MEMORY_STATIC)]
+	info.text = "Stock %d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.logistics.stored_units(),colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
+	if diagnostics == null or not diagnostics.visible:
+		return
+	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]
+	diagnostics.text += "\nDraw %d | Prim %d | Frame %.1f ms | Tex %s | Engine %s" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,_memory_label(Performance.RENDER_TEXTURE_MEM_USED),_memory_label(Performance.MEMORY_STATIC)]
 	if selected_index >= 0 and selected_index < colony.colonists.size():
 		var c = colony.colonists[selected_index]
-		info.text += "\n%s / %s / %s | HP %d | Stamina %d" % [c.display_name,c.job_role,c.activity,int(c.health),int(c.stamina)]
+		diagnostics.text += "\n%s / %s / %s | HP %d | Stamina %d" % [c.display_name,c.job_role,c.activity,int(c.health),int(c.stamina)]
+
 
 func save_colony() -> bool:
 	if _save_load_invalid:
