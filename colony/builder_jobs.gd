@@ -1,7 +1,9 @@
 extends RefCounted
-## Bounded dirt placement orders. Stock is reserved on assignment and consumed once at completion.
+## Bounded build orders. Dirt is buildable; wood delivery is a partial, undispatched ledger.
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
+const Resources = preload("res://colony/resource_types.gd")
+const WOOD_COST := 2
 const MAX_ORDERS := 64
 const MAX_SCAN := 8
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
@@ -12,12 +14,18 @@ var logistics
 var woodcut
 var workers: Array = []
 var orders: Dictionary = {} # position -> block
+var delivered_wood: Dictionary = {} # position -> Wood already delivered
 var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
 var scan_cursor := 0
 
-func reset() -> void:
+func reset(refund_delivered: bool = true) -> void:
+	if refund_delivered and not delivered_wood.is_empty() and logistics == null: return
+	if refund_delivered:
+		for p in delivered_wood:
+			_refund_wood(int(delivered_wood[p]))
+	delivered_wood.clear()
 	if logistics != null:
 		for worker in assignments:
 			logistics.release_stock(int(worker))
@@ -41,14 +49,35 @@ func _occupied(p: Vector3i) -> bool:
 	return false
 
 func designate(p: Vector3i, block: int) -> bool:
-	if block != World.Block.DIRT or orders.has(p) or orders.size() >= MAX_ORDERS or not _valid_site(p) or _occupied(p):
+	if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or orders.has(p) or orders.size() >= MAX_ORDERS or not _valid_site(p) or _occupied(p):
 		return false
 	orders[p] = block
 	return true
 
+# Deposit requires an actual Hauler holding exactly the recipe beside the site.
+# This API is not dispatched by the simulation until transport is integrated.
+func accept_wood_delivery(c, p: Vector3i) -> bool:
+	if logistics == null or not orders.has(p) or int(orders[p]) != World.Block.OAK_PLANK or delivered_wood.has(p): return false
+	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _occupied(p): return false
+	if absi(c.position.x-p.x)+absi(c.position.z-p.z) > 1 or absi(c.position.y-p.y) > 1: return false
+	var item: Dictionary = logistics.carried.get(c.id,{})
+	if int(item.get("block",-1)) != Resources.WOOD or int(item.get("count",0)) != WOOD_COST: return false
+	delivered_wood[p] = WOOD_COST
+	logistics.carried.erase(c.id)
+	logistics.delivery_claims.erase(c.id)
+	return true
+
+func _refund_wood(count: int) -> void:
+	if logistics != null and count > 0:
+		# Existing stock may exceed capacity; retaining it is safer than deleting it.
+		logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+count
+
 func cancel(p: Vector3i) -> bool:
-	if not orders.has(p): return false
+	if not orders.has(p) or (delivered_wood.has(p) and logistics == null): return false
 	if reservations.has(p): release(int(reservations[p]))
+	if delivered_wood.has(p):
+		_refund_wood(int(delivered_wood[p]))
+		delivered_wood.erase(p)
 	orders.erase(p)
 	return true
 
@@ -75,7 +104,7 @@ func reserve(c) -> bool:
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
-		if reservations.has(p) or not _valid_site(p) or _occupied(p) or logistics.available_units(int(orders[p])) < 1:
+		if int(orders[p]) != World.Block.DIRT or reservations.has(p) or not _valid_site(p) or _occupied(p) or logistics.available_units(int(orders[p])) < 1:
 			continue
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
@@ -119,21 +148,30 @@ func complete(c) -> bool:
 
 func snapshot() -> Dictionary:
 	var rows: Array = []
-	for p in orders: rows.append([p.x,p.y,p.z,int(orders[p])])
+	for p in orders:
+		var row := [p.x,p.y,p.z,int(orders[p])]
+		if int(orders[p]) == World.Block.OAK_PLANK: row.append(int(delivered_wood.get(p,0)))
+		rows.append(row)
 	return {"orders":rows}
 
 func restore(data: Dictionary) -> void:
-	reset()
+	reset(false)
 	var rows = data.get("orders",[])
 	if not rows is Array: return
 	for row in rows:
 		if orders.size() >= MAX_ORDERS: break
-		if not row is Array or row.size() != 4: continue
+		if not row is Array or row.size() not in [4,5]: continue
 		var valid := true
 		for value in row:
 			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
 		if not valid: continue
 		var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
 		# Temporary loss of support or a tree must not erase a saved order.
-		if int(row[3]) == World.Block.DIRT and terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR:
-			orders[p] = World.Block.DIRT
+		var block := int(row[3])
+		var delivered := int(row[4]) if row.size() == 5 else 0
+		if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or delivered not in [0,WOOD_COST] or (block == World.Block.DIRT and delivered != 0): continue
+		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
+			orders[p] = block
+			if delivered > 0: delivered_wood[p] = delivered
+		elif delivered > 0 and not orders.has(p):
+			_refund_wood(delivered)
