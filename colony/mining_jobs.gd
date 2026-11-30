@@ -4,7 +4,9 @@ const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Decor = preload("res://world/terrain_decor.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
+const Resources = preload("res://colony/resource_types.gd")
 const MAX_JOBS := 256
+const MAX_DROPS := 512
 const MAX_JOB_SCAN := 6
 const ADJACENT := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
 
@@ -18,6 +20,32 @@ var assignments: Dictionary = {} # worker id -> Vector3i
 var work_positions: Dictionary = {} # worker id -> safe adjacent standing cell
 var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
 var scan_cursor := 0
+
+func drop_cell(p: Vector3i, item_id: int) -> Variant:
+ if not Resources.is_valid(item_id):
+  return null
+ for offset in [Vector3i.ZERO,Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK,Vector3i.UP]:
+  var cell: Vector3i = p + offset
+  if cell.y < 0 or cell.y >= World.HEIGHT:
+   continue
+  if drops.has(cell):
+   if int(drops[cell].get("block",-1)) == item_id:
+    return cell
+  elif drops.size() < MAX_DROPS:
+   return cell
+ return null
+
+func add_drop(p: Vector3i, item_id: int, amount: int) -> bool:
+ if amount <= 0:
+  return false
+ var found = drop_cell(p,item_id)
+ if found == null:
+  return false
+ var cell: Vector3i = found
+ var entry: Dictionary = drops.get(cell,{"block":item_id,"count":0})
+ entry["count"] = int(entry["count"]) + amount
+ drops[cell] = entry
+ return true
 
 func reset() -> void:
  designations.clear()
@@ -179,12 +207,13 @@ func complete(c: Colonist) -> bool:
  if is_protected(p):
   release(c.id)
   return false
+ if drop_cell(p,block) == null:
+  release(c.id)
+  return false
  if not terrain.set_block(p, World.Block.AIR):
   release(c.id)
   return false
- var dropped: Dictionary = drops.get(p, {"block": block, "count": 0})
- dropped["count"] = int(dropped["count"]) + 1
- drops[p] = dropped
+ add_drop(p,block,1)
  cancel(p)
  c.stamina = maxf(0.0, c.stamina - 4.0)
  c.activity = "Mining"

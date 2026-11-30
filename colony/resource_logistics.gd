@@ -8,7 +8,7 @@ const MiningJobs = preload("res://colony/mining_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
 
 const MAX_DROPS_SCAN := 8
-const MAX_DROPS := 512
+const MAX_DROPS := MiningJobs.MAX_DROPS
 const PICKUP_OFFSETS := [
  Vector3i.UP, Vector3i.LEFT + Vector3i.UP, Vector3i.RIGHT + Vector3i.UP,
  Vector3i.FORWARD + Vector3i.UP, Vector3i.BACK + Vector3i.UP,
@@ -24,6 +24,7 @@ var inventory: Dictionary = {} # block ID -> number of stored units
 var reservations: Dictionary = {} # drop cell -> assigned colonist ID
 var assignments: Dictionary = {} # colonist ID -> drop cell
 var carried: Dictionary = {} # colonist ID -> {block, count}
+var scan_cursor := 0
 
 func reset(spawn: Vector3i) -> void:
  depot = spawn
@@ -31,6 +32,7 @@ func reset(spawn: Vector3i) -> void:
  reservations.clear()
  assignments.clear()
  carried.clear()
+ scan_cursor = 0
 
 # Stockpile cell is always traversable; inventory stays in place on relocation.
 func set_depot(p: Vector3i) -> bool:
@@ -46,21 +48,7 @@ func add_drop(p: Vector3i, item_id: int, amount: int) -> bool:
   return false
  if p.y < 0 or p.y >= World.HEIGHT:
   return false
- if mining.drops.size() >= MAX_DROPS and not mining.drops.has(p):
-  return false
- var chosen := p
- if mining.drops.has(chosen) and int(mining.drops[chosen].get("block",-1)) != item_id:
-  var found := false
-  for offset in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK,Vector3i.UP]:
-   var nearby: Vector3i = p + offset
-   if not mining.drops.has(nearby) and nearby.y >= 0 and nearby.y < World.HEIGHT:
-    chosen = nearby
-    found = true
-    break
-  if not found or mining.drops.size() >= MAX_DROPS:
-   return false
- _add_drop(chosen,item_id,amount)
- return true
+ return mining.add_drop(p,item_id,amount)
 
 func stored_units() -> int:
  var result := 0
@@ -87,20 +75,15 @@ func release(worker: int, position: Vector3i) -> void:
   assignments.erase(worker)
  if carried.has(worker):
   var item: Dictionary = carried[worker]
-  carried.erase(worker)
-  _add_drop(position, int(item["block"]), int(item["count"]))
+  if mining != null and mining.add_drop(position,int(item["block"]),int(item["count"])):
+   carried.erase(worker)
 
 func _add_drop(p: Vector3i, block: int, amount: int) -> void:
  if mining == null or amount <= 0:
   return
- if mining.drops.has(p) and int(mining.drops[p].get("block", -1)) != block:
-  # Never discard a different resource if multiple drops share a cell.
-  var previous: Dictionary = mining.drops[p]
-  inventory[int(previous["block"])] = int(inventory.get(int(previous["block"]), 0)) + int(previous["count"])
-  mining.drops.erase(p)
- var entry: Dictionary = mining.drops.get(p, {"block": block, "count": 0})
- entry["count"] = int(entry["count"]) + amount
- mining.drops[p] = entry
+ if not mining.add_drop(p,block,amount):
+  # Preserve legacy saved resources if a malformed save overfills the drop registry.
+  inventory[block] = int(inventory.get(block,0)) + amount
 
 func reserve(c: Colonist) -> bool:
  if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position):
@@ -110,9 +93,9 @@ func reserve(c: Colonist) -> bool:
  var best_drop := Vector3i.ZERO
  var best_route: Array[Vector3i] = []
  var found := false
- for key in mining.drops.keys():
-  if checked >= MAX_DROPS_SCAN:
-   break
+ var keys := mining.drops.keys()
+ for index_offset in mini(keys.size(),MAX_DROPS_SCAN):
+  var key = keys[(scan_cursor + index_offset) % keys.size()]
   checked += 1
   var p: Vector3i = key
   if reservations.has(p):
@@ -136,6 +119,8 @@ func reserve(c: Colonist) -> bool:
     break
   if best_length == 0:
    break
+ if not keys.is_empty():
+  scan_cursor = (scan_cursor + checked) % keys.size()
  if not found:
   return false
  reservations[best_drop] = c.id
@@ -221,6 +206,7 @@ func restore(data: Dictionary) -> void:
  reservations.clear()
  assignments.clear()
  carried.clear()
+ scan_cursor = 0
  if mining == null:
   return
  mining.drops.clear()
