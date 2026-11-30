@@ -35,3 +35,40 @@ static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionar
 
 static func heuristic(a: Vector3i,b: Vector3i) -> int:
 	return absi(a.x-b.x)+absi(a.z-b.z)
+
+## A threatened floor is a queued mining block somewhere below this cell.
+static func threatened(cell: Vector3i, targets: Dictionary) -> bool:
+	var key := Vector2i(cell.x,cell.z)
+	return targets.has(key) and cell.y > int(targets[key])
+
+## Find the first step toward an unoccupied, unreserved safe floor. Bounded
+## breadth-first search supports leaving several marked columns in succession.
+static func clearance_step(world: World, start: Vector3i, targets: Dictionary, occupied: Dictionary, reserved: Dictionary) -> Variant:
+	if not standable(world,start):
+		return null
+	var queue: Array[Vector3i] = [start]
+	var first_step := {start:start}
+	var cursor := 0
+	while cursor < queue.size() and cursor < 96:
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if p != start and not threatened(p,targets) and not reserved.has(p):
+			return first_step[p]
+		if queue.size() >= 96:
+			continue
+		for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+direction+Vector3i.UP*dy
+				if first_step.has(q) or occupied.has(q) or reserved.has(q):
+					continue
+				if not standable(world,q):
+					continue
+				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR:
+					continue
+				first_step[q] = q if p == start else first_step[p]
+				queue.append(q)
+				if queue.size() >= 96:
+					break
+			if queue.size() >= 96:
+				break
+	return null
