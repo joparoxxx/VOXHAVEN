@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 Phase 4.5 first blueprint — design handoff
+- Current runtime 8687137; pinned Godot run [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) still in progress (asset import at last observation), earlier 46355559187 and 46355230578 cancelled. Do not trigger another source push until current validation is resolved; docs-only preparation does not match workflow path triggers.
+- Prepared first wooden building-block specification under 4B-01 in GAME_MASTER_PLAN.md: reuse oak_plank_block appearance, provisional 2 Wood / 1.5s, append new block ID, tracked delivery, cancellation/refunds, version-1 save compatibility and build/mine conservation. No new GLB or runtime changes. Construction implementation remains pending.
+- Next exact action: inspect current CI; resolve failures if any, then implement first wooden building block across terrain/atlas, BuilderJobs, ResourceLogistics, save/load and existing Place tool; add focused regressions. Local Godot and physical Android NOT RUN; no APK requested.
+
 ## 2026-11-30 4L-02 / 4L-03 single depot capacity and filters
 - Implemented provisional 1024-unit stockpile capacity, delivery claims held from assignment through haul, partial pickup of oversized stacks, filter for new claims (all or individual item), existing-claim grandfathering, and free +512 capacity expansion through Tools > Storage Settings. Stored/claimed/free totals exposed; HUD shows capacity. No automatic destruction of existing stock. Version-1 snapshot optional capacity/filter fields; in-flight goods recover to stock as before, even if over capacity. No new assets or save version.
 - Regression extends hauling queue test for full depot, two workers, partial pickup, filter change while carrying, expansion, release and snapshot. Previous material-claim CI 46355559187 in progress at start; current revision validation pending. No APK or physical QA. Free expansion is provisional to avoid a soft lock before storage construction; multiple depots, paid expansion, full ledger UI and blueprint delivery still pending.
