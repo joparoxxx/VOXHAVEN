@@ -1,4 +1,7 @@
 extends SceneTree
+const Developer = preload("res://world/developer_tools.gd")
+const World = preload("res://world/voxel_world.gd")
+const Colony = preload("res://colony/colony_simulation.gd")
 
 class TestView extends "res://world/world_view.gd":
 	var area_mined := false
@@ -15,6 +18,7 @@ class TestView extends "res://world/world_view.gd":
 
 func _initialize() -> void:
 	_check_frontier_theme()
+	_check_debug_sandbox()
 	var view := TestView.new()
 	view.status = Label.new()
 	view.camera_switch = Button.new()
@@ -167,3 +171,36 @@ func _check_frontier_theme() -> void:
 	var selected_style := theme.get_stylebox("pressed", "FrontierTool") as StyleBoxTexture
 	_check(selected_style != null and selected_style.region_rect == frontier.REGIONS["button_primary_selected"], "Selected work tool has distinct border")
 	button.free()
+
+func _check_debug_sandbox() -> void:
+	var view := TestView.new()
+	view.debug_active = true
+	_check(not view.save_colony(), "Debug sandbox blocks normal saves")
+	view.free()
+	if not Developer.available():
+		return
+	var colony := Colony.new()
+	var terrain := World.new(123)
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = terrain
+	for i in range(1,20):
+		var p := Vector3i(i,50,0)
+		terrain.set_block(p-Vector3i.UP,World.Block.STONE)
+		terrain.set_block(p,World.Block.AIR)
+		terrain.set_block(p+Vector3i.UP,World.Block.AIR)
+	var first := Developer.add_colonist(colony,Vector3i(1,50,0),"Builder")
+	_check(first != null and first.id == 4 and first.job_role == "Builder", "Debug spawn assigns stable ID and selected role")
+	_check(Developer.add_colonist(colony,Vector3i(1,50,0),"Miner") == null, "Occupied spawn rejected")
+	_check(Developer.add_colonist(colony,Vector3i(2,50,0),"Invalid") == null, "Invalid debug role rejected")
+	_check(Developer.add_colonist(colony,Vector3i(2,49,0),"Miner") == null, "Solid spawn rejected")
+	for i in range(2,Developer.MAX_COLONISTS-2):
+		_check(Developer.add_colonist(colony,Vector3i(i,50,0),"Hauler") != null, "Free debug spawn")
+	_check(colony.colonists.size() == Developer.MAX_COLONISTS, "Debug population cap reached")
+	_check(Developer.add_colonist(colony,Vector3i(19,50,0),"Miner") == null, "Cannot exceed debug population cap")
+	_check(colony.mining.workers.size() == Developer.MAX_COLONISTS and colony.builder.workers.size() == Developer.MAX_COLONISTS, "Job safety sees debug workers")
+	Developer.grant_stock(colony)
+	_check(colony.logistics.stored_units() == 600, "Debug grant creates expected six resources")
+	Developer.stress_needs(colony)
+	_check(colony.colonists[0].hunger == 90.0 and colony.colonists[0].stamina == 20.0, "Debug stress applies needs")
+	Developer.reset_needs(colony)
+	_check(colony.colonists[0].hunger == 0.0 and colony.colonists[0].health == 100.0, "Debug recovery resets needs")
