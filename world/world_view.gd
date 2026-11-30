@@ -11,6 +11,7 @@ const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+const ColonistProfile = preload("res://world/colonist_profile.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
@@ -69,7 +70,7 @@ var home_focus := Vector3.ZERO
 var simulation_speed := 1.0
 var selected_index := 0
 var worker_button: Button
-var job_menu: MenuButton
+var colonist_profile: ColonistProfile
 var info: Label
 var speed_button: Button
 var autosave_elapsed := 0.0
@@ -169,6 +170,11 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var frontier_theme := Frontier.make_theme()
+	colonist_profile = ColonistProfile.new()
+	colonist_profile.theme = frontier_theme
+	layer.add_child(colonist_profile)
+	colonist_profile.colonist_selected.connect(_on_profile_selected)
+	colonist_profile.job_changed.connect(_on_profile_job_changed)
 	_new_world_dialog = ConfirmationDialog.new()
 	_new_world_dialog.title = "Start a new world?"
 	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
@@ -215,16 +221,7 @@ func _ready() -> void:
 	worker_button.custom_minimum_size = Vector2(78,44)
 	main_bar.add_child(worker_button)
 	Frontier.decorate(worker_button, "colonist")
-	worker_button.pressed.connect(test_control.bind("Worker"))
-	job_menu = MenuButton.new()
-	job_menu.custom_minimum_size = Vector2(100,44)
-	main_bar.add_child(job_menu)
-	Frontier.decorate(job_menu, "job")
-	job_menu.get_popup().theme = frontier_theme
-	var role_icons := ["mine", "woodcut", "haul"]
-	for i in ROLES.size():
-		job_menu.get_popup().add_icon_item(Frontier.icon(role_icons[i]), ROLES[i], i)
-	job_menu.get_popup().id_pressed.connect(_on_role_selected)
+	worker_button.pressed.connect(_open_colonist_profile)
 	# One switch replaces fixed 45-degree rotate buttons; touch gestures
 	# always provide full orbital rotation, pitch, pan and pinch zoom.
 	camera_switch = Button.new()
@@ -379,29 +376,30 @@ func reset_camera() -> void:
 	camera_dirty = true
 	chunk_check_dirty = true
 
-func _on_role_selected(index: int) -> void:
-	if index < 0 or index >= ROLES.size() or selected_index >= colony.colonists.size():
+func _open_colonist_profile() -> void:
+	if colonist_profile == null or colony.colonists.is_empty():
 		return
-	var selected = colony.colonists[selected_index]
-	if colony.set_role(selected.id,ROLES[index]):
-		_refresh_worker_buttons()
-		status.text = "%s assigned: %s" % [selected.display_name,selected.job_role]
+	colonist_profile.bind_colony(colony,selected_index)
+	colonist_profile.popup_centered(Vector2i(420,350))
+
+func _on_profile_selected(index: int) -> void:
+	selected_index = index
+	_refresh_worker_buttons()
+
+func _on_profile_job_changed(index: int) -> void:
+	_on_profile_selected(index)
+	var selected = colony.colonists[index]
+	status.text = "%s assigned: %s" % [selected.display_name,selected.job_role]
 
 func _refresh_worker_buttons() -> void:
 	if colony.colonists.is_empty() or selected_index < 0:
 		return
 	if worker_button != null:
-		worker_button.text = "Worker %d" % (selected_index+1)
-	if job_menu != null:
-		job_menu.text = colony.colonists[selected_index].job_role
+		worker_button.text = "Profile %d" % (selected_index+1)
 
 func test_control(action: String) -> void:
 	match action:
 		"Reset": reset_camera()
-		"Colonist", "Worker":
-			if not colony.colonists.is_empty():
-				selected_index = (selected_index+1)%colony.colonists.size()
-				_refresh_worker_buttons()
 		"1x":
 			simulation_speed = fmod(simulation_speed+1.0,4.0)
 			speed_button.text = "Pause" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
@@ -413,6 +411,8 @@ func _memory_label(monitor: int) -> String:
 	return "%.1f MiB" % (bytes/1048576.0) if bytes > 0.0 else "n/a"
 
 func update_info() -> void:
+	if colonist_profile != null and colonist_profile.visible:
+		colonist_profile.refresh()
 	if info == null: return
 	info.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Mine %d | Dig %d | Trees %d | Drops %d | Stock %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.mining.designations.size(),colony.dig.columns.size(),colony.woodcut.designations.size(),colony.logistics.unhauled_units(),colony.logistics.stored_units()]
 	info.text += "\nDraw %d | Prim %d | Frame %.1f ms | Tex %s | Engine %s" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,_memory_label(Performance.RENDER_TEXTURE_MEM_USED),_memory_label(Performance.MEMORY_STATIC)]

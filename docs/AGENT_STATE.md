@@ -1,8 +1,13 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 colonist profiles and job direction
+- Profile dialog browses colonists, displays activity and needs, and changes the existing Miner, Timber (`Woodcutter`) and Hauler roles. The duplicated toolbar job menu is removed. Builder is displayed as unavailable pending functional construction/demolition.
+- Owner-directed job definitions are recorded in roadmap 4R-06 through 4R-08. Automatic ore/tree searches and Builder gameplay remain pending; existing Miner currently mines marked terrain, and Timber cuts marked trees. Preserve existing saved role IDs.
+- Local Godot 4.7.2: profile, controls, selection, roles, mining, logistics and save regressions plus headless world startup PASS. Exact-revision Godot 4.5.1 CI pending; Android layout/touch NOT RUN. Next: implement bounded resource discovery and then Builder work in the roadmap's approved dependency order.
+
 ## 2026-11-30 Phase 4.4 logistics integrity
 - Latest locally verified gameplay commit: `e77a16c8488cbdae7f77bf1714edb5c7e5085191`. Hauling searches rotate through the bounded drop queue. Mining and carrier release keep different resource types separate; if the 512-cell drop registry is full, mining leaves the block intact and a carrier retains its load.
-- Local Godot 4.7.2: 16 logistics, resource conservation, mining, movement and save tests PASS. Exact-revision Godot 4.5.1 CI [run 46342531459](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46342531459) IN PROGRESS; physical Android NOT RUN.
+- Local Godot 4.7.2: 16 logistics, resource conservation, mining, movement and save tests PASS. Exact-revision Godot 4.5.1 CI [run 46342531459](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46342531459) PASS; physical Android NOT RUN.
 - Phase 4.4 remains partial. Source inspection found no stock consumption/withdrawal, and the existing stockpile action relocates one depot without increasing capacity. A hard stock cap without an available recovery path could stall hauling and eventually mining. Next: design and implement reversible capacity expansion or a resource consumer consistent with the approved construction roadmap, accounting for existing stock, reservations, full-capacity recovery and old saves; do not silently discard resources.
 
 ## 2026-11-30 Frontier UI V1 integration
