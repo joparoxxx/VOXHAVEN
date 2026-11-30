@@ -40,6 +40,7 @@ var _fall_no_landing: Dictionary = {}
 # Avoid repeated expensive A* job searches on an unchanged idle worker.
 var _next_job_search: Dictionary = {}
 var job_search_count := 0
+var _clearance_retry: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	mining.reset()
@@ -65,6 +66,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_fall_no_landing.clear()
 	gravity_probe_count = 0
 	_next_job_search.clear()
+	_clearance_retry.clear()
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
@@ -92,10 +94,11 @@ func advance(delta: float) -> void:
 				dig.schedule()
 		else:
 			planner_refresh_elapsed = 0.0
+		var targets := _mining_clearance_targets()
 		for colonist in colonists:
 			colonist.tick(STEP)
 			if terrain != null and colonist.health>0.0:
-				if not _settle_unsupported(colonist):
+				if not _settle_unsupported(colonist) and not _clear_mining_floor(colonist,targets):
 					execute(colonist)
 			elif colonist.health <= 0.0:
 				mining.release(colonist.id)
@@ -111,6 +114,60 @@ func advance(delta: float) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		steps += 1
+
+## Pending designations plus excavation columns awaiting their current top layer.
+func _mining_clearance_targets() -> Dictionary:
+	var targets: Dictionary = dig.clearance_targets.duplicate()
+	for p in mining.designations:
+		var key := Vector2i(p.x,p.z)
+		targets[key] = mini(int(targets.get(key,p.y)),p.y)
+	return targets
+
+func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
+	if not Nav.threatened(c.position,targets):
+		_clearance_retry.erase(c.id)
+		return false
+	# An existing route that ends safely can already evacuate the worker.
+	# Let its ordinary collision/route guards run rather than interrupting it.
+	if not c.route.is_empty() and not Nav.threatened(c.route[-1],targets):
+		return false
+	var retry: Dictionary = _clearance_retry.get(c.id,{})
+	if retry.get("position") == c.position and retry.get("revision") == terrain.edit_revision and elapsed < float(retry.get("until",0.0)):
+		return false
+	var occupied := {}
+	var reserved := {}
+	for other in colonists:
+		if other != c and other.health > 0.0:
+			occupied[other.position] = true
+	for worker_id in mining.work_positions:
+		if worker_id != c.id:
+			reserved[mining.work_positions[worker_id]] = true
+	for worker_id in woodcut.work_positions:
+		if worker_id != c.id:
+			reserved[woodcut.work_positions[worker_id]] = true
+	# A failed search must not spin every tick or prevent ordinary work that
+	# might open an escape path. Recheck after terrain edits or one second.
+	var step = Nav.clearance_step(terrain,c.position,targets,occupied,reserved)
+	if step == null:
+		_clearance_retry[c.id] = {"position":c.position,"revision":terrain.edit_revision,"until":elapsed+1.0}
+		return false
+	_clearance_retry.erase(c.id)
+	# Release reservations through their normal conservation-aware APIs.
+	# Orders remain queued and any carried resource is returned as a drop.
+	mining.release(c.id)
+	woodcut.release(c.id)
+	builder.release(c.id)
+	logistics.release(c.id,c.position)
+	c.route.clear()
+	c.actions.clear()
+	c.work_progress = 0.0
+	c.path_wait = 0.0
+	_next_job_search.erase(c.id)
+	c.position = step
+	c.stamina = maxf(0.0,c.stamina-2.0*STEP)
+	c.activity = "Walking"
+	c.remember(c.position)
+	return true
 
 func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
