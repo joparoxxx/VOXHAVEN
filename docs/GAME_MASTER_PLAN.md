@@ -20,7 +20,7 @@ Voxhaven is a fully offline Minecraft-inspired 3D colony simulator for Android. 
 Start with a proposed three colonists and storage area in a safe seeded world. Assign mining and woodcutting, haul resources, build a house, then expand to farming, crafting, survival, exploration and technology. Replace battery-centric needs with biological needs. Adapt equipment to humanoid rigs (head, body, primary tool, secondary tool, footwear and backpack proposed); retain offline crafting, rarity and enhancement concepts subject to balance. Fantasy Town and Furniture Bits are initial building candidates; Space Base and Factory Kit are later technology candidates. Exact asset mapping remains pending audit. Do not generate new GLBs yet.
 
 ### Current asset inventory
-Commit 90e266103900ee7bdb2942d49d154896eb26a517 uploaded 485 additional model files: Mini-Game Variety 134, Adventurers 39, Character Animations 16, Furniture 53, Skeletons 19, Space Base 57, Fantasy Town 167. Total 1,076 GLB/glTF files across 14 packs, approximately 50 MB on disk. User's Termux import reported zero dependency errors and included CC0 license checks. These counts include animation files and are not necessarily unique meshes. Godot import, rig compatibility and runtime performance are unverified. 45 standalone models and Holiday Bits remain local/pending provenance or license verification.
+Commit 90e266103900ee7bdb2942d49d154896eb26a517 uploaded 485 additional model files: Mini-Game Variety 134, Adventurers 39, Character Animations 16, Furniture 53, Skeletons 19, Space Base 57, Fantasy Town 167. Total 1,076 GLB/glTF files across 14 packs, approximately 50 MB on disk. User's Termux import reported zero dependency errors and included CC0 license checks. These counts include animation files and are not necessarily unique meshes. This is a historical inventory snapshot; the later catalog audit counted 1,183 distinct legacy paths (471 GLB, 712 glTF) plus 310 refined visual IDs. Godot import and representative rig tests passed on the asset baseline; physical-device performance remains unverified. 45 standalone models and Holiday Bits remain local/pending provenance or license verification.
 
 ### Implementation order (supersedes historical roadmap)
 1. Create a clean Godot 4 project from main on a development branch. Audit the asset catalog only; do not reuse legacy project code, scenes, UI, AI or build configuration.
@@ -32,6 +32,21 @@ Commit 90e266103900ee7bdb2942d49d154896eb26a517 uploaded 485 additional model fi
 
 ### Clean-slate development decision (owner approved)
 Start a new Godot 4 project from main. Do not migrate or reuse any legacy Godot source, scenes, project settings, UI, AI, persistence or robot mechanics from stable/debug-85 or other old branches. Preserve those branches untouched as historical archives. Reuse only the approved asset library, asset catalog, credits/licenses and current game design documentation. This decision supersedes every earlier instruction to audit or reuse legacy code. Build fresh tests and Android configuration. No new GLB generation at this stage.
+
+## Current progress — 2026-11-30
+
+Evidence checkpoint: gameplay/control revision `628101a`; [Godot validation 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) observed completed / success. Asset integration passed [Godot CI 46332779065](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) on `c208616`. The [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on `0e3572c`, before the subsequent control changes. Device tests are NOT RUN. Documentation changes do not change game behavior.
+
+| Approved implementation order | Current status | Remaining |
+| --- | --- | --- |
+| 1. Clean Godot project | Implemented | Maintain active development branch |
+| 2. Asset registry and smoke scene | Implemented; automated validation passed | License review, device appearance |
+| 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests passed | Device save upgrade and frame-time checks |
+| 4. Small offline colony vertical slice | In progress; Phase 4.1–4.4 baseline mining, woodcutting, hauling and single stockpile implemented | Controls QA; storage capacity/network, broader AI/needs and device testing |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | Pending as full gameplay systems | Phase 4.5 construction is the next planned gameplay milestone; visual assets are not placement or recipes |
+| 6. Logic, rendering, Android and physical testing | Ongoing; automated baseline and QA APK passed | Latest controls CI and APK, device profiling, save/upgrade and release gates |
+
+**Current position:** Phase 4 vertical slice with Phase 4.4 storage partially delivered; Phase 4.5 construction is next in the approved gameplay order after controls/QA. Asset refinement BL-R1–R9 is implemented for the defined visual scope; BL-R10 is at physical Android validation. No overall completion percentage is inferred.
 
 ## Official branding
 Game title: Voxhaven. Repository: joparoxxx/VOXHAVEN. Proposed Android application ID: com.urfavxbf.voxhaven. AI architecture name: Living Colony Engine. Tagline: Build a world. Grow a civilization. Historical Cubyte references refer to this same project before rebranding. Trademark availability has not been verified.
@@ -57,7 +72,7 @@ Mining removes blocks and yields physical resources through inventory transactio
 
 
 ## Block library expansion roadmap — 2026-11-29
-See [Master Block Library](BLOCK_LIBRARY.md) for the detailed catalog, block states, asset standards and acceptance gates. All expansion milestones below are planned, not verified complete. Existing assets must be audited and reused first; no new GLB generation is authorized by this documentation update.
+See [Master Block Library](BLOCK_LIBRARY.md) for the detailed catalog, block states, asset standards and acceptance gates. The expansion list below remains the broader gameplay/content target, not the refined visual inventory. See the separate BL-R refinement progress in [BLOCK_LIBRARY.md](BLOCK_LIBRARY.md). Existing assets must be audited and reused first; no new GLB generation is authorized by this documentation update.
 
 - [ ] BL1 — World foundation (~60 assets): terrain, water, vegetation, basic ores; prioritize existing water asset integration and registry validation.
 - [ ] BL2 — Construction (~100): planks, bricks, walls, stairs, slabs, doors, windows, roofs.

@@ -44,3 +44,5 @@ BL-R7.2: shared/textures/bl_r7_props_atlas.png, shared/registries/bl_r7_props.js
 BL-R8.2 runtime uses the expanded BL-R7.2 props atlas through world/architecture_prop_material.gd for both architecture and props. The original BL-R7.1 atlas is retained for audit/regression, not loaded by the runtime architecture library. No asset IDs or original source files removed.
 
 BL-R9: Assets.visual_asset_ids() enumerates all 310 architecture/prop IDs without changing the legacy paths dictionary. The stockpile uses functional_oak_plank_crate, falling back to the old crate. tests/asset_integration_audit_test.gd cross-checks source manifests, runtime resource paths and export settings. See docs/BL_R9_INTEGRATION_AUDIT.md for scope and release blockers.
+
+Current milestone status and evidence: [Master Block Library](../../docs/BLOCK_LIBRARY.md#asset-refinement-status-bl-r-2026-11-30). BL-R9 CI passed and BL-R10 QA APK passed on 0e3572c. Physical Android testing and license review remain open.

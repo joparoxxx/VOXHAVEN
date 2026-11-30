@@ -1,6 +1,6 @@
 # VOXHAVEN — Master Block Library
 
-Status: planned expansion, not implemented. Minecraft Dungeons-inspired original voxel art; offline Android colony simulator. Audit existing licensed assets first; no new GLB generation until separately approved.
+Status: visual library partially integrated; broader gameplay expansion remains planned. See verified BL-R progress below. Minecraft Dungeons-inspired original voxel art; offline Android colony simulator. Audit existing licensed assets first; no new GLB generation until separately approved.
 
 ## Catalog
 - Terrain: grass (dry, snowy, forest, jungle, autumn); dirt (coarse, rooted, packed, farmland, wet farmland); stone (cobble, smooth, mossy, cracked); sand (red, white, wet, black); gravel (fine, rocky); clay (red, hardened); mud (wet, packed); deepslate, granite, diorite, andesite, tuff, calcite, basalt, blackstone, obsidian, volcanic rock, snow, powder snow, snow layer, podzol, mycelium, moss, peat, bedrock.
@@ -16,7 +16,7 @@ Status: planned expansion, not implemented. Minecraft Dungeons-inspired original
 ## Block states
 Default, rotated, damaged, broken, mossy, weathered, wet, snow-covered, growing, active/inactive, open/closed, empty/full, lit/unlit, connected, flowing. Use data-driven states rather than duplicate meshes where practical.
 
-## Roadmap (all pending; estimates, not verified inventory)
+## Broader gameplay expansion (targets, not verified inventory)
 1. World foundation (~60): terrain, water, trees, basic ores.
 2. Construction (~100): planks, bricks, walls, stairs, slabs, doors, windows, roofs.
 3. Colony and survival (~80): farming, crafting, storage, workstations, processing.
@@ -24,9 +24,30 @@ Default, rotated, damaged, broken, mossy, weathered, wet, snow-covered, growing,
 5. Decoration and advanced systems (~160): furniture, ruins, machinery, lighting, special structures.
 Target ~500 base assets before color/state variants. Existing master implementation order takes precedence; expansion must not block vertical slice.
 
+## Asset refinement status (BL-R, 2026-11-30)
+
+This is separate from BL1–BL5 gameplay expansion. Completion here means the defined visual scope only, not every offline prototype or a finished game.
+
+| Milestone | Status | Evidence / limitations |
+| --- | --- | --- |
+| BL-R1 full asset audit | Complete (offline scope) | 549 earlier prototypes audited; not all imported into gameplay |
+| BL-R2 art direction | Complete | Approved original blocky palette and mobile budgets |
+| BL-R3 texture refinement | Complete (visual scope) | 207 offline tiles; runtime atlas baseline |
+| BL-R4 seamless terrain | Complete (automated) | 84 padded cells for 10 non-air IDs, deterministic variants |
+| BL-R5 water | Complete (automated visual scope) | Shared static water shader; no flow |
+| BL-R6 trees/vegetation | Complete (automated visual scope) | 10 tree species (6 in-game), 19 plants (15 in-game) |
+| BL-R7 architecture and props | Complete (automated visual scope) | 160 architecture + 150 props; library-only except stockpile crate |
+| BL-R8 mobile optimization | Implemented / device gate open | 380 → 270 tree nodes in deterministic test; shared atlas, 19 lazy templates, HUD counters; no measured Android FPS gain |
+| BL-R9 integration audit | Complete (automated visual scope) | Godot CI 46332779065, c208616; manifest and runtime audit |
+| BL-R10 Android QA | In progress | APK build 46333766427 passed on 0e3572c; physical device NOT RUN; later control changes need updated APK |
+
+**QA artifact:** [voxhaven-android-debug](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427/artifacts/15339231592), commit 0e3572ca890d58e962f0a76b0d535fdd7dcd036d, APK 60,082,517 bytes, SHA-256 `a06e8735415cbc5469b81f813937f537f90099eac8f4aca3b5c6f66d92945bf2`. CI verified ZIP integrity, signature, package com.urfavxbf.voxhaven and ARM64-only native libraries. Artifact expires 2026-12-07. This APK predates control revision 628101a.
+
+**Remaining gates:** device install/upgrade without deleting saved data, touch/layout and visual checks, old save and fresh world via New World (Backup), stable frame-time profiling, license/provenance review. No new GLB approval or release authorization is implied.
+
 ## Asset organization (proposed)
 assets/blocks/{terrain,liquids,vegetation/{logs,leaves,saplings,flowers,crops},ores,construction,structures,functional,decoration,biomes,textures/{atlases,materials},animations,registry}
 Registry: blocks.json, block_states.json, materials.json, recipes.json, loot_tables.json; adapt to existing Godot registry rather than duplicate it.
 
 ## Technical and acceptance standards
-GLB 2.0 for complex assets; 1x1x1 logical block units; 16x16 or 32x32 face textures as appropriate to approved art; nearest filtering; shared atlas/materials; preserve 16x16 horizontal chunks; procedural exposed-face chunk meshes for cubes, never one GLB node per terrain block; simplified collisions; frustum/hidden-face culling; MultiMesh for suitable repeated objects; separate transparency/liquid pass; bounded loading. Initial 30 FPS target, 60 FPS stretch subject to physical Android profiling per master plan. Verify scale, pivots, UVs, license, collision, registry IDs, save migration, chunk seams, navigation and Android performance. Original or properly licensed assets only; do not redistribute Minecraft proprietary textures/models. Audit existing water asset before adding another. Track each asset as planned, sourced, validated, integrated or device-tested with evidence.
+GLB 2.0 for complex assets; 1x1x1 logical block units; 16x16 or 32x32 face textures as appropriate to approved art; consistent filtering by approved asset style (runtime terrain uses softened linear mipmaps); shared atlas/materials; preserve 16x16 horizontal chunks; procedural exposed-face chunk meshes for cubes, never one GLB node per terrain block; simplified collisions; frustum/hidden-face culling; MultiMesh for suitable repeated objects; separate transparency/liquid pass; bounded loading. Initial 30 FPS target, 60 FPS stretch subject to physical Android profiling per master plan. Verify scale, pivots, UVs, license, collision, registry IDs, save migration, chunk seams, navigation and Android performance. Original or properly licensed assets only; do not redistribute Minecraft proprietary textures/models. Audit existing water asset before adding another. Track each asset as planned, sourced, validated, integrated or device-tested with evidence.
