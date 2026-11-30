@@ -1,5 +1,5 @@
 extends RefCounted
-## Bounded dirt placement orders. Materials are consumed once, at completion.
+## Bounded dirt placement orders. Stock is reserved on assignment and consumed once at completion.
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const MAX_ORDERS := 64
@@ -18,6 +18,9 @@ var work_positions: Dictionary = {}
 var scan_cursor := 0
 
 func reset() -> void:
+	if logistics != null:
+		for worker in assignments:
+			logistics.release_stock(int(worker))
 	orders.clear()
 	reservations.clear()
 	assignments.clear()
@@ -50,6 +53,7 @@ func cancel(p: Vector3i) -> bool:
 	return true
 
 func release(worker: int) -> void:
+	if logistics != null: logistics.release_stock(worker)
 	if not assignments.has(worker): return
 	var p: Vector3i = assignments[worker]
 	reservations.erase(p)
@@ -71,7 +75,7 @@ func reserve(c) -> bool:
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
-		if reservations.has(p) or not _valid_site(p) or _occupied(p) or int(logistics.inventory.get(int(orders[p]),0)) < 1:
+		if reservations.has(p) or not _valid_site(p) or _occupied(p) or logistics.available_units(int(orders[p])) < 1:
 			continue
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
@@ -79,6 +83,7 @@ func reserve(c) -> bool:
 				if not Nav.standable(terrain,stand): continue
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
+				if not logistics.reserve_stock(c.id,int(orders[p]),1): continue
 				reservations[p] = c.id
 				assignments[c.id] = p
 				work_positions[c.id] = stand
@@ -93,17 +98,21 @@ func complete(c) -> bool:
 	if not assignments.has(c.id) or terrain == null or logistics == null: return false
 	var p: Vector3i = assignments[c.id]
 	if not orders.has(p) or not _valid_site(p):
-		cancel(p)
+		if not cancel(p): release(c.id)
 		return false
 	var block := int(orders[p])
-	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _occupied(p) or int(logistics.inventory.get(block,0)) < 1:
+	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _occupied(p):
+		release(c.id)
+		return false
+	# Simulation is single-threaded. Consume only the assigned claim; refund if
+	# the terrain write unexpectedly fails. No callbacks occur between these operations.
+	if not logistics.consume_stock(c.id,block,1):
 		release(c.id)
 		return false
 	if not terrain.set_block(p,block):
+		logistics.inventory[block] = int(logistics.inventory.get(block,0))+1
 		release(c.id)
 		return false
-	logistics.inventory[block] = int(logistics.inventory[block])-1
-	if int(logistics.inventory[block]) == 0: logistics.inventory.erase(block)
 	cancel(p)
 	built.emit(p,block)
 	return true

@@ -20,7 +20,8 @@ signal delivered(block: int, count: int)
 var terrain: World
 var mining: MiningJobs
 var depot := Vector3i.ZERO
-var inventory: Dictionary = {} # block ID -> number of stored units
+var inventory: Dictionary = {} # block ID -> number of stored units, including reserved units
+var stock_claims: Dictionary = {} # worker ID -> {block, count}; transient construction claims
 var reservations: Dictionary = {} # drop cell -> assigned colonist ID
 var assignments: Dictionary = {} # colonist ID -> drop cell
 var carried: Dictionary = {} # colonist ID -> {block, count}
@@ -29,6 +30,7 @@ var scan_cursor := 0
 func reset(spawn: Vector3i) -> void:
  depot = spawn
  inventory.clear()
+ stock_claims.clear()
  reservations.clear()
  assignments.clear()
  carried.clear()
@@ -55,6 +57,41 @@ func stored_units() -> int:
  for block in inventory:
   result += int(inventory[block])
  return result
+
+# Claims never remove stock. Pending jobs are saved, active claims are rebuilt
+# after load because worker routes/positions are not persisted.
+func reserved_units(block: int) -> int:
+ var total := 0
+ for claim in stock_claims.values():
+  if int(claim["block"]) == block:
+   total += int(claim["count"])
+ return total
+
+func available_units(block: int) -> int:
+ return maxi(0,int(inventory.get(block,0))-reserved_units(block))
+
+func reserve_stock(worker: int, block: int, count: int) -> bool:
+ if stock_claims.has(worker) or not Resources.is_valid(block) or count <= 0 or available_units(block) < count:
+  return false
+ stock_claims[worker] = {"block":block,"count":count}
+ return true
+
+func release_stock(worker: int) -> void:
+ stock_claims.erase(worker)
+
+func consume_stock(worker: int, block: int, count: int) -> bool:
+ if not stock_claims.has(worker) or count <= 0:
+  return false
+ var claim: Dictionary = stock_claims[worker]
+ if int(claim["block"]) != block or int(claim["count"]) != count or int(inventory.get(block,0)) < reserved_units(block):
+  return false
+ var remaining := int(inventory[block])-count
+ if remaining == 0:
+  inventory.erase(block)
+ else:
+  inventory[block] = remaining
+ release_stock(worker)
+ return true
 
 func unhauled_units() -> int:
  var result := 0
@@ -210,6 +247,7 @@ func _integer(value: Variant) -> bool:
 
 func restore(data: Dictionary) -> void:
  inventory.clear()
+ stock_claims.clear()
  reservations.clear()
  assignments.clear()
  carried.clear()

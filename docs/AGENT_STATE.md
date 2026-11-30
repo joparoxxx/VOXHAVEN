@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 4L-01 / 4B-02 material claims
+- Added centralized transient stock claims in resource_logistics.gd; Builder claims one dirt only after finding a reachable stand, consumes the matching claim at completion, and releases on cancellation, role change, failed work or reset. Inventory totals include reserved units; available units exclude claims. Failed terrain writes refund consumed stock. Old version-1 saves retain inventory and queued orders; claims are rebuilt after load, not serialized.
+- Extended builder regression to cover one unit contested by two builders, wrong-worker consumption, cancellation, role change, snapshot/reload and single consumption. Runtime validation pending on the new commit; no APK requested or generated. Earlier mining-deadlock CI run 46355230578 was still in progress at implementation start. Physical Android NOT RUN.
+- Next: verify pinned CI including P0 mining clearance and the new claim tests; then implement safe stockpile capacity/filter recovery and material delivery to a complete wood/stone blueprint. Full ledger, construction and capacity remain partial. No online AI policy change.
+
 ## 2026-11-30 occupied final mining block / excavation deadlock
 - Owner reports multiple workers leave a colonist standing on the last block, blocking completion. `234a76d`, `7ac7c47`, `af891c4`, `f68b3e9`, `4803714`, `b90f630`: highest-layer planner clearance targets, bounded 96-cell safe-floor BFS, priority step-away for all living occupations, normal reservation release, safe work-position preference and retry cooldown for failed paths. Existing direct-designation protection and last-moment mining protection remain unchanged; no safe exit leaves the order pending. No save schema, chunk or camera changes.
 - Added regression cases to existing mining refinement test: two blockers, occupied next layer without designation, safe completion, isolated pedestal. Source pushed; Godot/Android runtime NOT RUN locally, CI connector returned no workflow or status for test commit. Next: verify exact revision CI, then export QA APK and reproduce multi-worker excavation on device.

@@ -24,6 +24,10 @@ Tap **Debug → Start sandbox** to checkpoint the normal world and enable tempor
 
 Workers automatically step away from queued mining blocks beneath them, including a temporarily occupied next excavation layer that has not yet become an active designation. A bounded safe-floor search avoids occupied cells and other mining/woodcut work positions; mining prefers safe stands. Reservations are released through the existing managers, not cancelled. If no safe walkable exit exists, the block remains protected and the order stays pending. No teleporting or mining underneath living workers or trees. Regression coverage added; runtime and Android verification pending.
 
+## Construction material claims
+
+Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Full capacity, blueprint delivery and multi-material construction remain pending. New regression added; pinned CI and device validation pending.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)

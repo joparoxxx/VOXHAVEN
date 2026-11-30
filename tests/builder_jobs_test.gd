@@ -57,11 +57,54 @@ func _initialize() -> void:
 	var other := Vector3i(1,50,1)
 	ok = ok and colony.builder.designate(other,World.Block.DIRT)
 	ok = ok and colony.builder.cancel(other) and not colony.builder.orders.has(other)
+	ok = ok and _stock_claims()
 	ok = ok and _competing_builders()
 	ok = ok and _gather_haul_build()
 	ok = ok and _role_change_releases_build()
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
+
+func _stock_claims() -> bool:
+	var world := FlatWorld.new()
+	for x in range(5):
+		for z in range(-2,3):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Builder")
+	var a := Vector3i(3,50,-1)
+	var b := Vector3i(3,50,1)
+	var first = colony.colonists[0]
+	var second = colony.colonists[1]
+	var stock = colony.logistics
+	stock.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(a,World.Block.DIRT) or not colony.builder.designate(b,World.Block.DIRT): return false
+	if not colony.builder.reserve(first): return false
+	if stock.reserved_units(World.Block.DIRT) != 1 or stock.available_units(World.Block.DIRT) != 0 or stock.stored_units() != 1: return false
+	if colony.builder.reserve(second): return false
+	if stock.consume_stock(second.id,World.Block.DIRT,1): return false
+	var saved_stock: Dictionary = stock.snapshot()
+	var saved_orders: Dictionary = colony.builder.snapshot()
+	var assigned: Vector3i = colony.builder.assignments[first.id]
+	if not colony.builder.cancel(assigned): return false
+	if stock.available_units(World.Block.DIRT) != 1 or stock.reserved_units(World.Block.DIRT) != 0: return false
+	if not colony.builder.reserve(second): return false
+	if not colony.set_role(second.id,"Hauler"): return false
+	if stock.available_units(World.Block.DIRT) != 1 or not stock.stock_claims.is_empty(): return false
+	# An in-flight claim is not persisted as consumed or as a stale worker lock.
+	stock.restore(saved_stock)
+	colony.builder.restore(saved_orders)
+	if stock.stored_units() != 1 or stock.available_units(World.Block.DIRT) != 1 or colony.builder.orders.size() != 2: return false
+	if not colony.builder.reserve(first): return false
+	var target: Vector3i = colony.builder.assignments[first.id]
+	first.position = colony.builder.work_positions[first.id]
+	if not colony.builder.complete(first): return false
+	return world.block_at(target) == World.Block.DIRT and stock.stored_units() == 0 and stock.stock_claims.is_empty() and not colony.builder.complete(first)
 
 func _competing_builders() -> bool:
 	var world := FlatWorld.new()
