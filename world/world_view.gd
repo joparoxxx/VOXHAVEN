@@ -159,6 +159,7 @@ func _ready() -> void:
 		var saved_roles := Save.restore_worker_roles(SAVE_PATH)
 		for i in mini(saved_roles.size(),colony.colonists.size()):
 			colony.set_role(colony.colonists[i].id,saved_roles[i])
+		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
@@ -185,6 +186,7 @@ func _ready() -> void:
 	layer.add_child(colonist_profile)
 	colonist_profile.colonist_selected.connect(_on_profile_selected)
 	colonist_profile.job_changed.connect(_on_profile_job_changed)
+	colonist_profile.name_changed.connect(_on_profile_name_changed)
 	_new_world_dialog = ConfirmationDialog.new()
 	_new_world_dialog.title = "Start a new world?"
 	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
@@ -432,6 +434,15 @@ func _on_profile_job_changed(index: int) -> void:
 	var selected = colony.colonists[index]
 	status.text = "%s assigned: %s" % [selected.display_name,selected.job_role]
 
+func _on_profile_name_changed(index: int) -> void:
+	_on_profile_selected(index)
+	if save_colony():
+		colonist_profile.set_name_feedback("Name saved.")
+		status.text = "Colonist name saved"
+	else:
+		colonist_profile.set_name_feedback("Name changed, but save failed. Try Save again.")
+		status.text = "Name changed; save failed"
+
 func _refresh_worker_buttons() -> void:
 	if colony.colonists.is_empty() or selected_index < 0:
 		return
@@ -469,7 +480,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names())
 
 func _new_world_with_backup() -> void:
 	# Archiving is an atomic rename; don't reset unless the old save is safe.
@@ -1147,7 +1158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_camera(event.relative)
 
 func spawn_colony(spawn: Vector3i) -> void:
-	colony.initialize(spawn+Vector3i.UP)
+	colony.initialize(spawn+Vector3i.UP,world.world_seed)
 	colony.terrain = world
 	for i in colony.colonists.size():
 		colony.set_role(colony.colonists[i].id,ROLES[i])
