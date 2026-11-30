@@ -95,6 +95,7 @@ func advance(delta: float) -> void:
 		else:
 			planner_refresh_elapsed = 0.0
 		var targets := _mining_clearance_targets()
+		mining.clearance_targets = targets
 		for colonist in colonists:
 			colonist.tick(STEP)
 			if terrain != null and colonist.health>0.0:
