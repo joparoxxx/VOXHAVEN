@@ -1,8 +1,8 @@
 # VOXHAVEN agent checkpoint
 
 ## 2026-12-01 wooden construction QA export
-- Latest gameplay revision `a533037` passed pinned Godot 4.5.1 validation run 46465115931, including wood delivery, Builder progress, saves and existing regression suite. Android QA workflow updated to gate export on wood voxel, blueprint and delivery tests; export result pending. Physical Android install, upgrade, touch and FPS remain NOT RUN.
-- Next: inspect the Android export workflow and artifact for its exact commit, share the debug ARM64 APK if successful, then record device feedback and remaining construction edge cases.
+- Latest gameplay revision `a533037` passed pinned Godot 4.5.1 validation run 46465115931, including wood delivery, Builder progress, saves and existing regression suite. Android QA export run 46466925906 PASS on `e380c7b`, including wood voxel, blueprint and delivery gates. Debug APK artifact 15401281964 is ARM64 and SHA-256 de67106e6bde0ef28fc769d906cff5f68a19c549fad694cef455af9be4acb367. Physical Android install, upgrade, touch and FPS remain NOT RUN.
+- Next: share the verified debug ARM64 APK, record device feedback, and close remaining construction edge cases and preview feedback.
 
 ## 2026-12-01 4B-01 wood progress and route recovery — partial
 - Base gameplay commit `b8193ac` passed pinned Godot 4.5.1 run 46463209086. Wooden Builder progress now persists in quarter-second ticks with version-1 save compatibility; saved five-field wood orders and four-field dirt orders remain valid. A reassigned Builder resumes saved progress after travelling to the work stand.
