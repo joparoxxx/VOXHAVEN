@@ -50,6 +50,7 @@ func _initialize() -> void:
 	_check(not colony.mining.reserve(worker),"occupied restored job stays protected")
 	worker.position = Vector3i(0,50,0)
 	_check(colony.mining.reserve(worker),"restored job resumes once worker moves away")
+	_check_clearance()
 	print("Mining refinement: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -58,3 +59,86 @@ func _check(ok: bool, description: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAIL: ",description)
+
+func _check_clearance() -> void:
+	# Wide solid fixture: a Builder works while two specialized workers
+	# obstruct the final queued blocks. All workers must keep their support.
+	var world := FlatWorld.new()
+	for x in range(-2,5):
+		for z in range(-2,3):
+			for y in [48,49]:
+				world.set_block(Vector3i(x,y,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(-1,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.dig.terrain = world
+	colony.colonists[0].job_role = "Builder"
+	colony.colonists[1].job_role = "Hauler"
+	colony.colonists[2].job_role = "Woodcutter"
+	colony.colonists[1].position = Vector3i(-1,50,1)
+	colony.colonists[2].position = Vector3i(-1,50,-1)
+	var a := Vector3i(0,49,0)
+	var b := Vector3i(1,49,0)
+	_check(colony.mining.designate(a) and colony.mining.designate(b),"queue final blocks before workers step onto them")
+	colony.colonists[1].position = a+Vector3i.UP
+	colony.colonists[2].position = b+Vector3i.UP
+	colony.advance(Colony.STEP)
+	_check(not colony.mining.is_worker_above(a) and not colony.mining.is_worker_above(b),"both blockers vacate queued floors")
+	var safe := true
+	for tick in range(80):
+		colony.advance(Colony.STEP)
+		for worker in colony.colonists:
+			safe = safe and world.block_at(worker.position+Vector3i.DOWN) != World.Block.AIR
+		if world.block_at(a) == World.Block.AIR and world.block_at(b) == World.Block.AIR:
+			break
+	_check(safe and world.block_at(a) == World.Block.AIR and world.block_at(b) == World.Block.AIR,"multiple-worker final blocks complete without removing occupied floors")
+
+	# Lower excavation layer may not yet have a mining designation because
+	# the worker is standing directly on it. Planner intent must still clear it.
+	var deep_world := FlatWorld.new()
+	for x in range(-2,3):
+		for z in range(-2,3):
+			for y in [47,48,49]:
+				deep_world.set_block(Vector3i(x,y,z),World.Block.STONE)
+	var deep_colony := Colony.new()
+	deep_colony.initialize(Vector3i(-1,50,0))
+	deep_colony.terrain = deep_world
+	deep_colony.mining.terrain = deep_world
+	deep_colony.dig.terrain = deep_world
+	deep_colony.colonists[0].job_role = "Builder"
+	deep_colony.colonists[1].job_role = "Hauler"
+	deep_colony.colonists[1].position = Vector3i(-1,50,1)
+	deep_colony.colonists[2].health = 0.0
+	var top := Vector3i(0,49,0)
+	var bottom := top+Vector3i.DOWN
+	_check(deep_colony.dig.request_area(top,top,2) == 1,"two-layer excavation accepted")
+	deep_colony.mining.cancel(top)
+	deep_world.set_block(top,World.Block.AIR)
+	deep_colony.colonists[1].position = top
+	deep_colony.dig.schedule()
+	_check(not deep_colony.mining.designations.has(bottom) and deep_colony.dig.clearance_targets.has(Vector2i.ZERO),"occupied lower layer remains planned")
+	deep_colony.advance(Colony.STEP)
+	_check(not deep_colony.mining.is_worker_above(bottom),"worker vacates even when next layer was not yet designated")
+	for tick in range(80):
+		deep_colony.advance(Colony.STEP)
+		if deep_world.block_at(bottom) == World.Block.AIR:
+			break
+	_check(deep_world.block_at(bottom) == World.Block.AIR,"lower layer resumes after clearance")
+
+	# One isolated pedestal: no legal step. Preserve the worker and pending job.
+	var isolated := FlatWorld.new()
+	var floor_cell := Vector3i(0,49,0)
+	isolated.set_block(floor_cell,World.Block.STONE)
+	var alone := Colony.new()
+	alone.initialize(floor_cell+Vector3i.UP)
+	alone.terrain = isolated
+	alone.colonists[0].job_role = "Builder"
+	alone.colonists[1].health = 0.0
+	alone.colonists[2].health = 0.0
+	alone.mining.terrain = isolated
+	var saved: Array[Vector3i] = [floor_cell]
+	alone.mining.restore_jobs(saved)
+	for tick in range(8):
+		alone.advance(Colony.STEP)
+	_check(isolated.block_at(floor_cell) == World.Block.STONE and alone.mining.designations.has(floor_cell) and alone.colonists[0].position == floor_cell+Vector3i.UP,"no safe exit leaves floor and order intact")
