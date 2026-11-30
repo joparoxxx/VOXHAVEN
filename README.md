@@ -4,33 +4,37 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Autonomous ore/tree discovery, Profile job assignment, hauling and material-consuming Builder dirt placement are playable prototypes. Source audited at `e7ed59b`; gameplay revision `f40fc81` is its direct parent (AI configuration documentation only added afterward). [Godot validation 46345322963](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322963) and [Android export 46345322975](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322975) both PASS on `f40fc81`, including the new profile, discovery, Builder, hauling fairness and conservation regressions; APK signature/package/ARM64 verification passed. [Debug APK artifact 15342994498](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322975/artifacts/15342994498) is present and not expired at audit. Physical Android install, old-save upgrade, controls and FPS remain NOT RUN.
+> **Development preview — not a finished game.** Autonomous gathering, editable profiles, debugging sandbox, dirt construction and single-depot logistics are implemented. Wooden voxel foundation is verified but not yet placeable by the Builder. Source audited at `b65cdaf`; latest gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Latest wooden runtime Android export and physical install, upgrade, controls and FPS: NOT RUN.
 
 ## Frontier UI V1
 
 Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Pinned Godot CI PASS on `24d5eca`; Android layout/performance verification NOT RUN.
 
-Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Godot CI and Android layout/performance remain unverified for this revision.
+Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Latest pinned Godot CI PASS; Android layout/performance remain unverified.
 
 ## Editable colonist names
 
-New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage added; runtime/Android verification pending.
+New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage and latest pinned Godot CI PASS; physical Android verification pending.
 
 ## Developer sandbox (debug builds only)
 
-Tap **Debug → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks added; runtime/Android validation pending.
+Tap **Debug → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
 
 ## Mining floor clearance
 
-Workers automatically step away from queued mining blocks beneath them, including a temporarily occupied next excavation layer that has not yet become an active designation. A bounded safe-floor search avoids occupied cells and other mining/woodcut work positions; mining prefers safe stands. Reservations are released through the existing managers, not cancelled. If no safe walkable exit exists, the block remains protected and the order stays pending. No teleporting or mining underneath living workers or trees. Regression coverage added; runtime and Android verification pending.
+Workers automatically step away from queued mining blocks beneath them, including a temporarily occupied next excavation layer that has not yet become an active designation. A bounded safe-floor search avoids occupied cells and other mining/woodcut work positions; mining prefers safe stands. Reservations are released through the existing managers, not cancelled. If no safe walkable exit exists, the block remains protected and the order stays pending. No teleporting or mining underneath living workers or trees. Regression coverage and pinned CI PASS; physical Android verification pending.
 
 ## Construction material claims
 
-Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Full capacity, blueprint delivery and multi-material construction remain pending. New regression added; pinned CI and device validation pending.
+Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Full capacity, blueprint delivery and multi-material construction remain pending. New regression and pinned CI PASS; device validation pending.
 
 ## Stockpile capacity and filters
 
-Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression added; CI and physical testing pending. Multiple depots and full blueprint delivery remain pending.
+Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and full blueprint delivery remain pending.
+
+## Wooden voxel foundation
+
+OAK_PLANK (terrain ID 11) is persisted separately from Wood item 100. The existing oak texture is reused in padded atlas slot 84; demolition returns 2 Wood and preserves the block if the drop registry is full. Pinned Godot 4.5.1 CI PASS on `8d5a320`. Player placement, tracked Hauler delivery and wooden construction are still pending; existing Place remains dirt-only.
 
 ## Current development branch
 
@@ -51,33 +55,33 @@ Tools → Storage Settings shows stored, incoming and free units. The single dep
 | Colonists | Three workers; Profile shows needs/activity and assigns Miner, Timber, Hauler, Builder | Full needs recovery, richer AI and device layout pending |
 | Mining and excavation | Unified Mine, area/depth, protected targets; Miner autonomously searches nearby reachable ores and Timber nearby trees; Builder digs marked non-ore terrain | Long-range/targeted discovery, ramps and device QA pending |
 | Resources | Mining and tree chopping create distinct stone/block and wood resource records | Resource drops are still logical records rather than world item meshes |
-| Hauling and storage | Fair rotating queue, occupied-stand avoidance, mixed-drop conservation, one relocatable stockpile | Capacity, filters, multiple stockpiles and full inventory UI pending |
+| Hauling and storage | Fair rotating queue, occupied-stand avoidance, mixed-drop conservation, one relocatable stockpile | Single-depot capacity/filters implemented; multiple stockpiles and full inventory UI pending |
 | Save/load | Seed, edits, mining/woodcut, excavation, stock, roles and queued dirt build orders | Explicit full colonist needs/progress persistence and physical upgrade pending |
 
 These entries describe **prototype functionality**, supported by passing automated checks. CI validation does not substitute for Android device gameplay, touch controls, screenshots or performance testing.
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-11-30, source baseline `e7ed59b`; runtime `f40fc81`.
+Audit: 2026-11-30, source `b65cdaf`; runtime `8d5a320`.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
 | 4.0 | Cube World terrain, characters and asset integration | Implemented / Godot CI PASS; device art and performance QA open |
 | 4.1 | Block selection and mining designations | Implemented baseline / selection concurrency, cancellation, depth and controls CI PASS; add/remove selection and Android gestures open |
 | 4.2 | Autonomous mining and woodcutting | Implemented baseline / bounded nearby ore/tree discovery and CI PASS; long-range targets and device QA open |
-| 4.3 | Resource drops and inventory | Partial / conservation regressions PASS; full ledger and inventory UI pending |
-| 4.4 | Hauling and storage | Partial / fair queue, resource conservation and stand-cell avoidance PASS; capacity/filters pending |
-| 4.5 | Construction and blueprints | Partial / queued dirt placement by Builder consumes stock; full blueprint lifecycle and buildings pending |
+| 4.3 | Resource drops and inventory | Partial / stock claims and conservation CI PASS; full ledger/UI pending |
+| 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
+| 4.5 | Construction and blueprints | Partial / dirt placement and wood voxel foundation CI PASS; wooden delivery/placement and full blueprints pending |
 | 4.6 | Colonist equipment and tools | Pending |
 | 4.7 | Farming, food and drinking | Partial needs prototype; farming, drinking, recovery and full needs persistence pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-**Current position:** Phase 4.4 partial and Phase 4.5 dirt-placement prototype implemented. Next: physical QA, capacity and material-reserved building blueprints.
+**Current position:** Phase 4.5 partial. Wooden voxel foundation exists; next tracked wood delivery and placement. Single-depot storage verified, multiple zones/full ledger remain open.
 
-**Validation gates:** Source audited at `e7ed59b`; gameplay revision `f40fc81` is its direct parent (AI configuration documentation only added afterward). [Godot validation 46345322963](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322963) and [Android export 46345322975](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322975) both PASS on `f40fc81`, including the new profile, discovery, Builder, hauling fairness and conservation regressions; APK signature/package/ARM64 verification passed. [Debug APK artifact 15342994498](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46345322975/artifacts/15342994498) is present and not expired at audit. Physical Android install, old-save upgrade, controls and FPS remain NOT RUN.
+**Validation gates:** Source audited at `b65cdaf`; latest gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Latest wooden runtime Android export and physical install, upgrade, controls and FPS: NOT RUN.
 
-**Next actions:** use verified f40fc81 APK; test Profile, discovery, hauling, Builder and old saves before New World (Backup). Close capacity/ledger and extend existing BuilderJobs into complete blueprints. Keep 16×16 chunks and current streaming policy.
+**Next actions:** extend BuilderJobs and ResourceLogistics for 2 Wood delivery, 1.5s build time, Place material selection, cancellation/refunds and save/load. Test previous APK on Android; newer wooden-runtime APK remains pending. Preserve saves, 16×16 chunks and streaming policy.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 
