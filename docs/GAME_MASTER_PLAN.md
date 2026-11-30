@@ -88,3 +88,186 @@ See [Master Block Library](BLOCK_LIBRARY.md) for the detailed catalog, block sta
 - [ ] BL5 — Decoration and advanced systems (~160): furniture, ruins, machinery, lighting and special structures.
 
 Planning target: approximately 500 base assets, excluding state/color variants. Integrate incrementally alongside the existing implementation order; preserve 16×16 horizontal chunks, chunk meshing, offline simulation and Android performance gates. Validate licensing, visual consistency, collisions, stable IDs, save compatibility and physical-device performance before marking milestones complete. Initial 30 FPS target; 60 FPS stretch.
+
+
+---
+
+## Gameplay systems expansion roadmap — 2026-11-30
+
+Owner-requested continuation of the existing roadmap, covering functions, player tools and world events. This is a development backlog, not implementation evidence. Preserve Phase 4.0–4.9 and the existing implementation order. Phase 5 onward elaborates the previously approved long-term direction. Combat, irreversible loss, fluid simulation, diplomacy and other major new mechanics are planning candidates requiring explicit implementation approval.
+
+### Design references
+
+Use mechanical lessons only; create original rules, code, visuals, UI, balance and event text.
+
+| Reference | Design lesson |
+| --- | --- |
+| [Going Medieval](https://store.steampowered.com/app/1029780/) | Multi-level excavation, reachable work faces, building orders, priorities and layer views |
+| [Stonehearth](https://store.steampowered.com/app/253250/) | Autonomous workers, job selection, construction, settlement growth and encounters |
+| [RimWorld](https://store.steampowered.com/app/294100/) | Job reservations, stockpiles, needs, alerts and condition-aware events |
+| [Colony Survival](https://store.steampowered.com/app/366090/) | Voxel economy, professions, production chains and technology |
+| [Timberborn](https://store.steampowered.com/app/1062090/) | Water availability, irrigation, drought and resilient infrastructure |
+| [Dwarf Fortress](https://store.steampowered.com/app/975370/) | Underground access, work orders and resource accounting |
+| [The Bonfire 2](https://store.steampowered.com/app/1155880/) | Compact worker management, day/night choices and trade |
+| [Oxygen Not Included](https://store.steampowered.com/app/457140/) | Priority tools, diagnostic overlays and actionable alerts |
+| Townsmen | Mobile-first controls, production, seasonal economy |
+| [Kingdoms and Castles](https://store.steampowered.com/app/569480/) | Settlement growth, winter preparation and optional defense |
+
+### Execution contract
+
+- Work only on `game/colony-foundation`. Read AGENTS.md, README, AGENT_STATE and relevant skills/source/tests at each handoff. Use existing implementations first; no duplicate scheduler, input router, save system or asset registry.
+- Core loop: inspect world → designate → reserve work → gather → haul/store → build → satisfy needs → produce → expand → respond to events.
+- Offline Godot 4.5.1 / GDScript, Android ARM64, Compatibility renderer; preserve 16×16 horizontal chunks and current zoom streaming policy. No per-block terrain nodes, full-world scans per frame, unlimited path searches or external AI.
+- Keep stable IDs append-only; maintain old saves, original assets and attribution. Reuse cataloged assets; no new GLB without owner approval. Terrain water and visual-only props are not automatically gameplay systems.
+- Priorities: P0 foundation/reliability; P1 core playable loop; P2 expansion; P3 optional advanced systems. Complete dependency gates before starting their consumers. All unchecked items are pending acceptance, not necessarily absent from code. Existing implementations receive regression coverage rather than rewrites.
+- Each task must define data/state transitions, touch flow, failure recovery, tuning, persistence and workload bounds. Add deterministic regression coverage and integrate it in existing CI. Mark source implementation, Godot CI, Android APK and device verification separately. No merge to main or release without approval.
+
+### Phase 4 — complete the existing colony vertical slice (P0/P1)
+
+#### 4.0–4.2R — foundation, controls, excavation and worker reliability (P0)
+
+Existing baseline includes deterministic terrain, unified Mine, Select/depth, role-specific workers, bounded alternate routes and camera switch. These are acceptance refinements, not new phases or a reset.
+
+- [ ] **4R-01 Input and camera:** retain Camera ON orbit/pivot, OFF work mode/free pan, two-finger pan and pinch in both. UI captures input first; no pinch, orbit, focus loss or stale touch may create orders. Preserve Center Colony, camera speed and Reset Camera. Test rapid mode changes, rotation/pan, multitouch and app resume on actual Android.
+- [ ] **4R-02 Selection and order ownership:** preview two corners/drag, selected columns, depth 1–8, valid/protected targets and existing cap (64 columns). Unified Mine auto-resolves dig/mine/chop; adding an area during active work must not erase or duplicate existing jobs. Clear preview separately from cancelling submitted orders; cancellation releases only affected reservations. Show explicit blocked/invalid feedback.
+- [ ] **4R-03 Excavation access:** top-down staging; higher eligible work preferred, already assigned jobs may finish; never mine beneath living workers or standing trees. Target a reachable adjacent stand cell; revalidate before commit. Show inaccessible depth and ramp/stair access suggestions. Floor/layer view follows only after reliable picking/occlusion tests.
+- [ ] **4R-04 Navigation and traffic:** preserve existing bounded A* and yield/detour logic. Replan on relevant terrain edit or persistent blockage, not each frame. Stable worker-ID tie-break, short occupancy reservations and retry backoff prevent head-on oscillation. In genuinely impassable corridors yield/backtrack when safe, otherwise release job and retry later. Test crossing paths, head-on corridor, occupied destination, blocked alternate route, terrain edits and chunk boundary; no overlap, teleport or permanently retained reservation.
+- [ ] **4R-05 Jobs and priorities:** one occupation and at most one active job per worker. Explicit states pending/reserved/moving/working/completing/blocked/cancelled. Role eligibility, safety and feasibility before scoring; stable tie-break and fair rotating scans. Add low/normal/high designation priorities and inspectable idle reasons without preempting valid active work arbitrarily. Role change/cancel/load releases claims and reconciles carried resources.
+- [ ] **4R-06 Device/save gate:** obtain APK containing current controls and UI; verify exact commit, signature, package and ARM64. Test existing save first, then New World (Backup) with same seed/camera. Compare idle, active mining, traffic, zoom, chunk streaming, save/resume and frame pacing. Fix regressions without wiping player data or changing chunk policy.
+
+Exit: existing control, mining, pathfinding, role, save and rendering tests pass; actual Android gestures and performance documented separately. Any missing device evidence remains NOT RUN.
+
+#### 4.3–4.4 — inventory, hauling and storage (P0/P1)
+
+Current baseline: logical drops, resource counts and autonomous hauling to one visible stockpile; capacity/full storage loop remains open.
+
+- [ ] **4L-01 Inventory ledger:** data-driven item IDs, quantities, available/reserved/in-transit/consumed accounting; transaction boundaries at gather, pickup, delivery and use. No accidental duplication or loss during cancellation, role change, interruption or reload. Show resource totals and unhauled amounts. Physical item presentation may use pooled existing assets; simulation must not depend on mesh.
+- [ ] **4L-02 Stockpile capacity:** define slots or unit capacity, accepted resource filters, reachable delivery cells, full-storage feedback and safe overflow policy. First close the single-stockpile acceptance; then allow multiple zones/containers with nearest feasible delivery, filter priority and relocation/removal without deleting inventory.
+- [ ] **4L-03 Hauling scheduler:** exclusive pickup and delivery reservation, bounded searches, retry if destination becomes full/unreachable, return or drop carried stock on failure. Hauler remains a distinct occupation. Persist enough state to recover transactions safely without duplicating reservations.
+
+Exit: mine/chop → pickup → deliver → inspect; tests for full/filtered storage, two workers racing, cancelled pickup, changed depot, reload mid-haul and resource conservation.
+
+#### 4.5 — construction and blueprints (P1, next gameplay milestone after prerequisites)
+
+- [ ] **4B-01 First blueprint:** choose one existing cataloged wood structure (e.g. floor/wall segment); define exact recipe and build time as provisional tuning before implementation. Build tool previews footprint, rotation, support, access and material availability. Designation is not completed geometry.
+- [ ] **4B-02 Construction lifecycle:** planned → waiting materials → reserved delivery → delivered → builder working → completed. Add Builder occupation with one active job; material claim is atomic, hauling deposits to blueprint, consume once on completion. Revalidate support, occupancy and target version; update affected mesh/collision/navigation only.
+- [ ] **4B-03 Cancel/repair/remove:** release undelivered reservations; return delivered materials on cancelled unfinished orders, explicitly specify any intentional salvage loss from completed demolition. Block unsafe demolition under workers/trees; no automatic structural collapse yet. Persist blueprint IDs, positions, costs, delivered quantities and progress; restore safely.
+- [ ] **4B-04 House slice:** expand to floors/walls, doors, stairs, roof and bed using audited existing visuals and functional IDs. Provide reachable entrances; validate walkable stairs and occupied cells. Complete an inhabitable small house and connect it to resting in 4.7. Advanced room detection, copy/paste blueprints and multi-floor tools wait for this slice.
+
+Exit: starting colony gathers materials and constructs one structure through real jobs; insufficient materials, occupied tile, cancellation at every stage, reload mid-build and route invalidation pass; visual asset availability is not completion.
+
+#### 4.6 — equipment and tools (P1)
+
+- [ ] **4T-01 Tool/equipment registry:** hand/primary tool first; resource hardness, role compatibility, tool requirement and work-time modifiers. Bootstrap starting tools so new worlds cannot deadlock. Inspect/equip via Worker panel, reuse approved models and animations.
+- [ ] **4T-02 Progression:** pickaxe, axe and basic building tool; introduce improved tools only when production chain exists. Durability and repair are optional later tuning; if introduced, provide repair/replacement before tools can permanently block jobs. Store stable item/equipment IDs and test missing tool, tool replacement, invalid old-save IDs and reservation cleanup.
+
+Exit: correct tool enables work, wrong/missing tool gives actionable reason, upgraded tool effect is measurable, save round trip succeeds.
+
+#### 4.7 — food, farming, drinking and needs (P1)
+
+- [ ] **4N-01 Recovery first:** audit existing hunger/thirst damage, update cadence and save state. Introduce accessible starting food/water, eating, drinking and resting actions, warnings and grace. Do not increase damage or persist lethal state before recovery is proven; permanent death remains separate approval.
+- [ ] **4N-02 Farm zone:** valid soil and reachable plots; farmer occupation; prepare → sow → grow → harvest → haul → store → eat. Use deterministic growth ticks, cap active plots and support cancellation/blocked harvest. Starter seeds and recipe prevent bootstrap lock. Add only basic crops initially.
+- [ ] **4N-03 Water loop:** existing water ID 10 is static, non-solid and not currently drinkable. Define safe shore collection spot, container or storage, hauling and consumption. Water availability affects needs only once the loop works. No fluid propagation required.
+- [ ] **4N-04 Rest and health:** accessible bed/rest spot, stamina recovery, visible needs and work interruption/resume. Health recovery with bounded rates and reachable care supplies. Persist needs, health and relevant activity safely with defaults for old saves.
+- [ ] **4N-05 Balance:** simulate starting three colonists at 1×, travel/wait/haul time, low resources and one unavailable worker. Record net food/water per day, time to warning, recovery margin and achievable player response. Centralize provisional tuning; no unavoidable starvation on safe starting seed.
+
+Exit: gathering/farming and water supply sustain a small colony; need interrupts return work safely; storage/consumption ledger reconciles; warning and recovery tests pass.
+
+#### 4.8 — time, day/night and scheduling (P1)
+
+- [ ] **4D-01 World clock:** fixed-step simulated time with pause/1×/speed controls; persist day and time. Rendering light transitions separate from simulation. Pause freezes jobs, crop and event timers; no unlimited catch-up after app resume.
+- [ ] **4D-02 Work/rest scheduling:** simple time-of-day preference and safe rest; player can inspect schedule, workers can finish atomic action before transitioning. No mandatory night danger yet.
+- [ ] **4D-03 HUD:** day/time indicator, basic alerts and daylight readability; low-cost lighting compatible with Android. Test save/load at midnight, speed changes and pause consistency.
+
+#### 4.9 — wildlife and animals (P1/P2)
+
+- [ ] **4W-01 Passive wildlife:** one original/approved existing animal species, bounded population, simple wander/flee behavior and chunk-local spawn/despawn; deterministic identity, no population explosion.
+- [ ] **4W-02 Animal interaction:** peaceful observation and optional gathering/husbandry design; introduce food, enclosure or hunting only with explicit rules and nonlethal fallback where appropriate. No hostile wildlife or lethal combat in this first slice.
+
+Exit: stable spawn/save behavior, navigation separation from workers, bounded AI cost, no duplication across streaming.
+
+### Phase 5 — production, construction expansion and living colonists (P2)
+
+Dependencies: complete Phase 4 core loop and relevant validation gates.
+
+- [ ] **5.1 Crafting workstations:** recipe registry (input/output IDs, quantities, work time, occupation, tool), craft queue and repeat/until-stock target; reserve materials, deliver, process, output and haul. First wood processing recipe, then stone and metal chain; avoid circular recipes. Tests for insufficient stock, full output, cancel and reload.
+- [ ] **5.2 Building systems:** construction categories, roofs/doors/windows/stairs, furniture, rooms, storage buildings, repair and safe demolition; multi-level floor view, copy blueprint and material substitution only after support and transactions are stable. No unsupported structural physics by default.
+- [ ] **5.3 Economy panel:** production/consumption per simulated day, available/reserved/in-transit totals, bottleneck alerts and storage filters. No external currency or monetization needed; player can trace source to consumer.
+- [ ] **5.4 Colonist progression:** names, traits, preferences, skill XP based on completed work, role-specific levels with capped modifiers. Relationships and short local-template interactions at bounded intervals; happiness signals rather than expensive continuous social simulation. Persist relevant memories with explicit caps.
+- [ ] **5.5 Settlement growth:** propose housing/food/water capacity check and newcomer choice; recruit only with sufficient support or player consent. Start with measured small population and increase cap only after Android profiling. Avoid forced population growth and irreversible expulsion.
+
+Exit: complete gather → craft → build → consume cycle and a sustainable expanding settlement; deterministic economy and persistence tests.
+
+### Phase 6 — environment and water management (P2)
+
+Dependencies: water collection, farm and time loops working.
+
+- [ ] **6.1 Weather:** clear/cloudy/rain as original low-cost visual and logical states; local deterministic schedule, transitions, optional effects on crops and collection. No expensive full-world particles or lighting rebuilds.
+- [ ] **6.2 Seasons:** season length and forecast shown in HUD; crop growth and water availability modifiers, clear preparation windows and storage remedies. Verify a full deterministic seasonal cycle, speed/pause and reload.
+- [ ] **6.3 Irrigation:** begin with bounded farm moisture based on nearby water/irrigation source and simple channels; no block-by-block fluid updates every frame. Define dry fallback and resource costs. Dams, reservoirs and true fluid propagation are separate approval/profiling candidates; preserve existing static-water saves.
+- [ ] **6.4 Biomes and exploration access:** expand use of existing desert/snow/mountain/volcanic vegetation and deposits; deterministic cave access and rare resources, safe spawn and readable region transitions. Hazards remain nonlethal or informational until appropriate remedies are approved.
+
+Exit: weather/season changes are understandable, farming responds predictably, water and environment persist, chunk performance does not regress.
+
+### Phase 7 — dynamic events and optional survival pressure (P2/P3)
+
+Dependencies: construction, recoverable needs, day/night, stable saves and relevant environment systems. Event director is original, local and deterministic; never call cloud services.
+
+- [ ] **7.1 Event framework:** data definitions contain stable ID, category, prerequisites, weight, severity, warning duration, cooldown, active duration, effects, resolution and recovery. Seeded RNG state persists; evaluate at bounded simulation intervals, not each frame. States eligible → forecast → offered/active → resolved → cooldown; no duplicate rewards/effects on load.
+- [ ] **7.2 Positive/neutral events:** newcomer request, traveling visitor (trade unlocked in Phase 8), abundant harvest, resource discovery, animal migration, festival. Gate by systems available; player may accept/decline where relevant, no unusable rewards.
+- [ ] **7.3 Environmental challenges:** dry spell, heavy rain, cold/heat period, crop shortage; first use warning and reversible resource/growth modifiers. Flood, wildfire, disease and structural collapse require corresponding validated prevention/recovery systems and owner approval for destructive effects.
+- [ ] **7.4 Director fairness:** read colony population, stock, health, capacity, season and recent events. Provisional starting policy: grace period at least 3 simulated days; one major challenge at a time; at least 2 simulated days recovery between challenges; no severe event while basic needs are unrecoverable. Centralize and balance values at 1×; offer calm/normal tuning only after tested.
+- [ ] **7.5 Event UI:** forecast, reason, impact, suggested response, inspect/location shortcut, dismiss or acknowledge, history. Pause option for critical notices; no forced camera movement. Keep event notifications distinct from tool selection feedback.
+- [ ] **7.6 Optional defense proposal — implementation approval required:** only after recovery and housing work. Start with one enemy, warning, small capped encounters, retreat/guard and repair, peaceful mode. Specify health, pathfinding, damage, recovery, save state and no-path behavior. No raids, monsters, permanent death, bosses or structural destruction added automatically. Expand only after owner approval and mobile tests.
+
+Exit: same seed/state yields same events, eligibility and cooldown respected, events can be resolved, pause/speed/reload safe, no unavoidable failure, measured event processing bounded.
+
+### Phase 8 — exploration, trading, research and long-term progression (P3)
+
+- [ ] **8.1 Exploration:** local discovery map, points of interest, reachable ruins/caves and resource surveys; distinguish known from unexplored; keep expedition simulation bounded. Return path and reward ledger; no automatic new GLBs.
+- [ ] **8.2 Trading:** visiting merchant and local trade ledger; explicit offer, stock reservation, accept/cancel and atomic exchange. Prevent duplicate trade on reload and trading reserved resources. First bartering, optional currency later.
+- [ ] **8.3 Research:** small dependency-based technology tree with meaningful unlocks (better tools, production, storage, irrigation); reachable bootstrap, clear costs and prerequisites; no pay-to-progress. Stable unlock IDs and old-save defaults.
+- [ ] **8.4 Optional diplomacy/quests:** owner approval before faction conflicts, alliance or faction simulation. Begin with local template requests, explicit success/failure conditions and recoverable rewards. No persistent external service.
+- [ ] **8.5 Advanced industry:** only after core crafting and research; introduce one workshop/production line at a time, defined throughput, storage and bottleneck; defer electricity, automation networks and factories until a profiled need exists.
+
+Exit: player can progress from first house to a self-sustaining settlement, unlock improvements and choose longer-term goals without losing offline functionality.
+
+### Player tool roadmap (touch-first contract)
+
+Keep current toolbar and Frontier UI; reuse assets. Future categories are logical groupings, not an instruction to replace working controls or expose unusable buttons.
+
+| Tool / category | Required behavior | Dependency |
+| --- | --- | --- |
+| Mine (existing) | Unified dig/mine/chop, single and area orders, depth, protected targets, progress/cancel | 4R |
+| Select (existing) | Two corners or drag, preview bounds/depth, add/remove selection, clear preview independent of queue | 4R |
+| Priority / order inspector | Low/normal/high, pending/assigned/blocked states, cancel selected order only | 4R |
+| Camera (existing) | ON orbit/pivot; OFF pan/work; pinch, center, reset, persisted speed; never issue orders | 4R |
+| Worker / Job (existing) | Role assignment, task/idle reason, carried resources, later equipment/needs/skills | 4R–5.4 |
+| Stockpile / Zone | Placement, capacity/filter, allowed resources; later farm, restricted zones | 4L, 4.7 |
+| Build | Category, cost, ghost, rotate, confirm, cancel; later demolish/repair/copy | 4.5, 5.2 |
+| Inspect / overlays | Block info, accessible path, blocked targets, job/resource overlay; floor/layer view | 4R, 4.5 |
+| Time / alerts | Pause/speed, day/time, forecast, actionable notices, event log | 4.8, 7 |
+| Colony / economy | Inventory, production, needs, professions and settlement statistics | 4L–5 |
+| Research / trade / explore | Contextual panels, only enabled when playable | 8 |
+
+Interaction rule: one active world tool at a time; explicit preview versus committed orders, valid/invalid markers and accessible explanation. UI > multi-touch camera > world gesture. Preserve jobs across menu changes. Prefer existing theme/atlas and compact secondary Tools menu; do not add separate Dig/Chop buttons or follow toggle. Test reachability, readable labels, touch targets and layout on Android.
+
+### Cross-phase verification and performance gates
+
+- Unit/data: deterministic seeds, stable IDs, queue fairness, exclusive reservations, transaction conservation, state transitions, migration defaults and failure recovery.
+- Integration: starting three workers complete Mine → Haul → Build → Eat/Drink/Rest → Produce, with overlapping selection, blocked paths, insufficient stock, cancellation and reload mid-task. Assert no missing resources or stranded claims.
+- Rendering: existing import/smoke checks, chunk neighbor invalidation, texture/asset validation; use shared materials/atlas, batching and existing animation clips. Physical visuals and UI tested separately.
+- Workload: fixed-step simulation; stagger AI/needs/events, cap job/path searches per tick and use backoff; no per-frame global scan. Reuse cached chunk data and dirty-region invalidation. Cap spawned wildlife, particles, active blueprints and visible markers based on profiling. Document caps and worst-case scenarios per slice.
+- Android: baseline 30 FPS target (60 stretch), record device/model, build SHA, seed/save, population, FPS/frame-time distribution, mesh queue, AI/s, draw calls and memory during comparable idle, mining, building, camera movement, streaming and resume. Suggested initial soak: 10 minutes active + 5 minutes idle; tune population benchmark only after measured baseline. No unmeasured FPS claim.
+- Persistence: preserve block IDs, schema compatibility and invalid-save protection; verify old save and backup fresh-world independently. Record saved RNG/clock, queues, material claims, worker state and events as each system lands. No destructive reset as a routine fix.
+- Delivery: Godot pinned CI on gameplay revision, exact-commit Android export and available artifact, physical checks marked PASS/FAIL/NOT RUN, documentation and checkpoint updated. Release/license verification remains separate.
+
+### Immediate execution queue and handoff
+
+1. Verify actual branch HEAD and latest controls/UI/navigation CI; do not assume older APK includes newer work. Complete 4R physical QA when device access exists; record blockers rather than claim PASS.
+2. Reconcile 4.3/4.4 resource and stockpile acceptance, with inventory conservation and capacity tests.
+3. Implement first 4.5 material-consuming blueprint with existing visual assets and Builder job; complete cancellation and save/load before expanding the building catalog.
+4. Continue 4.6 equipment, 4.7 recoverable needs/farm/water, 4.8 time and 4.9 wildlife in existing order.
+5. Advance Phase 5–8 one complete vertical slice at a time after dependency gates. Major optional mechanics remain gated by owner approval. Record each completed ID, commit, test evidence, remaining blocker and exact next task in AGENT_STATE; do not estimate completion percentages from unchecked items.
+
+Status at roadmap creation: documentation only; all new acceptance items pending verification. Prior baseline results remain in existing sections. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
