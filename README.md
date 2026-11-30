@@ -117,20 +117,20 @@ These are commands to **run**, not claims that the latest commit has passed them
 - **Chop:** tap the ground directly beneath a Cube World tree to mark/unmark a woodcutting job. Colonists navigate, chop, produce wood, and autonomously haul it.
 - **Stockpile:** tap walkable ground to place or relocate the visible storage area (the existing stock moves with it in this prototype). Colonists carry drops here; the crate label shows total stock and wood count.
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.
-- **Camera:** Camera ON enables drag-to-orbit and tap-to-set pivot; Camera OFF enables normal work selection and free pan; pinch/zoom remains available. Fixed rotate/follow buttons were removed.
+- **Camera:** one-finger drag pans and two-finger drag rotates in either Camera mode. Pinch changes zoom. Camera ON reserves taps for setting the pivot; OFF permits work-tool taps. Fixed rotate/follow buttons remain removed.
 - **Camera tools:** Tools → Center Colony moves the camera pivot to the living colonists without following them. Tools → Camera Speed cycles 0.5×, 1× and 1.5× for orbit and pan and saves the setting separately from the world. Tools → Reset Camera returns to the starting view. Interrupted gestures are cleared when the app loses focus or pauses.
-- **Modes:** Mine and Select turn Camera OFF automatically; the active work button is highlighted. Select an area with a drag or two ground taps, then press Mine. After the first tap, Mine waits for the second corner. A second finger cancels an unfinished selection drag before starting camera gestures.
-- **Clear Selection** removes only the current area preview, leaving submitted work orders intact. The status shows selection size, depth and the 64-column limit. After a pinch, drag the remaining finger to pan (Camera OFF) or orbit (Camera ON); releasing it cannot issue a work order.
+- **Modes:** Pan is the default. Mine and Select turn Camera OFF automatically; the active work button is highlighted. Tap Select to enable it, tap two visible block corners, then press Mine. Tap Select again to disable it, discard only the preview and return to Pan. Desktop mouse drag selection remains available. After the first corner, Mine waits for the second corner.
+- **Clear Selection** removes only the current area preview, leaving submitted work orders intact. The status shows selection size, depth and the 64-column limit. After a two-finger gesture, drag the remaining finger to pan; releasing it cannot issue a work order.
 - **Colonists:** open **Profile** to browse colonists, inspect needs/activity and assign Miner, Timber, Builder or Hauler; use the simulation-speed button to pause or accelerate time.
 
-The UI and multitouch input are prototypes; physical Android device testing remains outstanding.
+The 2026-11-30 owner-directed touch changes are committed; revised regression tests and physical Android device testing remain unverified for this revision.
 
 
 ### Restored gravity, safe mining and 3D-viewer camera
 
 - **Gravity restored:** colonists fall to the next standable lower block if terrain disappears beneath them, with cached support probes and interpolated falling animations.
 - **Prevent unsafe mines:** living colonists and standing trees protect all blocks below their vertical column. The Mine command checks protection when creating, reserving and completing work; unsafe jobs remain pending instead of deleting the floor.
-- **3D-viewer Camera ON/OFF:** one-finger orbit when ON, free pan and gameplay tools when OFF, pinch zoom and two-finger pan in both modes. No follow button.
+- **3D-viewer Camera ON/OFF:** one-finger pan, two-finger orbit and pinch zoom in both modes. Camera ON sets the pivot on tap; OFF allows gameplay tools. No follow button.
 - **Original streaming unchanged:** horizontal chunks remain 16×16, zoom-based loading/unloading radius 2–4.
 - **Saved data performance fix:** the renderer caches a read-only snapshot of world edits across chunk meshes, rebuilding that snapshot only when terrain actually changes. Previously, all saved edits were duplicated for every queued chunk, potentially expensive on older saves.
 - **Save recovery:** Tools → **New World (Backup)** asks for confirmation, archives the old `world.json` inside app storage and restarts fresh. It never silently clears the player's save. Legacy version-1 saves still load, and invalid saves cannot be auto-overwritten.
