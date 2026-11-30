@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 controls usability follow-up
+- Clear Selection discards only the pending area preview, retaining submitted work orders. Selection status now shows depth and size and warns when the 64-column limit is exceeded.
+- After multi-touch, a remaining finger continues camera pan or orbit according to camera mode, without creating a selection or work order.
+- Local Godot 4.7.2 headless regression tests run on this change; actual Android touch, layout, FPS and Godot 4.5.1 CI remain pending validation.
+
 ## 2026-11-30 Mine, Select and camera controls
 - Mine and Select now exit camera mode and show the active work tool. An area requires two corners or a completed drag before Mine can submit it.
 - Touch and mouse share selection-drag behavior. Starting a multi-touch gesture or receiving a canceled touch clears an unfinished drag; a third finger leaving resets the pinch reference.

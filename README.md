@@ -105,6 +105,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.
 - **Camera:** Camera ON enables drag-to-orbit and tap-to-set pivot; Camera OFF enables normal work selection and free pan; pinch/zoom remains available. Fixed rotate/follow buttons were removed.
 - **Modes:** Mine and Select turn Camera OFF automatically; the active work button is highlighted. Select an area with a drag or two ground taps, then press Mine. After the first tap, Mine waits for the second corner. A second finger cancels an unfinished selection drag before starting camera gestures.
+- **Clear Selection** removes only the current area preview, leaving submitted work orders intact. The status shows selection size, depth and the 64-column limit. After a pinch, drag the remaining finger to pan (Camera OFF) or orbit (Camera ON); releasing it cannot issue a work order.
 - **Colonists:** cycle the selected colonist and inspect basic needs/status; use the simulation-speed button to pause or accelerate time.
 
 The UI and multitouch input are prototypes; physical Android device testing remains outstanding.

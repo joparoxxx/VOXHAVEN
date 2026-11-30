@@ -3,6 +3,9 @@ extends SceneTree
 class TestView extends "res://world/world_view.gd":
 	var area_mined := false
 	var work_taps := 0
+	var pan_count := 0
+	func pan_camera(_movement: Vector2) -> void:
+		pan_count += 1
 	func _ray_hit(screen: Vector2) -> Dictionary:
 		return {"position": Vector3(screen.x, 1.0, screen.y), "normal": Vector3.UP}
 	func _mine_selected() -> void:
@@ -54,6 +57,17 @@ func _initialize() -> void:
 	_drag(view, 0, Vector2(21, 21), Vector2(20, 20))
 	_touch(view, 0, false, Vector2(21, 21))
 	_check(view.selection_stage == 2 and view.selection_first != view.selection_last, "Touch drag selects area")
+	var existing := Vector3i(2, 3, 4)
+	view.colony.mining.designations[existing] = true
+	var has_clear := view.has_method("_clear_selection_action")
+	if has_clear:
+		view.call("_clear_selection_action")
+	_check(has_clear and view.selection_stage == 0 and view.status.text.contains("Selection cleared"), "Clear selection discards preview")
+	_check(view.colony.mining.designations.has(existing), "Clear selection keeps existing work orders")
+	view.clear_selection()
+	view._record_selection(Vector3i(0, 0, 0))
+	view._record_selection(Vector3i(8, 0, 8))
+	_check(view.status.text.contains("64"), "Oversized area explains limit")
 	view.clear_selection()
 	_touch(view, 0, true, Vector2(1, 1))
 	_drag(view, 0, Vector2(21, 21), Vector2(20, 20))
@@ -63,11 +77,20 @@ func _initialize() -> void:
 	_touch(view, 2, false, Vector2(61, 21))
 	_check(is_equal_approx(view.pinch_reference_distance, 20.0), "Pinch resets when third finger leaves")
 	_touch(view, 1, false, Vector2(41, 21))
+	_drag(view, 0, Vector2(31, 21), Vector2(10, 0))
+	_check(view.pan_count > 0 and view.selection_stage == 0, "Remaining finger pans without selecting after pinch")
 	_touch(view, 0, false, Vector2(21, 21))
 	_check(view.selection_stage == 0 and not view.area_mined, "Multitouch release does not issue work")
 	view._on_camera_control_toggled(true)
 	var old_yaw: float = view.yaw
 	var previous_taps: int = view.work_taps
+	_touch(view, 0, true, Vector2(0, 0))
+	_touch(view, 1, true, Vector2(40, 0))
+	_touch(view, 1, false, Vector2(40, 0))
+	_drag(view, 0, Vector2(10, 0), Vector2(10, 0))
+	_touch(view, 0, false, Vector2(10, 0))
+	_check(view.yaw != old_yaw and view.work_taps == previous_taps, "Remaining finger orbits without a tap after pinch")
+	old_yaw = view.yaw
 	_touch(view, 0, true, Vector2(1, 1))
 	_touch(view, 0, false, Vector2(1, 1))
 	_check(view.work_taps == previous_taps, "Camera pivot tap does not submit work")

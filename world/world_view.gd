@@ -217,6 +217,11 @@ func _ready() -> void:
 	save_button.pressed.connect(select_action.bind("Save"))
 	var quick_bar := HFlowContainer.new()
 	controls.add_child(quick_bar)
+	var clear_button := Button.new()
+	clear_button.text = "Clear Selection"
+	clear_button.custom_minimum_size = Vector2(132,44)
+	quick_bar.add_child(clear_button)
+	clear_button.pressed.connect(_clear_selection_action)
 	for step in [-1,1]:
 		var depth_button := Button.new()
 		depth_button.text = "-" if step < 0 else "+"
@@ -354,11 +359,26 @@ func _mesh_world_snapshot() -> World:
 func adjust_depth(direction: int) -> void:
 	dig_depth = clampi(dig_depth+direction,1,colony.dig.MAX_DEPTH)
 	depth_label.text = "Dig depth: %d" % dig_depth
+	if selection_stage != 0:
+		_selection_status()
 
 func clear_selection() -> void:
 	selection_stage = 0
 	if selection_preview != null:
 		selection_preview.visible = false
+
+func _clear_selection_action() -> void:
+	clear_selection()
+	select_drag_active = false
+	status.text = "Selection cleared; existing work orders kept"
+
+func _selection_status() -> void:
+	if selection_count() > colony.dig.MAX_COLUMNS:
+		status.text = "Too large: %d columns (maximum %d). Select a smaller area" % [selection_count(),colony.dig.MAX_COLUMNS]
+	elif selection_stage == 1 and not select_drag_active:
+		status.text = "Select: tap the second corner"
+	else:
+		status.text = "Selected: %d/%d columns | Depth %d | Press Mine" % [selection_count(),colony.dig.MAX_COLUMNS,dig_depth]
 
 func selection_count() -> int:
 	if selection_stage == 0:
@@ -390,7 +410,7 @@ func _record_selection(p: Vector3i) -> void:
 		selection_last = p
 		selection_stage = 2
 	update_selection_preview()
-	status.text = "Select: tap the second corner" if selection_stage == 1 else "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
+	_selection_status()
 
 func _ray_hit(screen: Vector2) -> Dictionary:
 	var origin := camera.project_ray_origin(screen)
@@ -815,11 +835,12 @@ func _drag_select(start: Vector2, current: Vector2) -> void:
 		var location: Vector3 = hit["position"]
 		selection_last = Vector3i((location-normal*0.01).floor())
 		update_selection_preview()
+		_selection_status()
 
 func _finish_drag_selection() -> void:
 	if select_drag_active:
 		selection_stage = 2
-		status.text = "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
+		_selection_status()
 	select_drag_active = false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -876,7 +897,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					set_zoom(target_zoom)
 			# Two-finger translation always pans, regardless of orbit mode.
 			pan_camera((event.position-previous)*0.5)
-		elif touch_points.size() == 1 and not multi_touch:
+		elif touch_points.size() == 1 and multi_touch:
+			# Continue moving the camera, but never select or tap after a pinch.
+			if camera_control_enabled:
+				orbit_camera(event.relative)
+			else:
+				pan_camera(event.relative)
+		elif touch_points.size() == 1:
 			if event.position.distance_to(touch_start) > 12.0:
 				touch_dragged = true
 			if touch_dragged and action_mode == "Select" and not camera_control_enabled:
