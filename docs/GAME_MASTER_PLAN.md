@@ -191,7 +191,7 @@ Exit: mine/chop → pickup → deliver → inspect; tests for full/filtered stor
 
 #### 4B-01 implementation specification — first wooden building block (prepared 2026-11-30)
 
-Status: design ready, runtime implementation gated on current pinned Godot regression. This is the next existing roadmap slice, not a new phase or completed gameplay.
+Status: wooden terrain and demolition foundation implemented; tracked blueprint delivery, construction and player controls remain pending. The prerequisite pinned regression passed; the new foundation has its own CI run in progress.
 
 - Goal: one placeable full-cell wood building element, using the existing original `oak_plank_block` appearance from `world/architecture_data.gd` / `architecture_visual_library.gd`. A full voxel has no meaningful rotation; defer slabs/stairs/walls with non-cubic geometry until their collision/navigation rules are ready. No new GLB, third-party assets, or per-block scene nodes.
 - Provisional tuning: 2 stored Wood (existing item 100) per block, 1.5 simulated seconds of Builder work at 1x; retain 64 queued build orders, 8-order scan and existing bounded navigation. Do not change dirt cost (1) or speed (0.75 s). Verify resource bootstrap from normal Timber → Hauler → stockpile.
@@ -201,7 +201,7 @@ Status: design ready, runtime implementation gated on current pinned Godot regre
 - Demolition accounting: define a reclaim mapping for a built wooden block before enabling mining it (initial proposal: return 2 Wood, exactly matching recipe; do not add an unintended second output). Use existing drop registry conservation path; leave terrain unchanged if a drop cannot be registered. No structural-collapse mechanic.
 - Validation: new tests must cover 0/1/2 Wood, two orders competing for one recipe, assignment and cancellation, material delivery and cancellation, role changes, invalid site/support, blocked route, reload before and after delivery, full depot refunds, build→mine conservation, old version-1 saves, new ID/atlas lookup, chunk remesh/collision and existing dirt tests. Physical QA remains separate. Start with deterministic small flat-world fixtures; use existing Godot validation workflow and do not weaken existing P0 tests.
 
-Implementation gate: run 46355933180 covers the pending storage and earlier mining/material-claim changes. Check its exact revision result before adding runtime changes. Superseded cancelled CI runs are not passing evidence. If it fails, fix root cause before extending construction.
+Implementation gate: run 46355933180 passed for the prior storage, mining and material-claim changes. Run 46367187417 validates the wooden voxel foundation. Superseded cancelled CI runs are not passing evidence.
 
 Exit: starting colony gathers materials and constructs one structure through real jobs; insufficient materials, occupied tile, cancellation at every stage, reload mid-build and route invalidation pass; visual asset availability is not completion.
 

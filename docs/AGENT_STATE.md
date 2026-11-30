@@ -1,10 +1,10 @@
 # VOXHAVEN agent checkpoint
 
 ## 2026-11-30 4B-01 wooden voxel foundation — partial
-- Base verified commit: `60026213457862298b50af03be2e613a4ed13a23`. Prior pinned Godot 4.5.1 validation run 46355933180 PASS.
+- Latest locally verified runtime commit: `8d5a320595fd6e2dcfdc3d3af43a233d4f78bb8e`; pinned Godot 4.5.1 run 46367187417 in progress. Prior pinned run 46355933180 PASS.
 - Appended persisted OAK_PLANK terrain ID 11; derives one padded atlas tile from the existing R7 oak texture, without changing the original atlas or existing IDs. Builder demolition returns two Wood; when no drop cell is available the voxel is preserved. The block is not yet exposed for construction.
-- Local Godot 4.7.2: wooden voxel/save/demolition/drop-capacity, mining, builder, hauling, persistence, voxel, water, chunk meshing, asset audit and headless atlas tests PASS. Pinned 4.5.1 CI, Compatibility renderer with display, Android export and physical device NOT RUN for this change.
-- Remaining: complete tracked Wood delivery, multiple blueprint orders, cancellation/refunds, persistence and Place UI; verify build/demolition conservation before marking 4B-01 complete. Next exact action: extend the existing BuilderJobs and ResourceLogistics for 2 Wood and 1.5s work, with interruption/reload and contention tests; avoid duplicating dirt placement.
+- Local Godot 4.7.2: wooden voxel/save/demolition/drop-capacity, mining, builder, hauling, persistence, voxel, water, chunk meshing, asset audit and headless atlas tests PASS. Pinned 4.5.1 CI is running; Compatibility renderer with display, Android export and physical device NOT RUN for this change. Additional resource conservation/logistics, excavation, controls, camera, selection concurrency and profile tests PASS locally.
+- Remaining: complete tracked Wood delivery, multiple blueprint orders, cancellation/refunds, persistence and Place UI; verify build/demolition conservation before marking 4B-01 complete. Next exact action: check run 46367187417, then extend BuilderJobs and ResourceLogistics for tracked Hauler delivery of 2 Wood and 1.5s Builder work, with cancellation, interruption/reload, refund and contention tests; avoid duplicating dirt placement.
 
 ## 2026-11-30 Phase 4.5 first blueprint — design handoff
 - Current runtime 8687137; pinned Godot run [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) still in progress (asset import at last observation), earlier 46355559187 and 46355230578 cancelled. Do not trigger another source push until current validation is resolved; docs-only preparation does not match workflow path triggers.
