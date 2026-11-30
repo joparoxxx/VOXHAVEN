@@ -10,6 +10,8 @@ Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android*
 
 Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Pinned Godot CI PASS on `24d5eca`; Android layout/performance verification NOT RUN.
 
+Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Godot CI and Android layout/performance remain unverified for this revision.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)
