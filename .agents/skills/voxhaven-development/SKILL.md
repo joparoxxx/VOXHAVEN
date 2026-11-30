@@ -77,6 +77,7 @@ Independently handle routine implementation, refactoring, bug fixes, compatible 
 - Maintain an asset integration checklist or existing manifest with source, destination, usage, validation and remaining issues.
 
 ### Gameplay, input and UX
+- For changes to gameplay rules, colonist AI/jobs, economy, survival, progression, balance or player commands/gestures, read `.agents/skills/gameplay-design/SKILL.md` first. Establish a concise design and acceptance criteria, then implement within the same authorized task. Do not treat design proposals as owner-approved scope.
 - Implement roadmap-defined gameplay systems end to end, including their state transitions, failure cases and persistence where required.
 - Validate touch controls, gestures, virtual joysticks and sensor input where relevant. Handle multi-touch, safe areas, aspect ratios and Android back navigation.
 - Ensure UI feedback, animation and accessibility are consistent with the existing game design. Test loading, pause, resume and interruption behavior.
