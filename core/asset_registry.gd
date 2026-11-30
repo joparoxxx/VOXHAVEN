@@ -18,6 +18,13 @@ func rebuild() -> void:
 		if line.begins_with("assets/library/") and line.get_extension().to_lower() in ["glb", "gltf"]:
 			paths[line] = "res://" + line
 
+# Enumerate visual-only IDs separately; the legacy path catalog and saved
+# World.Block values are deliberately not expanded by asset discovery.
+func visual_asset_ids() -> PackedStringArray:
+	var ids: PackedStringArray = Architecture.asset_ids()
+	ids.append_array(Props.asset_ids())
+	return ids
+
 func instantiate_asset(id: String) -> Node3D:
 	if not paths.has(id):
 		if Architecture.resolve(id).x >= 0:

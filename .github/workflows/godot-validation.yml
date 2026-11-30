@@ -123,6 +123,11 @@ jobs:
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/props_test.gd 2>&1 | tee props.log
           if grep -E 'SCRIPT ERROR:|ERROR:' props.log; then exit 1; fi
+      - name: BL-R9 cross-library asset audit
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/asset_integration_audit_test.gd 2>&1 | tee asset_integration_audit.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' asset_integration_audit.log; then exit 1; fi
       - name: Terrain atlas test
         run: |
           set -o pipefail

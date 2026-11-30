@@ -42,3 +42,5 @@ BL-R7.1: shared/textures/bl_r7_architecture_atlas.png, shared/registries/bl_r7_a
 BL-R7.2: shared/textures/bl_r7_props_atlas.png, shared/registries/bl_r7_props.json, world/props_data.gd and world/props_visual_library.gd. 150 exact IDs backed by 14 source shape templates, 26 padded materials. Rebuild with tools/block_factory/generate_props.py --source <BL5_BL7 archive> --out <dir> (uses generate_construction.py). Use asset_lab.tscn -- --props. No new GLBs or gameplay behavior.
 
 BL-R8.2 runtime uses the expanded BL-R7.2 props atlas through world/architecture_prop_material.gd for both architecture and props. The original BL-R7.1 atlas is retained for audit/regression, not loaded by the runtime architecture library. No asset IDs or original source files removed.
+
+BL-R9: Assets.visual_asset_ids() enumerates all 310 architecture/prop IDs without changing the legacy paths dictionary. The stockpile uses functional_oak_plank_crate, falling back to the old crate. tests/asset_integration_audit_test.gd cross-checks source manifests, runtime resource paths and export settings. See docs/BL_R9_INTEGRATION_AUDIT.md for scope and release blockers.
