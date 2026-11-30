@@ -12,7 +12,7 @@ GLB/glTF structure and external dependencies, finite transforms, bounds, scale, 
 ## Repository checks (Godot 4.5.1)
 
 1. Import: `godot --headless --editor --path . --import` (CI adds a virtual display).
-2. Tests: `godot --headless --path . --script res://tests/<name>.gd` for the relevant tests. For all asset or shared-code changes, run every `tests/*.gd`; `terrain_atlas_test` needs a display.
+2. Tests: `godot --headless --path . --script res://tests/<name>.gd` for the relevant tests. For all asset or shared-code changes, run every `tests/*.gd`; `terrain_atlas_test` and `tree_batching_test` need a display. Run tree batching under Xvfb with `--display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy`; dummy headless mesh storage cannot round-trip MultiMesh transforms or AABBs.
 3. Smoke runs, as defined in `.github/workflows/godot-validation.yml`: the asset lab (`--smoke`) and the world (`--world-smoke`).
 4. Treat any `SCRIPT ERROR:` or `ERROR:` log line as a failure, even if the exit code is zero.
 

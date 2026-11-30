@@ -16,6 +16,7 @@ func snapshot(parent: Node3D) -> Dictionary:
 				var bounds: AABB = batch.mesh.get_aabb()
 				var local_bounds := AABB(bounds.position+t.origin,bounds.size)
 				if t.basis != Basis.IDENTITY or not batch.custom_aabb.grow(0.001).encloses(local_bounds) or result.has(p):
+					printerr("Invalid batch instance: ",p," transform=",t," bounds=",batch.custom_aabb," required=",local_bounds)
 					return {}
 				result[p] = batch.mesh
 		elif child is MeshInstance3D:
@@ -27,6 +28,23 @@ func snapshot(parent: Node3D) -> Dictionary:
 	return result
 
 func _initialize() -> void:
+	# Godot 4.5.1's dummy mesh storage discards MultiMesh transforms and AABBs.
+	# Refuse to run against that backend rather than bypassing assertions.
+	if DisplayServer.get_name() == "headless":
+		printerr("Tree batching test requires a real rendering backend (use xvfb + gl_compatibility).")
+		quit(1)
+		return
+	var probe := MultiMesh.new()
+	probe.transform_format = MultiMesh.TRANSFORM_3D
+	probe.instance_count = 1
+	var expected := Transform3D(Basis.IDENTITY,Vector3(2.5,25.0,-3.5))
+	probe.set_instance_transform(0,expected)
+	var expected_bounds := AABB(Vector3(-1,0,-1),Vector3(4,30,4))
+	probe.custom_aabb = expected_bounds
+	if probe.get_instance_transform(0) != expected or probe.custom_aabb != expected_bounds:
+		printerr("Tree batching test renderer failed transform/AABB round-trip.")
+		quit(1)
+		return
 	var world := World.new(123)
 	var old_nodes: int = 0
 	var new_nodes: int = 0
@@ -48,7 +66,9 @@ func _initialize() -> void:
 			Decor.populate_trees(cells,b,true)
 			var before: Dictionary = snapshot(a)
 			var after: Dictionary = snapshot(b)
-			ok = ok and before.size() == cells.size() and after == before
+			if before.size() != cells.size() or after != before:
+				printerr("Tree snapshot mismatch chunk=",key," expected=",cells.size()," individual=",before.size()," batched=",after.size())
+				ok = false
 			var species: Dictionary = {}
 			for p in cells:
 				var index: int = Decor.tree_visual_index(p)
