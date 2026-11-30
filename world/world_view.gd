@@ -30,7 +30,7 @@ var worker := Thread.new()
 var active_key := Vector2i.ZERO
 var revision := 0
 var active_revision := 0
-var action_mode := "Mine"
+var action_mode := "Pan"
 var action_buttons: Dictionary = {}
 var dig_depth := 2
 var depth_label: Label
@@ -280,7 +280,7 @@ func _ready() -> void:
 	Frontier.decorate(speed_button, "fast_forward", "FrontierUtility")
 	speed_button.pressed.connect(test_control.bind("1x"))
 	status = Label.new()
-	status.text = "Mine: tap a tree's ground or a block; Select for an area"
+	status.text = "Pan: drag one finger | Two fingers: rotate or pinch | Select: tap two corners"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(status)
 	info = Label.new()
@@ -362,16 +362,17 @@ func _notification(what: int) -> void:
 		mouse_dragged = true
 
 func _on_camera_control_toggled(enabled: bool) -> void:
-	# Camera ON behaves like a 3D object viewer: orbit around a fixed pivot.
-	# No automatic follow or camera motion while the user is idle.
+	# Camera ON reserves taps for setting the pivot; gestures work in both modes.
+	_reset_touch_gesture()
 	camera_control_enabled = enabled
 	_update_action_buttons()
 	if camera_switch != null:
 		camera_switch.text = "Camera ON" if enabled else "Camera OFF"
 	if status != null:
-		status.text = "Camera ON: drag orbit, tap to set pivot, pinch zoom, two-finger pan" if enabled else "Camera OFF: use Mine/Select tools, drag to pan"
+		status.text = "Camera ON: tap pivot | 1 finger pan | 2 fingers rotate/pinch" if enabled else "Camera OFF: work taps | 1 finger pan | 2 fingers rotate/pinch"
 
 func reset_camera() -> void:
+	_reset_touch_gesture()
 	camera_control_enabled = false
 	focus = home_focus
 	yaw = 0.7
@@ -512,17 +513,20 @@ func _record_selection(p: Vector3i) -> void:
 	_selection_status()
 
 func _ray_hit(screen: Vector2) -> Dictionary:
+	# A tap immediately after a camera gesture must use the latest transform.
+	if camera_dirty:
+		update_camera()
+		camera_dirty = false
 	var origin := camera.project_ray_origin(screen)
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,origin+camera.project_ray_normal(screen)*200.0))
 
 func _select_screen(screen: Vector2) -> void:
 	var hit := _ray_hit(screen)
 	if hit.is_empty():
+		status.text = "No terrain under tap; choose a visible block"
 		return
+	# Area orders select columns; a visible side face is also a valid corner.
 	var normal: Vector3 = hit["normal"]
-	if normal.y < 0.8:
-		status.text = "Select the top face of ground blocks"
-		return
 	var point: Vector3 = hit["position"]
 	_record_selection(Vector3i((point-normal*0.01).floor()))
 
@@ -579,6 +583,15 @@ func _update_action_buttons() -> void:
 		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
 
 func select_action(action: String) -> void:
+	if action == "Select" and action_mode == "Select" and not camera_control_enabled:
+		_reset_touch_gesture()
+		clear_selection()
+		action_mode = "Pan"
+		_update_action_buttons()
+		status.text = "Select OFF: drag one finger to pan; existing work orders kept"
+		return
+	if action != "Save":
+		_reset_touch_gesture()
 	match action:
 		"Save":
 			status.text = "Saved" if save_colony() else "Save failed"
@@ -614,7 +627,7 @@ func select_action(action: String) -> void:
 	_update_action_buttons()
 	match action:
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
-		"Select": status.text = "Select: tap two corners or drag, then press Mine"
+		"Select": status.text = "Select ON: tap two corners, then Mine; tap Select again to turn off"
 		"Pan": status.text = "Pan: drag to move the camera"
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
 		"Place": status.text = "Place: tap ground to queue a dirt block (Builder + 1 stored dirt)"
@@ -987,7 +1000,25 @@ func _finish_drag_selection() -> void:
 		_selection_status()
 	select_drag_active = false
 
+func _reset_touch_gesture() -> void:
+	if select_drag_active:
+		clear_selection()
+	select_drag_active = false
+	touch_points.clear()
+	pinch_reference_distance = 0.0
+	touch_dragged = false
+	multi_touch = false
+	mouse_dragged = true
+
+func _input(event: InputEvent) -> void:
+	# Finish world-owned gestures even when a finger crosses the toolbar.
+	if (event is InputEventScreenDrag or (event is InputEventScreenTouch and not event.pressed)) and touch_points.has(event.index):
+		_unhandled_input(event)
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if touch_points.is_empty():
@@ -1016,11 +1047,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				var fingers := touch_points.values()
 				pinch_reference_distance = (fingers[0] as Vector2).distance_to(fingers[1] as Vector2)
 				pinch_reference_zoom = zoom
-			if touch_points.is_empty() and not multi_touch and not event.canceled:
-				if action_mode == "Select" and touch_dragged and select_drag_active:
-					_finish_drag_selection()
-				elif not touch_dragged:
-					_tap_world(event.position)
+			if touch_points.is_empty() and not multi_touch and not event.canceled and not touch_dragged and event.position.distance_to(touch_start) <= 12.0:
+				_tap_world(event.position)
 			select_drag_active = false
 		return
 	if event is InputEventScreenDrag:
@@ -1039,22 +1067,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				var target_zoom := CameraRig.pinch_zoom(pinch_reference_zoom,pinch_reference_distance,new_distance,MIN_ZOOM,MAX_ZOOM)
 				if absf(target_zoom-zoom) >= 0.08:
 					set_zoom(target_zoom)
-			# Two-finger translation always pans, regardless of orbit mode.
-			pan_camera((event.position-previous)*0.5)
+			# Two-finger centroid movement rotates; distance change zooms.
+			orbit_camera((event.position-previous)*0.5)
 		elif touch_points.size() == 1 and multi_touch:
-			# Continue moving the camera, but never select or tap after a pinch.
-			if camera_control_enabled:
-				orbit_camera(event.relative)
-			else:
-				pan_camera(event.relative)
+			# A remaining finger pans, but its release cannot create work.
+			pan_camera(event.relative)
 		elif touch_points.size() == 1:
 			if event.position.distance_to(touch_start) > 12.0:
 				touch_dragged = true
-			if touch_dragged and action_mode == "Select" and not camera_control_enabled:
-				_drag_select(touch_start,event.position)
-			elif touch_dragged and camera_control_enabled:
-				orbit_camera(event.relative)
-			elif touch_dragged:
+			if touch_dragged:
 				pan_camera(event.relative)
 		touch_points[event.index] = event.position
 		return
