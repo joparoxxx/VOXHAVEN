@@ -130,6 +130,7 @@ func _ready() -> void:
 	colony.woodcut.terrain = world
 	colony.dig.terrain = world
 	colony.dig.queued.connect(show_mining_marker)
+	colony.dig.unqueued.connect(remove_mining_marker)
 	colony.mining.mined.connect(_on_block_mined)
 	colony.woodcut.chopped.connect(_on_tree_chopped)
 	colony.logistics.delivered.connect(_on_resources_delivered)
@@ -637,18 +638,18 @@ func refresh_stockpile() -> void:
 func _on_tree_chopped(p: Vector3i, amount: int) -> void:
 	remove_woodcut_marker(p)
 	queue_chunk_rebuild(p)
-	if status != null:
+	if status != null and selection_stage == 0:
 		status.text = "Tree chopped: %d wood ready to haul" % amount
 
 func _on_block_mined(p: Vector3i, _block: int) -> void:
 	remove_mining_marker(p)
 	queue_chunk_rebuild(p)
-	if status != null:
+	if status != null and selection_stage == 0:
 		status.text = "Colonist mined %s" % str(p)
 
 func _on_resources_delivered(block: int, amount: int) -> void:
 	refresh_stockpile()
-	if status != null:
+	if status != null and selection_stage == 0:
 		status.text = "Stockpiled %d %s" % [amount,ResourceTypes.display_name(block)]
 
 func step_zoom(direction: int) -> void:

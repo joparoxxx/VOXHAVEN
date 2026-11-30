@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 selection during active colony work
+- Selection remains a preview while workers continue. Overlapping submissions do not alter the depth of already planned columns; new columns are added subject to the existing queue cap. Higher layers take priority for new assignments while already assigned mining work can finish.
+- Paused lower, unassigned planner jobs remove their stale markers and retain their column plans. Mining, chopping and hauling notifications no longer overwrite selection guidance.
+- Local Godot 4.7.2 headless concurrency, controls, mining, save and colony tests passed. Pinned Godot CI and physical Android testing remain pending.
+
 ## 2026-11-30 mining refinement
 - Mining job scans rotate across pending work while retaining the existing scan cap; unreachable jobs no longer permanently starve later reachable ones. Cancelling a reserved mining job clears that worker's route and work progress.
 - Tapping an existing excavation column again cancels its planner-owned jobs and markers; other columns and independent orders remain. Restoring a valid mining order temporarily blocked by a living worker keeps it pending until it is safe.

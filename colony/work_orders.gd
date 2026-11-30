@@ -58,4 +58,7 @@ static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first
 				if woodcut.designate(tree):
 					marked_trees.append(tree)
 	var columns := dig.request_area(first,last,depth)
-	return {"columns":columns,"trees":marked_trees,"message":"Mine queued: %d columns, %d trees, %d layers deep" % [columns,marked_trees.size(),depth]}
+	var message := "Mine queued: %d new columns, %d trees, %d layers deep" % [columns,marked_trees.size(),depth]
+	if columns == 0 and marked_trees.is_empty():
+		message = "No new work: area already queued, blocked, or queue full"
+	return {"columns":columns,"trees":marked_trees,"message":message}

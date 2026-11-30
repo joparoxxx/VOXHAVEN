@@ -9,6 +9,7 @@ const MAX_COLUMNS := 64
 const MAX_ACTIVE := 12
 
 signal queued(position: Vector3i)
+signal unqueued(position: Vector3i)
 
 var terrain: World
 var mining: MiningJobs
@@ -43,6 +44,9 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
  for z in range(min_z,max_z+1):
   for x in range(min_x,max_x+1):
    var key := Vector2i(x,z)
+   # Re-selecting an active column must not alter its original depth.
+   if columns.has(key):
+    continue
    # Each column uses its own exposed surface height; slopes should not
    # become empty goals just because the second selection corner is higher.
    var surface := mini(maxi(terrain.surface_at(x,z),maxi(first.y,last.y)),World.HEIGHT-2)
@@ -53,10 +57,6 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
     # Woodcutting is ordered separately by the unified Mine tool.
     continue
    var floor_y := maxi(1,surface-depth+1)
-   if columns.has(key):
-    var existing: Dictionary = columns[key]
-    floor_y = mini(int(existing["bottom"]),floor_y)
-    surface = maxi(int(existing["top"]),surface)
    columns[key] = {"top":surface,"bottom":floor_y}
    planned += 1
  schedule()
@@ -93,22 +93,24 @@ func schedule() -> void:
     if owned.has(job):
      mining.cancel(job)
      owned.erase(job)
+     unqueued.emit(job)
     active.erase(key)
    columns.erase(key)
    continue
   var limits: Dictionary = columns[key]
   highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
- # Cancel planner-owned deeper reservations if the upper layer still exists.
+ # Pause lower unassigned jobs; let workers finish jobs already reserved.
  for key in active.keys():
   if not columns.has(key):
    active.erase(key)
    continue
   var target: Vector3i = active[key]
-  if target.y < highest_remaining and owned.has(target):
+  if target.y < highest_remaining and owned.has(target) and int(mining.designations.get(target,0)) == 0:
    mining.cancel(target)
    owned.erase(target)
    active.erase(key)
+   unqueued.emit(target)
  for entry in pending:
   if active.size() >= MAX_ACTIVE:
    break
