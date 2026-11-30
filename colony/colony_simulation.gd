@@ -1,5 +1,6 @@
 extends RefCounted
 const Colonist = preload("res://colony/colonist_state.gd")
+const Names = preload("res://colony/colonist_names.gd")
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Decision = preload("res://colony/decision.gd")
@@ -40,7 +41,7 @@ var _fall_no_landing: Dictionary = {}
 var _next_job_search: Dictionary = {}
 var job_search_count := 0
 
-func initialize(spawn: Vector3i) -> void:
+func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	mining.reset()
 	if not mining.mined.is_connected(_on_mining_completed):
 		mining.mined.connect(_on_mining_completed)
@@ -65,8 +66,9 @@ func initialize(spawn: Vector3i) -> void:
 	gravity_probe_count = 0
 	_next_job_search.clear()
 	job_search_count = 0
+	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
-		colonists.append(Colonist.new(i+1,"Colonist %d" % (i+1),spawn))
+		colonists.append(Colonist.new(i+1,starting_names[i],spawn))
 	# Preserve live colonist occupancy from the no-gravity mining safety system.
 	mining.workers = colonists
 	builder.workers = colonists
@@ -327,6 +329,28 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		c.activity = "Idle"
 		return true
 	return false
+
+func rename_colonist(id: int, proposed: String) -> bool:
+	var clean := Names.validated(proposed)
+	if clean.is_empty():
+		return false
+	for c in colonists:
+		if c.id == id:
+			c.display_name = clean
+			return true
+	return false
+
+func worker_names() -> Dictionary:
+	var result := {}
+	for c in colonists:
+		result[str(c.id)] = c.display_name
+	return result
+
+func restore_worker_names(saved: Dictionary) -> void:
+	for c in colonists:
+		var value = saved.get(str(c.id))
+		if value is String:
+			rename_colonist(c.id,value)
 
 func worker_roles() -> Array[String]:
 	var result: Array[String] = []
