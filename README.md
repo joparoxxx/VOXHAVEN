@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Autonomous gathering, editable profiles, debugging sandbox, dirt construction and single-depot logistics are implemented. Wooden voxel foundation is verified but not yet placeable by the Builder. Source audited at `b65cdaf`; latest gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Latest wooden runtime Android export and physical install, upgrade, controls and FPS: NOT RUN.
+> **Development preview — not a finished game.** Autonomous gathering, editable profiles, debugging sandbox, dirt construction and single-depot logistics are implemented. Wood placement through Hauler delivery and Builder work is locally tested; device verification remains pending. Prior gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Pinned Godot CI for `a0a9025` passed in run 46457899181. CI on the newer delivery flow, Android export and physical install, upgrade, controls and FPS: NOT RUN.
 
 ## Frontier UI V1
 
@@ -26,15 +26,15 @@ Workers automatically step away from queued mining blocks beneath them, includin
 
 ## Construction material claims
 
-Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Full capacity, blueprint delivery and multi-material construction remain pending. New regression and pinned CI PASS; device validation pending.
+Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Wood delivery and placement are a newer prototype; broader multi-material construction and device validation remain pending.
 
 ## Stockpile capacity and filters
 
-Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and full blueprint delivery remain pending.
+Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and broader blueprint delivery remain pending.
 
 ## Wooden voxel foundation
 
-OAK_PLANK (terrain ID 11) is persisted separately from Wood item 100. The existing oak texture is reused in padded atlas slot 84; demolition returns 2 Wood and preserves the block if the drop registry is full. Pinned Godot 4.5.1 CI PASS on `8d5a320`. Player placement, tracked Hauler delivery and wooden construction are still pending; existing Place remains dirt-only.
+OAK_PLANK (terrain ID 11) is persisted separately from Wood item 100. The existing oak texture is reused in padded atlas slot 84; demolition returns 2 Wood and preserves the block if the drop registry is full. Pinned Godot 4.5.1 CI PASS on `8d5a320` for the voxel foundation. The newer Place selector, Hauler delivery and Builder construction are locally tested; pinned CI and device validation on that flow are pending.
 
 ## Current development branch
 
@@ -71,17 +71,17 @@ Audit: 2026-11-30, source `b65cdaf`; runtime `8d5a320`.
 | 4.2 | Autonomous mining and woodcutting | Implemented baseline / bounded nearby ore/tree discovery and CI PASS; long-range targets and device QA open |
 | 4.3 | Resource drops and inventory | Partial / stock claims and conservation CI PASS; full ledger/UI pending |
 | 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
-| 4.5 | Construction and blueprints | Partial / dirt placement and wood voxel foundation CI PASS; wooden delivery/placement and full blueprints pending |
+| 4.5 | Construction and blueprints | Partial / dirt and wood placement prototype; new wood flow CI and device testing pending |
 | 4.6 | Colonist equipment and tools | Pending |
 | 4.7 | Farming, food and drinking | Partial needs prototype; farming, drinking, recovery and full needs persistence pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-**Current position:** Phase 4.5 partial. Wooden voxel foundation exists; next tracked wood delivery and placement. Single-depot storage verified, multiple zones/full ledger remain open.
+**Current position:** Phase 4.5 partial. Dirt and wood placement are implemented as a prototype; interrupted-delivery and device validation remain open. Single-depot storage is verified; multiple zones/full ledger remain open.
 
-**Validation gates:** Source audited at `b65cdaf`; latest gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Latest wooden runtime Android export and physical install, upgrade, controls and FPS: NOT RUN.
+**Validation gates:** Prior gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Pinned Godot CI for `a0a9025` passed in run 46457899181. CI on the newer delivery flow, Android export and physical install, upgrade, controls and FPS: NOT RUN.
 
-**Next actions:** extend BuilderJobs and ResourceLogistics for 2 Wood delivery, 1.5s build time, Place material selection, cancellation/refunds and save/load. Test previous APK on Android; newer wooden-runtime APK remains pending. Preserve saves, 16×16 chunks and streaming policy.
+**Next actions:** verify wood delivery and placement CI, then test interrupted routes, depot relocation and mid-work save/load. Test previous APK on Android; newer wooden-runtime APK remains pending. Preserve saves, 16×16 chunks and streaming policy.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 
@@ -139,7 +139,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 ### Prototype controls
 
 - **Mine:** tap a solid block (or left-click with a mouse) to designate it for autonomous mining; tap again to cancel a designation.
-- **Place:** tap a supported empty space to queue one dirt block. A Builder places it after a Hauler delivers one dirt to stock. Tap the queued target again to cancel.
+- **Place:** choose Dirt (1 Dirt) or Wood (2 Wood), then tap a supported empty space to queue a block. Wood requires a Hauler to deliver materials from the stockpile before a Builder places it. Tap the queued target again to cancel.
 - **Chop:** tap the ground directly beneath a Cube World tree to mark/unmark a woodcutting job. Colonists navigate, chop, produce wood, and autonomously haul it.
 - **Stockpile:** tap walkable ground to place or relocate the visible storage area (the existing stock moves with it in this prototype). Colonists carry drops here; the crate label shows total stock and wood count.
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.

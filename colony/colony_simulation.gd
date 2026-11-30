@@ -44,11 +44,11 @@ var job_search_count := 0
 var _clearance_retry: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
+	# Release old transports before clearing their drops and depot stock.
+	builder.reset()
 	mining.reset()
 	if not mining.mined.is_connected(_on_mining_completed):
 		mining.mined.connect(_on_mining_completed)
-	# Clear old blueprint escrow before resetting depot stock for a new world.
-	builder.reset()
 	logistics.reset(spawn)
 	logistics.mining = mining
 	woodcut.reset()
@@ -57,6 +57,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	dig.reset()
 	discovery.reset()
 	builder.logistics = logistics
+	logistics.builder_ref = weakref(builder)
 	builder.woodcut = woodcut
 	dig.mining = mining
 	colonists.clear()
@@ -312,7 +313,7 @@ func execute(c: Colonist) -> void:
 					c.activity = "Going to dig"
 					return
 			"Hauler":
-				if logistics.reserve(c):
+				if logistics.reserve_blueprint(c) or logistics.reserve(c):
 					return
 			_:
 				# Preserve existing standalone simulation tests and old generalist AI.

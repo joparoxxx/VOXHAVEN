@@ -1,0 +1,131 @@
+extends SceneTree
+const World = preload("res://world/voxel_world.gd")
+const Colony = preload("res://colony/colony_simulation.gd")
+const Resources = preload("res://colony/resource_types.gd")
+class FlatWorld extends "res://world/voxel_world.gd":
+ func _init() -> void: super(42)
+ func surface_at(_x: int, _z: int) -> int: return 49
+ func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
+class PlaceTestView extends "res://world/world_view.gd":
+ func _ray_hit(_screen: Vector2) -> Dictionary:
+  return {"position":Vector3(3.5,50.0,0.5),"normal":Vector3.UP}
+func _initialize() -> void:
+ var world := FlatWorld.new()
+ for x in range(-2,9):
+  for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.colonists[0].position = Vector3i(0,50,0)
+ colony.colonists[1].position = Vector3i(0,50,1)
+ colony.colonists[2].health = 0
+ colony.set_role(1,"Hauler")
+ colony.set_role(2,"Builder")
+ var target := Vector3i(5,50,0)
+ var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ colony.logistics.inventory[Resources.WOOD] = 1
+ for step in 12: colony.advance(Colony.STEP)
+ ok = ok and world.block_at(target) == World.Block.AIR and colony.logistics.inventory.get(Resources.WOOD,0) == 1
+ colony.logistics.inventory[Resources.WOOD] = 2
+ for step in 120:
+  colony.advance(Colony.STEP)
+  if world.block_at(target) == World.Block.OAK_PLANK: break
+ ok = ok and world.block_at(target) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
+ ok = ok and not colony.builder.orders.has(target) and colony.logistics.carried.is_empty()
+ ok = ok and _transaction_tests(world)
+ ok = ok and _place_tool_test(world)
+ ok = ok and _role_release_test(world)
+ print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
+ quit(0 if ok else 1)
+
+func _transaction_tests(world: FlatWorld) -> bool:
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ var first = colony.colonists[0]
+ var second = colony.colonists[1]
+ first.position = Vector3i(0,50,0)
+ second.position = Vector3i(0,50,1)
+ first.job_role = "Hauler"
+ second.job_role = "Hauler"
+ colony.colonists[2].health = 0
+ var a := Vector3i(4,50,-1)
+ var b := Vector3i(4,50,1)
+ var jobs = colony.builder
+ var stock = colony.logistics
+ var ok: bool = jobs.designate(a,World.Block.OAK_PLANK) and jobs.designate(b,World.Block.OAK_PLANK)
+ stock.inventory[Resources.WOOD] = 2
+ ok = ok and stock.reserve_blueprint(first)
+ ok = ok and not stock.reserve_blueprint(second) and stock.reserved_units(Resources.WOOD) == 2
+ var chosen: Vector3i = stock.blueprint_assignments[first.id]
+ ok = ok and jobs.cancel(chosen) and stock.available_units(Resources.WOOD) == 2 and not stock.has_job(first.id)
+ ok = ok and stock.reserve_blueprint(first)
+ var reserved: Vector3i = stock.blueprint_assignments[first.id]
+ ok = ok and stock.progress(first) and stock.carried.has(first.id) and stock.inventory.get(Resources.WOOD,0) == 0
+ # Recover an in-flight shipment from the ordinary logistics save snapshot.
+ var saved_stock: Dictionary = stock.snapshot()
+ var saved_jobs: Dictionary = jobs.snapshot()
+ var restored := Colony.new()
+ restored.initialize(Vector3i(0,50,0))
+ restored.logistics.terrain = world
+ restored.builder.terrain = world
+ restored.logistics.restore(saved_stock)
+ restored.builder.restore(saved_jobs)
+ ok = ok and restored.logistics.inventory.get(Resources.WOOD,0) == 2 and restored.builder.orders.has(reserved)
+ # With no free drop cells cancellation retains the load on the worker.
+ for i in stock.MAX_DROPS:
+  colony.mining.drops[Vector3i(1000+i,1,0)] = {"block":World.Block.STONE,"count":1}
+ ok = ok and jobs.cancel(reserved) and stock.carried.has(first.id) and not stock.blueprint_assignments.has(first.id)
+ var retained: Dictionary = stock.snapshot()
+ restored.logistics.restore(retained)
+ ok = ok and restored.logistics.inventory.get(Resources.WOOD,0) == 2
+ return ok
+
+func _place_tool_test(world: FlatWorld) -> bool:
+ var view := PlaceTestView.new()
+ view.world = world
+ view.colony.initialize(Vector3i(0,50,0))
+ view.colony.builder.terrain = world
+ view.status = Label.new()
+ view.place_material_selector = OptionButton.new()
+ view.place_material_selector.add_item("Dirt",World.Block.DIRT)
+ view.place_material_selector.add_item("Wood",World.Block.OAK_PLANK)
+ view.camera_control_enabled = false
+ view.select_action("Place")
+ view._on_place_material_selected(1)
+ view.pick_block(Vector2.ZERO)
+ var target := Vector3i(3,50,0)
+ var ok: bool = view.colony.builder.orders.get(target) == World.Block.OAK_PLANK and "2 Wood" in view.status.text
+ view.pick_block(Vector2.ZERO)
+ ok = ok and not view.colony.builder.orders.has(target)
+ view.status.free()
+ view.place_material_selector.free()
+ view.free()
+ return ok
+
+func _role_release_test(world: FlatWorld) -> bool:
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ var worker = colony.colonists[0]
+ worker.position = Vector3i(0,50,0)
+ worker.job_role = "Hauler"
+ var target := Vector3i(6,50,0)
+ colony.logistics.inventory[Resources.WOOD] = 2
+ var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ ok = ok and colony.logistics.reserve_blueprint(worker) and colony.logistics.progress(worker)
+ ok = ok and colony.set_role(worker.id,"Miner")
+ var item: Dictionary = colony.mining.drops.get(worker.position,{})
+ ok = ok and int(item.get("block",-1)) == Resources.WOOD and int(item.get("count",0)) == 2
+ ok = ok and colony.logistics.blueprint_assignments.is_empty() and colony.logistics.stock_claims.is_empty()
+ ok = ok and colony.builder.orders.has(target)
+ return ok

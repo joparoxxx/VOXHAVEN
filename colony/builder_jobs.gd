@@ -27,6 +27,8 @@ func reset(refund_delivered: bool = true) -> void:
 			_refund_wood(int(delivered_wood[p]))
 	delivered_wood.clear()
 	if logistics != null:
+		for p in orders:
+			logistics.cancel_blueprint(p)
 		for worker in assignments:
 			logistics.release_stock(int(worker))
 	orders.clear()
@@ -38,6 +40,7 @@ func reset(refund_delivered: bool = true) -> void:
 func _valid_site(p: Vector3i) -> bool:
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
+	if logistics != null and p == logistics.depot: return false
 	if terrain.block_at(p) != World.Block.AIR or terrain.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]:
 		return false
 	return woodcut == null or not woodcut.tree_exists(p)
@@ -46,6 +49,11 @@ func _occupied(p: Vector3i) -> bool:
 	for c in workers:
 		if c.health > 0.0 and (c.position == p or c.position+Vector3i.UP == p):
 			return true
+	return false
+
+func _stand_occupied(p: Vector3i, worker_id: int) -> bool:
+	for c in workers:
+		if c.id != worker_id and c.health > 0.0 and c.position == p: return true
 	return false
 
 func designate(p: Vector3i, block: int) -> bool:
@@ -75,6 +83,7 @@ func _refund_wood(count: int) -> void:
 func cancel(p: Vector3i) -> bool:
 	if not orders.has(p) or (delivered_wood.has(p) and logistics == null): return false
 	if reservations.has(p): release(int(reservations[p]))
+	if logistics != null: logistics.cancel_blueprint(p)
 	if delivered_wood.has(p):
 		_refund_wood(int(delivered_wood[p]))
 		delivered_wood.erase(p)
@@ -111,7 +120,7 @@ func reserve(c) -> bool:
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
 				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if not Nav.standable(terrain,stand): continue
+				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id): continue
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
 				if block == World.Block.DIRT and not logistics.reserve_stock(c.id,block,1): continue

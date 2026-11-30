@@ -22,6 +22,10 @@ signal delivered(block: int, count: int)
 
 var terrain: World
 var mining: MiningJobs
+var builder_ref: WeakRef # avoid RefCounted ownership cycle
+var blueprint_assignments: Dictionary = {} # worker ID -> target
+var blueprint_reservations: Dictionary = {} # target -> worker ID
+var blueprint_scan_cursor := 0
 var depot := Vector3i.ZERO
 var capacity := DEFAULT_CAPACITY
 var accepted_item := 0 # 0 = all; changes affect new claims, not stored/in-flight items
@@ -35,6 +39,9 @@ var scan_cursor := 0
 
 func reset(spawn: Vector3i) -> void:
  depot = spawn
+ blueprint_assignments.clear()
+ blueprint_reservations.clear()
+ blueprint_scan_cursor = 0
  inventory.clear()
  capacity = DEFAULT_CAPACITY
  accepted_item = 0
@@ -134,7 +141,7 @@ func unhauled_units() -> int:
  return result
 
 func has_job(worker: int) -> bool:
- return assignments.has(worker) or carried.has(worker)
+ return assignments.has(worker) or carried.has(worker) or blueprint_assignments.has(worker)
 
 func _occupied(p: Vector3i, worker_id: int) -> bool:
  if mining == null: return false
@@ -144,6 +151,11 @@ func _occupied(p: Vector3i, worker_id: int) -> bool:
  return false
 
 func release(worker: int, position: Vector3i) -> void:
+ if blueprint_assignments.has(worker):
+  var site: Vector3i = blueprint_assignments[worker]
+  blueprint_assignments.erase(worker)
+  blueprint_reservations.erase(site)
+  release_stock(worker)
  if assignments.has(worker):
   var drop: Vector3i = assignments[worker]
   reservations.erase(drop)
@@ -160,6 +172,87 @@ func _add_drop(p: Vector3i, block: int, amount: int) -> void:
  if not mining.add_drop(p,block,amount):
   # Preserve legacy saved resources if a malformed save overfills the drop registry.
   inventory[block] = int(inventory.get(block,0)) + amount
+
+func cancel_blueprint(site: Vector3i) -> void:
+ if not blueprint_reservations.has(site): return
+ var worker_id: int = blueprint_reservations[site]
+ for c in mining.workers:
+  if c.id == worker_id:
+   release(worker_id,c.position)
+   c.route.clear()
+   return
+ # Worker missing: preserve any carried material via normal drop recovery.
+ release(worker_id,depot)
+
+func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[Vector3i]:
+ var best: Array[Vector3i] = []
+ var best_length := 1000000
+ for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+  for dy in [0,1,-1]:
+   var stand: Vector3i = site + direction + Vector3i.UP * dy
+   if not Nav.standable(terrain,stand) or _occupied(stand,worker_id): continue
+   if stand == start:
+    var same: Array[Vector3i] = [start]
+    return same
+   var path: Array[Vector3i] = Nav.route(terrain,start,stand)
+   if not path.is_empty() and path.size() < best_length:
+    best = path
+    best_length = path.size()
+ return best
+
+func reserve_blueprint(c: Colonist) -> bool:
+ var builder = builder_ref.get_ref() if builder_ref != null else null
+ if builder == null or terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
+ if available_units(Resources.WOOD) < builder.WOOD_COST: return false
+ var keys: Array = builder.orders.keys()
+ var checked := 0
+ for offset in mini(keys.size(),builder.MAX_SCAN):
+  var p: Vector3i = keys[(blueprint_scan_cursor + offset) % keys.size()]
+  checked += 1
+  if int(builder.orders[p]) != World.Block.OAK_PLANK or builder.delivered_wood.has(p) or blueprint_reservations.has(p) or not builder._valid_site(p) or builder._occupied(p): continue
+  var depot_path: Array[Vector3i] = []
+  if not _near_depot(c.position): depot_path = _depot_route(c.position,c.id)
+  if depot_path.is_empty() and not _near_depot(c.position): continue
+  var depot_stand: Vector3i = c.position if depot_path.is_empty() else depot_path[-1]
+  if _blueprint_route(depot_stand,p,c.id).is_empty(): continue
+  if not reserve_stock(c.id,Resources.WOOD,builder.WOOD_COST): continue
+  blueprint_reservations[p] = c.id
+  blueprint_assignments[c.id] = p
+  c.route = depot_path
+  c.actions.clear()
+  c.activity = "Getting wood for building"
+  blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
+  return true
+ if not keys.is_empty(): blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
+ return false
+
+func _progress_blueprint(c: Colonist) -> bool:
+ var builder = builder_ref.get_ref() if builder_ref != null else null
+ var p: Vector3i = blueprint_assignments[c.id]
+ if builder == null or not builder.orders.has(p) or int(builder.orders[p]) != World.Block.OAK_PLANK or builder.delivered_wood.has(p) or not builder._valid_site(p):
+  release(c.id,c.position)
+  return false
+ if not carried.has(c.id):
+  if not _near_depot(c.position):
+   c.route = _depot_route(c.position,c.id)
+   if c.route.is_empty(): release(c.id,c.position)
+   return not c.route.is_empty()
+  if not consume_stock(c.id,Resources.WOOD,builder.WOOD_COST):
+   release(c.id,c.position)
+   return false
+  carried[c.id] = {"block":Resources.WOOD,"count":builder.WOOD_COST}
+ if builder.accept_wood_delivery(c,p):
+  blueprint_assignments.erase(c.id)
+  blueprint_reservations.erase(p)
+  c.activity = "Delivered building materials"
+  return true
+ var route := _blueprint_route(c.position,p,c.id)
+ if route.is_empty() or (route.size() == 1 and route[0] == c.position):
+  release(c.id,c.position)
+  return false
+ c.route = route
+ c.activity = "Carrying wood to build"
+ return true
 
 func reserve(c: Colonist) -> bool:
  if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or free_units() <= 0:
@@ -233,6 +326,8 @@ func _depot_route(start: Vector3i, worker_id: int) -> Array[Vector3i]:
 func progress(c: Colonist) -> bool:
  if mining == null or terrain == null or not has_job(c.id):
   return false
+ if blueprint_assignments.has(c.id):
+  return _progress_blueprint(c)
  if carried.has(c.id):
   if _near_depot(c.position):
    var item: Dictionary = carried[c.id]
@@ -298,6 +393,9 @@ func _integer(value: Variant) -> bool:
  return (value is int or value is float) and float(value) == floor(float(value))
 
 func restore(data: Dictionary) -> void:
+ blueprint_assignments.clear()
+ blueprint_reservations.clear()
+ blueprint_scan_cursor = 0
  inventory.clear()
  capacity = DEFAULT_CAPACITY
  accepted_item = 0

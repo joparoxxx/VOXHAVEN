@@ -33,6 +33,8 @@ var revision := 0
 var active_revision := 0
 var action_mode := "Pan"
 var action_buttons: Dictionary = {}
+var place_material: int = World.Block.DIRT
+var place_material_selector: OptionButton
 var dig_depth := 2
 var depth_label: Label
 var selection_first := Vector3i.ZERO
@@ -263,6 +265,13 @@ func _ready() -> void:
 		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
 	_update_camera_speed_label()
 	tools.get_popup().id_pressed.connect(_on_tool_selected)
+	place_material_selector = OptionButton.new()
+	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
+	place_material_selector.add_item("Wood (2)",World.Block.OAK_PLANK)
+	place_material_selector.custom_minimum_size = Vector2(110,44)
+	place_material_selector.visible = false
+	main_bar.add_child(place_material_selector)
+	place_material_selector.item_selected.connect(_on_place_material_selected)
 	worker_button = Button.new()
 	worker_button.custom_minimum_size = Vector2(78,44)
 	main_bar.add_child(worker_button)
@@ -858,7 +867,20 @@ func _cancel_area() -> void:
 	clear_selection()
 	action_mode = "Select"
 
+func _on_place_material_selected(index: int) -> void:
+	place_material = place_material_selector.get_item_id(index)
+	_show_place_status()
+
+func _show_place_status() -> void:
+	if status == null: return
+	if place_material == World.Block.OAK_PLANK:
+		status.text = "Place Wood: 2 Wood per block; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
+	else:
+		status.text = "Place Dirt: 1 Dirt per block; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
+
 func _update_action_buttons() -> void:
+	if place_material_selector != null:
+		place_material_selector.visible = action_mode == "Place" and not camera_control_enabled
 	for name in action_buttons:
 		var button: Button = action_buttons[name]
 		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
@@ -911,7 +933,7 @@ func select_action(action: String) -> void:
 		"Select": status.text = "Select ON: tap two corners, then Mine; tap Select again to turn off"
 		"Pan": status.text = "Pan: drag to move the camera"
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
-		"Place": status.text = "Place: tap ground to queue a dirt block (Builder + 1 stored dirt)"
+		"Place": _show_place_status()
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap any block"
 		"Cancel": status.text = "Cancel: tap a designation to remove"
@@ -951,9 +973,12 @@ func pick_block(screen: Vector2) -> void:
 			if colony.builder.cancel(p):
 				remove_build_marker(p)
 				status.text = "Build order cancelled"
-			elif colony.builder.designate(p,World.Block.DIRT):
+			elif colony.builder.designate(p,place_material):
 				show_build_marker(p)
-				status.text = "Build queued: needs a Builder and 1 stored dirt"
+				if place_material == World.Block.OAK_PLANK:
+					status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
+				else:
+					status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
 			else:
 				status.text = "Cannot build here: choose empty supported ground"
 		"Place Water":
@@ -1014,11 +1039,11 @@ func remove_build_marker(p: Vector3i) -> void:
 		build_markers[p].queue_free()
 		build_markers.erase(p)
 
-func _on_block_built(p: Vector3i, _block: int) -> void:
+func _on_block_built(p: Vector3i, block: int) -> void:
 	remove_build_marker(p)
 	queue_chunk_rebuild(p)
 	refresh_stockpile()
-	if status != null and selection_stage == 0: status.text = "Builder placed a dirt block"
+	if status != null and selection_stage == 0: status.text = "Builder placed a %s block" % ("wood" if block == World.Block.OAK_PLANK else "dirt")
 
 func show_mining_marker(p: Vector3i) -> void:
 	if designation_markers.has(p):
