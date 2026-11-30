@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 occupied final mining block / excavation deadlock
+- Owner reports multiple workers leave a colonist standing on the last block, blocking completion. `234a76d`, `7ac7c47`, `af891c4`, `f68b3e9`, `4803714`, `b90f630`: highest-layer planner clearance targets, bounded 96-cell safe-floor BFS, priority step-away for all living occupations, normal reservation release, safe work-position preference and retry cooldown for failed paths. Existing direct-designation protection and last-moment mining protection remain unchanged; no safe exit leaves the order pending. No save schema, chunk or camera changes.
+- Added regression cases to existing mining refinement test: two blockers, occupied next layer without designation, safe completion, isolated pedestal. Source pushed; Godot/Android runtime NOT RUN locally, CI connector returned no workflow or status for test commit. Next: verify exact revision CI, then export QA APK and reproduce multi-worker excavation on device.
+
 ## 2026-11-30 developer sandbox
 - `0a34389`, `ecb0579`, `eace380`: debug-build-only panel, explicit normal-save checkpoint, temporary sandbox with save/autosave/archive guards, role-selected extra colonists (16 total cap), bounded loaded-cell spawning, resource grants, stress/restore needs, pause/resume, 0.25 s step, stats and discard/reload. Existing save schema intentionally unchanged; debug population/resources do not survive reload. No new GLBs or production gameplay progression changes.
 - Existing controls regression extended for spawn validity, cap, worker registration, stock/needs and save lock. Godot binary not available locally; CI connector returned no runs/status on test commit; runtime validation, APK and Android stress profiling NOT RUN/NOT VERIFIED. Next: verify pinned Godot CI and device sandbox lifecycle; profile before increasing cap.
