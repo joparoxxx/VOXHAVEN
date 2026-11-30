@@ -21,6 +21,17 @@ func _run() -> void:
 	colony.set_role(3,"Hauler")
 	profile.bind_colony(colony,0)
 	var ok: bool = profile.selected_index == 0 and profile.name_label.text.contains("Colonist 1")
+	ok = ok and profile.needs_bars.size() == 5
+	for key in profile.NEEDS:
+		var bar: ProgressBar = profile.needs_bars[key]
+		ok = ok and bar.max_value == 100.0 and bar.get_theme_stylebox("fill") is StyleBoxTexture
+	colony.colonists[0].hunger = 80.0
+	colony.colonists[0].health = 42.0
+	profile.refresh()
+	ok = ok and profile.needs_bars["hunger"].value == 80.0 and profile.needs_values["hunger"].text == "80%"
+	ok = ok and profile.needs_bars["health"].value == 42.0
+	for i in range(4):
+		ok = ok and profile.role_selector.get_item_icon(i) is AtlasTexture
 	profile.change_colonist(1)
 	ok = ok and profile.selected_index == 1 and profile.name_label.text.contains("Colonist 2")
 	profile.select_role(2)
