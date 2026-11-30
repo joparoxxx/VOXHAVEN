@@ -13,3 +13,6 @@ Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid col
 
 ## Mandatory autonomous development continuity
 Read .agents/skills/voxhaven-development/SKILL.md, docs/AGENT_STATE.md, README.md and docs/GAME_MASTER_PLAN.md at the start of every implementation task. Owner-designated live branch: game/colony-foundation. Commit actual verified progress, run applicable CI, record results, avoid unsupported claims and continue the next eligible roadmap item without asking for routine approval. Do not merge to main or publish a release without explicit authorization.
+
+## Gameplay design routing
+For gameplay rules, colonist AI/jobs, economy, construction, survival, progression, balance, or player command/gesture changes, also read `.agents/skills/gameplay-design/SKILL.md` before implementation. Use its concise feature spec and acceptance criteria, then execute through `voxhaven-development` in the same authorized task. The master plan remains authoritative; routine fixes do not require separate design approval. Do not introduce unapproved mechanics or change the roadmap merely because a skill describes a proposal.
