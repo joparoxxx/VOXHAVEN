@@ -60,5 +60,47 @@ func _initialize() -> void:
  ok = ok and restored.builder.cancel(p)
  ok = ok and int(restored.logistics.inventory.get(Resources.WOOD,0)) == 2
  ok = ok and restored.logistics.stored_units() == 3 and not restored.builder.cancel(p)
+ # A Builder must finish the delivered order without withdrawing another recipe.
+ ok = ok and jobs.cancel(p)
+ var target := Vector3i(2,50,1)
+ ok = ok and jobs.designate(target,World.Block.OAK_PLANK)
+ hauler.position = target + Vector3i.LEFT
+ stock.carried[hauler.id] = {"block":Resources.WOOD,"count":2}
+ ok = ok and jobs.accept_wood_delivery(hauler,target)
+ hauler.job_role = "Builder"
+ jobs.workers = [hauler]
+ ok = ok and jobs.reserve(hauler)
+ var second = colony.colonists[1]
+ second.job_role = "Builder"
+ ok = ok and not jobs.reserve(second)
+ jobs.release(hauler.id)
+ ok = ok and jobs.delivered_wood.get(target,0) == 2
+ ok = ok and jobs.reserve(hauler)
+ hauler.position = jobs.work_positions.get(hauler.id,Vector3i.ZERO)
+ hauler.route.clear()
+ for step in 5: colony.execute(hauler)
+ ok = ok and world.block_at(target) == World.Block.AIR and jobs.has_assignment(hauler.id)
+ colony.execute(hauler)
+ ok = ok and world.block_at(target) == World.Block.OAK_PLANK and not jobs.delivered_wood.has(target)
+ ok = ok and int(stock.inventory.get(Resources.WOOD,0)) == 2 and stock.stock_claims.is_empty()
+ ok = ok and not jobs.complete(hauler)
+ # Demolition must produce the same two Wood, with no second output.
+ colony.mining.terrain = world
+ for i in range(1,colony.colonists.size()): colony.colonists[i].health = 0.0
+ colony.mining.designations[target] = hauler.id
+ colony.mining.assignments[hauler.id] = target
+ colony.mining.work_positions[hauler.id] = hauler.position
+ ok = ok and colony.mining.complete(hauler)
+ var reclaimed: Dictionary = colony.mining.drops.get(target,{})
+ ok = ok and int(reclaimed.get("block",-1)) == Resources.WOOD and int(reclaimed.get("count",0)) == 2
+ # Reinitializing a colony must not carry escrow from the old world into fresh stock.
+ var fresh_target := Vector3i(4,50,1)
+ hauler.position = fresh_target + Vector3i.LEFT
+ hauler.job_role = "Hauler"
+ stock.carried[hauler.id] = {"block":Resources.WOOD,"count":2}
+ ok = ok and jobs.designate(fresh_target,World.Block.OAK_PLANK)
+ ok = ok and jobs.accept_wood_delivery(hauler,fresh_target)
+ colony.initialize(Vector3i(0,50,0))
+ ok = ok and colony.logistics.stored_units() == 0 and colony.builder.orders.is_empty()
  print("Wood blueprint material ledger: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)

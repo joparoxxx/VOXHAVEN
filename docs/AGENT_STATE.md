@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 4B-01 wood Builder work — partial
+- After material delivery, Builder can reserve and complete one OAK_PLANK order using 1.5 s at 1x; completion consumes only delivered Wood, while interruption releases the worker and leaves the delivered material available. Existing dirt stock claims and 0.75 s remain unchanged. Blueprint escrow is cleared before depot reset so reinitializing a world cannot grant old materials to the new colony. The player still cannot create a wooden order; Hauler transport and the Place material selector remain pending.
+- Local Godot 4.7.2: wood ledger, Builder timing and contention, build-to-mine conservation, old dirt, wood voxel, logistics, hauling, save, controls, selection and worker regressions PASS. Pinned Godot 4.5.1 CI on this change, Android export and device NOT RUN; inspect the latest run for this branch.
+- Next exact action: extend ResourceLogistics to reserve stock once, route a Hauler through depot pickup and delivery to a pending blueprint, and reconcile cancellation, role changes, route failure and in-flight save. Integrate Place selector only after that loop is tested.
+
 ## 2026-11-30 4B-01 wood material ledger — partial
 - Base branch commit `9f09418c6432eaca37147089da2dbd2fe6686b8a`; prior Godot 4.5.1 run 46367187417 PASS. Added hidden wooden order ledger and a Hauler-only deposit API requiring exactly 2 carried Wood at a valid unoccupied site. Deposit removes carried material exactly once. Cancel refunds delivered Wood to depot even over capacity; save version 1 persists delivered amounts and restores old four-field dirt rows. Wood orders are deliberately excluded from Builder dispatch until real delivery/work is wired.
 - Local Godot 4.7.2: focused ledger/save/refund and existing wood voxel, builder, logistics, hauling, conservation, world save, controls and selection tests PASS. New pinned CI pending; Android build/device NOT RUN. This is not a playable wood blueprint: Place still offers dirt only, Hauler transport and Builder wood work are not implemented.

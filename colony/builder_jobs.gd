@@ -104,7 +104,9 @@ func reserve(c) -> bool:
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
-		if int(orders[p]) != World.Block.DIRT or reservations.has(p) or not _valid_site(p) or _occupied(p) or logistics.available_units(int(orders[p])) < 1:
+		var block := int(orders[p])
+		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if block == World.Block.OAK_PLANK else logistics.available_units(block) >= 1
+		if not ready or reservations.has(p) or not _valid_site(p) or _occupied(p):
 			continue
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
@@ -112,7 +114,7 @@ func reserve(c) -> bool:
 				if not Nav.standable(terrain,stand): continue
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
-				if not logistics.reserve_stock(c.id,int(orders[p]),1): continue
+				if block == World.Block.DIRT and not logistics.reserve_stock(c.id,block,1): continue
 				reservations[p] = c.id
 				assignments[c.id] = p
 				work_positions[c.id] = stand
@@ -135,13 +137,22 @@ func complete(c) -> bool:
 		return false
 	# Simulation is single-threaded. Consume only the assigned claim; refund if
 	# the terrain write unexpectedly fails. No callbacks occur between these operations.
-	if not logistics.consume_stock(c.id,block,1):
-		release(c.id)
-		return false
-	if not terrain.set_block(p,block):
-		logistics.inventory[block] = int(logistics.inventory.get(block,0))+1
-		release(c.id)
-		return false
+	if block == World.Block.OAK_PLANK:
+		if int(delivered_wood.get(p,0)) != WOOD_COST:
+			release(c.id)
+			return false
+		if not terrain.set_block(p,block):
+			release(c.id)
+			return false
+		delivered_wood.erase(p)
+	else:
+		if not logistics.consume_stock(c.id,block,1):
+			release(c.id)
+			return false
+		if not terrain.set_block(p,block):
+			logistics.inventory[block] = int(logistics.inventory.get(block,0))+1
+			release(c.id)
+			return false
 	cancel(p)
 	built.emit(p,block)
 	return true

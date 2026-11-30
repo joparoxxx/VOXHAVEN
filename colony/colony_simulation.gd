@@ -16,6 +16,7 @@ const STEP := 0.25
 const MAX_STEPS := 16
 const MINING_DURATION := 0.75
 const WOODCUT_DURATION := 1.5
+const WOOD_BUILD_DURATION := 1.5
 const YIELD_TIMEOUT := 0.75
 const REPATH_DELAY := 0.5
 var colonists: Array[Colonist] = []
@@ -46,6 +47,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	mining.reset()
 	if not mining.mined.is_connected(_on_mining_completed):
 		mining.mined.connect(_on_mining_completed)
+	# Clear old blueprint escrow before resetting depot stock for a new world.
+	builder.reset()
 	logistics.reset(spawn)
 	logistics.mining = mining
 	woodcut.reset()
@@ -53,7 +56,6 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	mining.harvested_trees = woodcut.harvested
 	dig.reset()
 	discovery.reset()
-	builder.reset()
 	builder.logistics = logistics
 	builder.woodcut = woodcut
 	dig.mining = mining
@@ -264,7 +266,9 @@ func execute(c: Colonist) -> void:
 	if builder.has_assignment(c.id):
 		c.activity = "Building"
 		c.work_progress += STEP
-		if c.work_progress < MINING_DURATION:
+		var build_pos: Vector3i = builder.assignments[c.id]
+		var duration := WOOD_BUILD_DURATION if int(builder.orders.get(build_pos,World.Block.AIR)) == World.Block.OAK_PLANK else MINING_DURATION
+		if c.work_progress < duration:
 			return
 		c.work_progress = 0.0
 		if builder.complete(c):
