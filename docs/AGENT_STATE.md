@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 colonist path avoidance
+- After a short yield, workers can replan around occupied cells using the existing bounded A* search. A stable worker-ID tie-break prevents both workers choosing the same detour in a head-on encounter; reservations are retained when a detour succeeds.
+- If no route exists the existing timeout releases the reservation while leaving the job pending. Physical Android behavior and performance remain NOT RUN; no guarantee of resolving an impassable one-cell corridor.
+
 ## 2026-11-30 camera control improvements
 - Added Tools → Center Colony and a persisted three-level camera speed control for pan/orbit. Centering preserves camera mode; Reset Camera still returns to the starting view.
 - App pause or window focus loss clears transient gesture state and unfinished selection drags without cancelling submitted orders. A stale release cannot tap the world.

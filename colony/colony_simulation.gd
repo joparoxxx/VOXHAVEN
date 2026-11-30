@@ -14,6 +14,7 @@ const MAX_STEPS := 16
 const MINING_DURATION := 0.75
 const WOODCUT_DURATION := 1.5
 const YIELD_TIMEOUT := 0.75
+const REPATH_DELAY := 0.5
 var colonists: Array[Colonist] = []
 var mining := MiningJobs.new()
 var logistics := ResourceLogistics.new()
@@ -122,8 +123,23 @@ func execute(c: Colonist) -> void:
 			if other != c and other.health>0.0 and other.position==p:
 				# A fellow worker can vacate this cell on the next 0.25 s tick.
 				# Do not cancel the job and force replanning on every brief overlap.
+				var previous_wait := c.path_wait
 				c.path_wait += STEP
 				c.activity = "Yielding path"
+				# In a head-on encounter, only one worker detours; the other
+				# waits, avoiding both workers repeatedly choosing the same lane.
+				var should_repath: bool = other.route.is_empty() or (other.route[0] == c.position and c.id > other.id)
+				if previous_wait < REPATH_DELAY and c.path_wait >= REPATH_DELAY and should_repath:
+					var occupied := {}
+					for worker in colonists:
+						if worker != c and worker.health > 0.0:
+							occupied[worker.position] = true
+					var alternative: Array[Vector3i] = Nav.route(terrain,c.position,c.route[-1],occupied)
+					if not alternative.is_empty():
+						c.route = alternative
+						c.path_wait = 0.0
+						c.activity = "Finding another path"
+						return
 				if c.path_wait >= YIELD_TIMEOUT:
 					mining.release(c.id)
 					woodcut.release(c.id)
