@@ -1,11 +1,13 @@
 extends AcceptDialog
 ## Job selection uses existing stable save IDs; unfinished roles stay disabled.
 const Colony = preload("res://colony/colony_simulation.gd")
+const Names = preload("res://colony/colonist_names.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
 const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
+signal name_changed(index: int)
 
 var colony: Colony
 var selected_index := 0
@@ -16,6 +18,8 @@ var role_description: Label
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
+var name_edit: LineEdit
+var name_feedback: Label
 
 func _ready() -> void:
 	title = "Colonist Profile"
@@ -50,6 +54,7 @@ func _ready() -> void:
 	name_label = Label.new()
 	name_label.add_theme_font_size_override("font_size", 22)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	navigation.add_child(name_label)
@@ -59,6 +64,31 @@ func _ready() -> void:
 	next.custom_minimum_size = Vector2(52,48)
 	navigation.add_child(next)
 	next.pressed.connect(change_colonist.bind(1))
+	var name_row := HBoxContainer.new()
+	contents.add_child(name_row)
+	name_edit = LineEdit.new()
+	name_edit.placeholder_text = "Colonist name"
+	name_edit.max_length = Names.MAX_LENGTH
+	name_edit.custom_minimum_size.y = 48
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_edit.text_submitted.connect(_submit_name)
+	name_row.add_child(name_edit)
+	var random_button := Button.new()
+	random_button.tooltip_text = "Suggest a random name"
+	Frontier.decorate(random_button, "refresh", "FrontierUtility")
+	random_button.custom_minimum_size = Vector2(48,48)
+	name_row.add_child(random_button)
+	random_button.pressed.connect(suggest_name)
+	var rename_button := Button.new()
+	rename_button.text = "Rename"
+	Frontier.decorate(rename_button, "confirm", "FrontierPrimary")
+	name_row.add_child(rename_button)
+	rename_button.pressed.connect(_apply_name)
+	name_feedback = Label.new()
+	name_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_feedback.add_theme_color_override("font_color", Frontier.MUTED)
+	name_feedback.hide()
+	contents.add_child(name_feedback)
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -142,14 +172,56 @@ func _add_need(parent: VBoxContainer, key: String) -> void:
 func bind_colony(value: Colony, index: int) -> void:
 	colony = value
 	selected_index = clampi(index,0,maxi(0,colony.colonists.size()-1))
+	_sync_name_editor()
 	refresh()
 
 func change_colonist(delta: int) -> void:
 	if colony == null or colony.colonists.is_empty():
 		return
 	selected_index = posmod(selected_index+delta,colony.colonists.size())
+	_sync_name_editor()
 	refresh()
 	colonist_selected.emit(selected_index)
+
+func _sync_name_editor() -> void:
+	if name_edit == null or colony == null or colony.colonists.is_empty():
+		return
+	name_edit.text = colony.colonists[selected_index].display_name
+	name_feedback.hide()
+
+func suggest_name() -> void:
+	if colony == null or colony.colonists.is_empty():
+		return
+	var excluded: Array[String] = []
+	for c in colony.colonists:
+		excluded.append(c.display_name)
+	excluded.append(name_edit.text)
+	var suggestion := Names.suggestion(excluded)
+	if not suggestion.is_empty():
+		name_edit.text = suggestion
+		set_name_feedback("Tap Rename to apply.")
+
+func set_name_feedback(message: String) -> void:
+	name_feedback.text = message
+	name_feedback.show()
+
+func _submit_name(_text: String) -> void:
+	_apply_name()
+
+func _apply_name() -> void:
+	rename_selected(name_edit.text)
+
+func rename_selected(proposed: String) -> bool:
+	if colony == null or selected_index < 0 or selected_index >= colony.colonists.size():
+		return false
+	if not colony.rename_colonist(colony.colonists[selected_index].id,proposed):
+		set_name_feedback("Enter a valid name (1–24 characters).")
+		return false
+	name_edit.text = colony.colonists[selected_index].display_name
+	set_name_feedback("Name updated.")
+	refresh()
+	name_changed.emit(selected_index)
+	return true
 
 func select_role(index: int) -> void:
 	if colony == null or selected_index >= colony.colonists.size() or index < 0 or index >= ROLE_IDS.size():
