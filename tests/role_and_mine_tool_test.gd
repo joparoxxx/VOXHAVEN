@@ -59,7 +59,7 @@ func _initialize() -> void:
  ok = ok and colony.set_role(1,"Miner")
  ok = ok and colony.set_role(2,"Woodcutter")
  ok = ok and colony.set_role(3,"Hauler")
- ok = ok and not colony.set_role(1,"Builder")
+ ok = ok and not colony.set_role(1,"Unknown")
  colony.colonists[0].position = start
  colony.colonists[1].position = start
  colony.colonists[2].position = start

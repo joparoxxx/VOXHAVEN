@@ -68,6 +68,13 @@ func unhauled_units() -> int:
 func has_job(worker: int) -> bool:
  return assignments.has(worker) or carried.has(worker)
 
+func _occupied(p: Vector3i, worker_id: int) -> bool:
+ if mining == null: return false
+ for worker in mining.workers:
+  if worker.id != worker_id and worker.health > 0.0 and worker.position == p:
+   return true
+ return false
+
 func release(worker: int, position: Vector3i) -> void:
  if assignments.has(worker):
   var drop: Vector3i = assignments[worker]
@@ -105,7 +112,7 @@ func reserve(c: Colonist) -> bool:
    continue
   for offset in PICKUP_OFFSETS:
    var target: Vector3i = p + offset
-   if not Nav.standable(terrain, target):
+   if not Nav.standable(terrain, target) or _occupied(target,c.id):
     continue
    var path: Array[Vector3i] = Nav.route(terrain, c.position, target)
    if target != c.position and path.is_empty():
@@ -133,13 +140,13 @@ func reserve(c: Colonist) -> bool:
 func _near_depot(p: Vector3i) -> bool:
  return absi(p.x - depot.x) + absi(p.z - depot.z) <= 1 and absi(p.y - depot.y) <= 1
 
-func _depot_route(start: Vector3i) -> Array[Vector3i]:
+func _depot_route(start: Vector3i, worker_id: int) -> Array[Vector3i]:
  var nearest: Array[Vector3i] = []
  var best_length := 1000000
  var found := false
  for offset in [Vector3i.ZERO, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
   var target: Vector3i = depot + offset
-  if not Nav.standable(terrain, target):
+  if not Nav.standable(terrain, target) or _occupied(target,worker_id):
    continue
   var path: Array[Vector3i] = Nav.route(terrain, start, target)
   if target != start and path.is_empty():
@@ -165,7 +172,7 @@ func progress(c: Colonist) -> bool:
    c.activity = "Delivered resources"
    delivered.emit(block, count)
    return true
-  c.route = _depot_route(c.position)
+  c.route = _depot_route(c.position,c.id)
   c.activity = "Carrying resources"
   return true
  var p: Vector3i = assignments[c.id]

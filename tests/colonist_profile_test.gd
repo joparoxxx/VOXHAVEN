@@ -26,11 +26,11 @@ func _run() -> void:
 	profile.select_role(2)
 	ok = ok and colony.colonists[1].job_role == "Hauler" and colony.colonists[0].job_role == "Miner"
 	profile.select_role(3)
-	ok = ok and colony.colonists[1].job_role == "Hauler" and profile.role_selector.is_item_disabled(3)
+	ok = ok and colony.colonists[1].job_role == "Builder" and not profile.role_selector.is_item_disabled(3)
 	var world := World.new(123)
 	var save_path := "user://voxhaven-profile-test.json"
 	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles())
-	ok = ok and Save.restore_worker_roles(save_path) == ["Miner","Hauler","Hauler"]
+	ok = ok and Save.restore_worker_roles(save_path) == ["Miner","Builder","Hauler"]
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile and job persistence: ","PASS" if ok else "FAIL")

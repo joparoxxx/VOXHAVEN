@@ -1,7 +1,7 @@
 extends AcceptDialog
 ## Job selection uses existing stable save IDs; unfinished roles stay disabled.
 const Colony = preload("res://colony/colony_simulation.gd")
-const ROLE_IDS := ["Miner","Woodcutter","Hauler"]
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 
@@ -46,8 +46,7 @@ func _ready() -> void:
 	role_selector.add_item("Miner",0)
 	role_selector.add_item("Timber (Woodcutter)",1)
 	role_selector.add_item("Hauler",2)
-	role_selector.add_item("Builder — not available yet",3)
-	role_selector.set_item_disabled(3,true)
+	role_selector.add_item("Builder",3)
 	role_selector.item_selected.connect(select_role)
 	contents.add_child(role_selector)
 	role_description = Label.new()
@@ -86,7 +85,8 @@ func refresh() -> void:
 	if index >= 0:
 		role_selector.select(index)
 	match worker.job_role:
-		"Miner": role_description.text = "Mines marked blocks. Automatic ore searching is planned."
-		"Woodcutter": role_description.text = "Cuts marked trees. Automatic tree searching is planned."
+		"Miner": role_description.text = "Searches nearby for reachable copper, silver and gold."
+		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."
 		"Hauler": role_description.text = "Collects and delivers reachable resource drops."
+		"Builder": role_description.text = "Digs marked terrain and builds queued dirt blocks using stored dirt."
 		_: role_description.text = "Job is not available in this profile yet."

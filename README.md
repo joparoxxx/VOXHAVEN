@@ -45,7 +45,7 @@ Audit: 2026-11-30, source baseline `6db8a79`; runtime revision `24d5eca` (docume
 | 4.2 | Autonomous mining and woodcutting | Implemented baseline / rotating scans, protected targets, bounded alternate paths and job regression CI PASS; advanced traffic/priorities and Android QA open |
 | 4.3 | Resource drops and inventory | Prototype / logical drops and stock counts; physical drop presentation and full inventory pending |
 | 4.4 | Hauling and storage | Partial / hauling to single visible stockpile tested; capacity and storage building pending |
-| 4.5 | Construction and blueprints | NEXT / not implemented; first material-consuming blueprint vertical slice |
+| 4.5 | Construction and blueprints | Partial / queued dirt placement by Builder consumes stock; full blueprint lifecycle and buildings pending |
 | 4.6 | Colonist equipment and tools | Pending |
 | 4.7 | Farming, food and drinking | Partial needs prototype; farming, drinking, recovery and full needs persistence pending |
 | 4.8 | Day/night cycle | Pending |
@@ -111,7 +111,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 ### Prototype controls
 
 - **Mine:** tap a solid block (or left-click with a mouse) to designate it for autonomous mining; tap again to cancel a designation.
-- **Place:** tap a surface to place a dirt block.
+- **Place:** tap a supported empty space to queue one dirt block. A Builder places it after a Hauler delivers one dirt to stock. Tap the queued target again to cancel.
 - **Chop:** tap the ground directly beneath a Cube World tree to mark/unmark a woodcutting job. Colonists navigate, chop, produce wood, and autonomously haul it.
 - **Stockpile:** tap walkable ground to place or relocate the visible storage area (the existing stock moves with it in this prototype). Colonists carry drops here; the crate label shows total stock and wood count.
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.
@@ -119,7 +119,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 - **Camera tools:** Tools → Center Colony moves the camera pivot to the living colonists without following them. Tools → Camera Speed cycles 0.5×, 1× and 1.5× for orbit and pan and saves the setting separately from the world. Tools → Reset Camera returns to the starting view. Interrupted gestures are cleared when the app loses focus or pauses.
 - **Modes:** Mine and Select turn Camera OFF automatically; the active work button is highlighted. Select an area with a drag or two ground taps, then press Mine. After the first tap, Mine waits for the second corner. A second finger cancels an unfinished selection drag before starting camera gestures.
 - **Clear Selection** removes only the current area preview, leaving submitted work orders intact. The status shows selection size, depth and the 64-column limit. After a pinch, drag the remaining finger to pan (Camera OFF) or orbit (Camera ON); releasing it cannot issue a work order.
-- **Colonists:** open **Profile** to browse colonists, inspect needs/activity and assign an available job; use the simulation-speed button to pause or accelerate time. Builder and automatic ore/tree searches are planned, not yet playable.
+- **Colonists:** open **Profile** to browse colonists, inspect needs/activity and assign Miner, Timber, Builder or Hauler; use the simulation-speed button to pause or accelerate time.
 
 The UI and multitouch input are prototypes; physical Android device testing remains outstanding.
 
@@ -156,7 +156,7 @@ The Android toolbar keeps **Mine**, **Select**, **Tools**, **Profile**, a **Came
 - Hauling searches rotate through pending drops, and different resource types sharing a drop location are kept separate. When the bounded drop registry is full, mining waits instead of destroying a block without preserving its resource.
 - **Select** uses two ground taps or one-finger drag to outline up to 64 columns. Press **Mine** to automatically designate mining on suitable columns and chopping on standing trees in the area. Blocks under **living colonists or standing trees** are never mined. Once a tree is cut or a colonist moves away, the block can be designated again. Any already-queued job rechecks protection before mining.
 - Selection is a preview while the colony continues working. Mine adds new columns; columns already in the queue retain their existing depth. Assigned jobs can finish when a new higher area is added; new assignments prefer higher blocks. Clear Selection removes only the preview.
-- The three in-game colonists start as **Miner, Timber (Woodcutter), Hauler**. Open **Profile**, browse with the arrows and choose an available job there. Timber and Woodcutter are one occupation, retaining the `Woodcutter` save ID. Builder appears disabled until its gameplay exists. A role change clears the previous reservation; a carried resource is dropped where possible or retained safely if the drop registry is full. Each worker is limited to one active job at a time.
+- The three in-game colonists start as **Miner, Timber (Woodcutter), Hauler**. Open **Profile**, browse with the arrows and choose a job, including Builder. Timber retains the `Woodcutter` save ID. Miner searches nearby for reachable copper, silver and gold; Timber searches nearby for trees; Builder digs marked non-ore terrain and places queued dirt; Hauler delivers drops. Search and placement are bounded prototypes, not global resource discovery or full construction. A role change releases its reservation and preserves carried resources. Each worker is limited to one active job at a time.
 - Worker roles, excavation requests, felling history, mine/chop orders, stockpile and terrain remain locally saveable. Old saves without a worker-roles field get the default roles.
 - This is a prototype: if no walkable path exists, deep excavations can remain blocked until an access/ramp system is implemented. Godot CI and physical Android UX are tracked separately.
 

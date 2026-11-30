@@ -93,7 +93,7 @@ func sync_state(state: State, delta: float, real_delta: float = -1.0) -> void:
 	var seconds := real_delta if real_delta >= 0.0 else delta
 	var sim_rate := maxf(0.0,delta) / maxf(0.000001,seconds)
 	var clip := "Idle"
-	if CL1.is_mining(state.activity) or state.activity == "Chopping":
+	if CL1.is_mining(state.activity) or state.activity in ["Chopping","Building"]:
 		clip = "Punch"
 	elif state.activity == "Falling" or falling:
 		clip = "Idle"

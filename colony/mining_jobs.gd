@@ -151,6 +151,9 @@ func reserve(c: Colonist) -> bool:
   if terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
    cancel(p)
    continue
+  var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
+  if (c.job_role == "Miner" and not is_ore) or (c.job_role == "Builder" and is_ore):
+   continue
   # Keep saved/pending jobs, but do not reserve them while occupied.
   if is_protected(p):
    continue

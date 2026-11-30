@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var failures: Array[String] = []
 	var ok := _check(colony.mining.workers.size() == 3,"live worker registration",failures)
 	for i in colony.colonists.size():
-		colony.set_role(colony.colonists[i].id,["Miner","Woodcutter","Hauler"][i])
+		colony.set_role(colony.colonists[i].id,["Builder","Woodcutter","Hauler"][i])
 	ok = _check(colony.mining.is_worker_above(support),"colonist protects support",failures) and ok
 	ok = _check(colony.mining.is_worker_above(deep),"colonist protects deeper block",failures) and ok
 	ok = _check(not colony.mining.designate(support),"cannot designate occupied support",failures) and ok

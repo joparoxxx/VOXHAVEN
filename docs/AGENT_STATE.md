@@ -1,8 +1,13 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 worker jobs testable prototype
+- Miner searches nearby for reachable copper/silver/gold; Timber searches nearby for trees; scans are incremental and bounded. Builder is assignable, digs designated non-ore terrain and executes queued dirt placements using one stored dirt. Haulers avoid occupied pickup/delivery stand cells.
+- Place queues a persistent dirt order; no material is consumed until completion. Orders wait without stock, respect occupancy/support, can be cancelled, and revalidate before placement. Save version remains 1 with an optional build section. Full construction, long-range discovery and device testing remain pending.
+- Local tests: automated worker discovery, Builder gather→haul→place, contention, cancellation, role change, pending save, controls and regressions. Pinned CI and Android QA build must be checked on the exact commit. Next: verify APK/device; continue blueprint and storage roadmap after feedback.
+
 ## 2026-11-30 colonist profiles and job direction
 - Profile dialog browses colonists, displays activity and needs, and changes the existing Miner, Timber (`Woodcutter`) and Hauler roles. The duplicated toolbar job menu is removed. Builder is displayed as unavailable pending functional construction/demolition.
-- Owner-directed job definitions are recorded in roadmap 4R-06 through 4R-08. Automatic ore/tree searches and Builder gameplay remain pending; existing Miner currently mines marked terrain, and Timber cuts marked trees. Preserve existing saved role IDs.
+- Historical note: owner-directed job definitions were added before automatic resource search and the Builder prototype. See the newer worker-jobs checkpoint above and roadmap 4J-01 through 4J-03.
 - Local Godot 4.7.2: profile, controls, selection, roles, mining, logistics and save regressions plus headless world startup PASS. Exact-revision Godot 4.5.1 CI pending; Android layout/touch NOT RUN. Next: implement bounded resource discovery and then Builder work in the roadmap's approved dependency order.
 
 ## 2026-11-30 Phase 4.4 logistics integrity

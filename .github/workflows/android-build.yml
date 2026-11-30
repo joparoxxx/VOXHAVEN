@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   # Triggered only when the APK workflow itself changes.
   # Ordinary gameplay commits do not launch an APK export.
-  # BL-R10 QA export: refined assets, tree batching, shared atlas and profiling HUD.
+  # QA export: autonomous worker roles and Builder dirt-placement prototype.
   push:
     branches:
       - game/colony-foundation

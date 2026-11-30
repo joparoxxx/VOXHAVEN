@@ -42,6 +42,7 @@ var select_drag_active := false
 var stockpile_view: StockpileView
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
+var build_markers: Dictionary = {}
 var status: Label
 var world := World.new(123)
 # A saved world may contain thousands of edits. Copy its edit dictionary only
@@ -137,8 +138,12 @@ func _ready() -> void:
 	colony.mining.terrain = world
 	colony.woodcut.terrain = world
 	colony.dig.terrain = world
+	colony.builder.terrain = world
 	colony.dig.queued.connect(show_mining_marker)
 	colony.dig.unqueued.connect(remove_mining_marker)
+	colony.auto_mine_queued.connect(show_mining_marker)
+	colony.auto_tree_queued.connect(show_woodcut_marker)
+	colony.builder.built.connect(_on_block_built)
 	colony.mining.mined.connect(_on_block_mined)
 	colony.woodcut.chopped.connect(_on_tree_chopped)
 	colony.logistics.delivered.connect(_on_resources_delivered)
@@ -148,6 +153,7 @@ func _ready() -> void:
 		colony.logistics.restore(Save.restore_logistics(SAVE_PATH))
 		colony.woodcut.restore(Save.restore_woodcut(SAVE_PATH))
 		colony.dig.restore(Save.restore_dig(SAVE_PATH))
+		colony.builder.restore(Save.restore_build_orders(SAVE_PATH))
 		var saved_roles := Save.restore_worker_roles(SAVE_PATH)
 		for i in mini(saved_roles.size(),colony.colonists.size()):
 			colony.set_role(colony.colonists[i].id,saved_roles[i])
@@ -155,6 +161,8 @@ func _ready() -> void:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
 			show_woodcut_marker(p)
+		for p in colony.builder.orders:
+			show_build_marker(p)
 	stockpile_view = StockpileView.new()
 	add_child(stockpile_view)
 	refresh_stockpile()
@@ -423,7 +431,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot())
 
 func _new_world_with_backup() -> void:
 	# Archiving is an atomic rename; don't reset unless the old save is safe.
@@ -556,6 +564,11 @@ func _cancel_area() -> void:
 		if p.x>=x0 and p.x<=x1 and p.z>=z0 and p.z<=z1:
 			colony.woodcut.cancel(p)
 			remove_woodcut_marker(p)
+	for key in colony.builder.orders.keys():
+		var p: Vector3i = key
+		if p.x>=x0 and p.x<=x1 and p.z>=z0 and p.z<=z1:
+			colony.builder.cancel(p)
+			remove_build_marker(p)
 	status.text = "Cancelled %d excavation columns and work in area" % count
 	clear_selection()
 	action_mode = "Select"
@@ -604,7 +617,7 @@ func select_action(action: String) -> void:
 		"Select": status.text = "Select: tap two corners or drag, then press Mine"
 		"Pan": status.text = "Pan: drag to move the camera"
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
-		"Place": status.text = "Place: tap a surface"
+		"Place": status.text = "Place: tap ground to queue a dirt block (Builder + 1 stored dirt)"
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap any block"
 		"Cancel": status.text = "Cancel: tap a designation to remove"
@@ -637,10 +650,18 @@ func pick_block(screen: Vector2) -> void:
 			remove_mining_marker(p)
 			if chopped:
 				remove_woodcut_marker(tree)
+			for candidate in [p,p+Vector3i.UP]:
+				if colony.builder.cancel(candidate): remove_build_marker(candidate)
 			status.text = "Cancelled %d dig columns; mining %s, tree %s" % [count,str(mined),str(chopped)]
 		"Place":
-			if edit_block(p,World.Block.DIRT):
-				status.text = "Block placed"
+			if colony.builder.cancel(p):
+				remove_build_marker(p)
+				status.text = "Build order cancelled"
+			elif colony.builder.designate(p,World.Block.DIRT):
+				show_build_marker(p)
+				status.text = "Build queued: needs a Builder and 1 stored dirt"
+			else:
+				status.text = "Cannot build here: choose empty supported ground"
 		"Place Water":
 			if edit_block(p,World.Block.WATER):
 				status.text = "Still water placed"
@@ -677,6 +698,33 @@ func _workers_can_reach(p: Vector3i) -> bool:
 		if c.position == p or not Nav.route(world,c.position,p).is_empty():
 			return true
 	return false
+
+func show_build_marker(p: Vector3i) -> void:
+	if build_markers.has(p): return
+	var marker := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE * 0.95
+	marker.mesh = cube
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.2,0.8,1.0,0.35)
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	marker.material_override = paint
+	marker.position = Vector3(p)+Vector3.ONE*0.5
+	add_child(marker)
+	build_markers[p] = marker
+
+func remove_build_marker(p: Vector3i) -> void:
+	if build_markers.has(p):
+		build_markers[p].queue_free()
+		build_markers.erase(p)
+
+func _on_block_built(p: Vector3i, _block: int) -> void:
+	remove_build_marker(p)
+	queue_chunk_rebuild(p)
+	refresh_stockpile()
+	if status != null and selection_stage == 0: status.text = "Builder placed a dirt block"
 
 func show_mining_marker(p: Vector3i) -> void:
 	if designation_markers.has(p):
@@ -862,6 +910,8 @@ func edit_block(p: Vector3i, block: int) -> bool:
 	if block == World.Block.AIR and colony.mining.is_protected(p):
 		return false
 	if not world.set_block(p,block): return false
+	if colony.builder.cancel(p):
+		remove_build_marker(p)
 	if colony.mining.cancel(p):
 		remove_mining_marker(p)
 	var tree := p + Vector3i.UP

@@ -7,6 +7,8 @@ const MiningJobs = preload("res://colony/mining_jobs.gd")
 const ResourceLogistics = preload("res://colony/resource_logistics.gd")
 const WoodcutJobs = preload("res://colony/woodcut_jobs.gd")
 const DigPlanner = preload("res://colony/dig_planner.gd")
+const ResourceDiscovery = preload("res://colony/resource_discovery.gd")
+const BuilderJobs = preload("res://colony/builder_jobs.gd")
 var terrain: World
 # Four navigable cells per second. Rendering catches up over each 0.25 s tick.
 const STEP := 0.25
@@ -20,6 +22,10 @@ var mining := MiningJobs.new()
 var logistics := ResourceLogistics.new()
 var woodcut := WoodcutJobs.new()
 var dig := DigPlanner.new()
+var discovery := ResourceDiscovery.new()
+var builder := BuilderJobs.new()
+signal auto_mine_queued(position: Vector3i)
+signal auto_tree_queued(position: Vector3i)
 var elapsed := 0.0
 var accumulator := 0.0
 # Excavation planner needs changes, not four full area scans each second.
@@ -44,6 +50,10 @@ func initialize(spawn: Vector3i) -> void:
 	woodcut.logistics = logistics
 	mining.harvested_trees = woodcut.harvested
 	dig.reset()
+	discovery.reset()
+	builder.reset()
+	builder.logistics = logistics
+	builder.woodcut = woodcut
 	dig.mining = mining
 	colonists.clear()
 	elapsed = 0.0
@@ -59,6 +69,7 @@ func initialize(spawn: Vector3i) -> void:
 		colonists.append(Colonist.new(i+1,"Colonist %d" % (i+1),spawn))
 	# Preserve live colonist occupancy from the no-gravity mining safety system.
 	mining.workers = colonists
+	builder.workers = colonists
 
 func advance(delta: float) -> void:
 	mining.terrain = terrain
@@ -66,6 +77,7 @@ func advance(delta: float) -> void:
 	woodcut.terrain = terrain
 	mining.harvested_trees = woodcut.harvested
 	dig.terrain = terrain
+	builder.terrain = terrain
 	accumulator += maxf(0.0,delta)
 	var steps := 0
 	while accumulator >= STEP and steps < MAX_STEPS:
@@ -86,6 +98,7 @@ func advance(delta: float) -> void:
 			elif colonist.health <= 0.0:
 				mining.release(colonist.id)
 				woodcut.release(colonist.id)
+				builder.release(colonist.id)
 				logistics.release(colonist.id, colonist.position)
 				colonist.work_progress = 0.0
 		# A worker can remove another worker's floor during this very tick.
@@ -101,6 +114,7 @@ func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
 		mining.release(c.id)
 		woodcut.release(c.id)
+		builder.release(c.id)
 		logistics.release(c.id, c.position)
 		c.activity="Blocked"
 		c.work_progress = 0.0
@@ -113,6 +127,7 @@ func execute(c: Colonist) -> void:
 		if not Nav.standable(terrain,p):
 			mining.release(c.id)
 			woodcut.release(c.id)
+			builder.release(c.id)
 			logistics.release(c.id, c.position)
 			c.work_progress = 0.0
 			c.path_wait = 0.0
@@ -143,6 +158,7 @@ func execute(c: Colonist) -> void:
 				if c.path_wait >= YIELD_TIMEOUT:
 					mining.release(c.id)
 					woodcut.release(c.id)
+					builder.release(c.id)
 					logistics.release(c.id, c.position)
 					c.route.clear()
 					c.actions.clear()
@@ -159,6 +175,8 @@ func execute(c: Colonist) -> void:
 			c.activity="Walking to mine"
 		elif woodcut.has_assignment(c.id):
 			c.activity="Walking to chop"
+		elif builder.has_assignment(c.id):
+			c.activity="Walking to build"
 		else:
 			c.activity="Walking"
 		c.remember(c.position)
@@ -183,6 +201,14 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if woodcut.complete(c):
 			return
+	if builder.has_assignment(c.id):
+		c.activity = "Building"
+		c.work_progress += STEP
+		if c.work_progress < MINING_DURATION:
+			return
+		c.work_progress = 0.0
+		if builder.complete(c):
+			return
 	if c.stamina >= 15.0 and active_job_count(c.id) == 0 and elapsed >= float(_next_job_search.get(c.id,0.0)):
 		# Unreachable orders previously triggered A* route attempts 4 times/s
 		# per idle worker, even while the camera and world were stationary.
@@ -193,9 +219,33 @@ func execute(c: Colonist) -> void:
 				if mining.reserve(c):
 					c.activity = "Going to mine"
 					return
+				var ore = discovery.find_ore(c,terrain,mining)
+				if ore != null:
+					auto_mine_queued.emit(ore)
+				if mining.has_assignment(c.id):
+					c.activity = "Going to mine"
+					return
+				if c.stamina >= 70.0:
+					c.activity = "Searching for ore"
+					return
 			"Woodcutter":
 				if woodcut.reserve(c):
 					c.activity = "Going to chop"
+					return
+				var tree = discovery.find_tree(c,terrain,woodcut)
+				if tree != null:
+					auto_tree_queued.emit(tree)
+				if woodcut.has_assignment(c.id):
+					return
+				if c.stamina >= 70.0:
+					c.activity = "Searching for trees"
+					return
+			"Builder":
+				if builder.reserve(c):
+					c.activity = "Going to build"
+					return
+				if mining.reserve(c):
+					c.activity = "Going to dig"
 					return
 			"Hauler":
 				if logistics.reserve(c):
@@ -252,10 +302,10 @@ func _reserve_work(c: Colonist) -> bool:
 
 ## Centralized job ownership. Work reservations may never overlap.
 func active_job_count(worker_id: int) -> int:
-	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id))
+	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id))
 
 func set_role(worker_id: int, new_role: String) -> bool:
-	if not new_role in ["Miner","Woodcutter","Hauler","Generalist"]:
+	if not new_role in ["Miner","Woodcutter","Hauler","Builder","Generalist"]:
 		return false
 	for c in colonists:
 		if c.id != worker_id:
@@ -266,6 +316,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		# Logistics.release puts any carried item back on the ground.
 		mining.release(c.id)
 		woodcut.release(c.id)
+		builder.release(c.id)
 		logistics.release(c.id,c.position)
 		c.route.clear()
 		c.actions.clear()
@@ -307,6 +358,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 		return false
 	mining.release(c.id)
 	woodcut.release(c.id)
+	builder.release(c.id)
 	# Drop any carried resources at the landing position, not in mid-air.
 	logistics.release(c.id,landing)
 	c.route.clear()
