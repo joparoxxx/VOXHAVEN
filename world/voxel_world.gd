@@ -4,7 +4,7 @@ const CHUNK_SIZE := 16
 const HEIGHT := 64
 const WATER_LEVEL := 22
 # WATER is appended, never inserted, to preserve persisted block identifiers.
-enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD, WATER }
+enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD, WATER, OAK_PLANK }
 enum Biome { GRASSLAND, FOREST, DESERT, FROZEN, MOUNTAIN, VOLCANIC }
 var world_seed: int
 var elevation := FastNoiseLite.new()
@@ -57,7 +57,7 @@ func block_at(p: Vector3i) -> int:
 	return Block.DARK_STONE if p.y < 8 else Block.STONE
 
 func set_block(p: Vector3i, block: int) -> bool:
-	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.WATER: return false
+	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.OAK_PLANK: return false
 	if not edits.has(p) or int(edits[p]) != block:
 		edit_revision += 1
 	edits[p] = block

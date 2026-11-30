@@ -101,6 +101,8 @@ jobs:
       - name: World persistence test
         run: |
           set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/wood_voxel_test.gd 2>&1 | tee wood_voxel.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' wood_voxel.log; then exit 1; fi
           timeout 180 godot --headless --path . --script res://tests/world_save_test.gd 2>&1 | tee persistence.log
           timeout 180 godot --headless --path . --script res://tests/saved_world_cache_test.gd 2>&1 | tee saved_cache.log
           if grep -E 'SCRIPT ERROR:|ERROR:' saved_cache.log; then exit 1; fi

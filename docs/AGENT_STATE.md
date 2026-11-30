@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 4B-01 wooden voxel foundation — partial
+- Base verified commit: `60026213457862298b50af03be2e613a4ed13a23`. Prior pinned Godot 4.5.1 validation run 46355933180 PASS.
+- Appended persisted OAK_PLANK terrain ID 11; derives one padded atlas tile from the existing R7 oak texture, without changing the original atlas or existing IDs. Builder demolition returns two Wood; when no drop cell is available the voxel is preserved. The block is not yet exposed for construction.
+- Local Godot 4.7.2: wooden voxel/save/demolition/drop-capacity, mining, builder, hauling, persistence, voxel, water, chunk meshing, asset audit and headless atlas tests PASS. Pinned 4.5.1 CI, Compatibility renderer with display, Android export and physical device NOT RUN for this change.
+- Remaining: complete tracked Wood delivery, multiple blueprint orders, cancellation/refunds, persistence and Place UI; verify build/demolition conservation before marking 4B-01 complete. Next exact action: extend the existing BuilderJobs and ResourceLogistics for 2 Wood and 1.5s work, with interruption/reload and contention tests; avoid duplicating dirt placement.
+
 ## 2026-11-30 Phase 4.5 first blueprint — design handoff
 - Current runtime 8687137; pinned Godot run [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) still in progress (asset import at last observation), earlier 46355559187 and 46355230578 cancelled. Do not trigger another source push until current validation is resolved; docs-only preparation does not match workflow path triggers.
 - Prepared first wooden building-block specification under 4B-01 in GAME_MASTER_PLAN.md: reuse oak_plank_block appearance, provisional 2 Wood / 1.5s, append new block ID, tracked delivery, cancellation/refunds, version-1 save compatibility and build/mine conservation. No new GLB or runtime changes. Construction implementation remains pending.

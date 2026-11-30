@@ -1,7 +1,7 @@
 extends RefCounted
 # BL-R4: stable runtime IDs, four coordinate-selected variants for terrain.
 const World = preload("res://world/voxel_world.gd")
-const TEXTURE_PATH := "res://assets/block_library/shared/textures/bl_r4_runtime_atlas.png"
+const TEXTURE_PATH := "res://assets/block_library/shared/textures/bl_r4_oak_runtime_atlas.png"
 const ATLAS_SIZE := 512
 const TILE_SIZE := 32
 const PADDING := 4
@@ -23,6 +23,8 @@ static func variant_key(block: int, p: Vector3i) -> int:
 	return block + variant_for(p) * VARIANT_STRIDE if variant_count(block) == 4 else block
 
 static func tile_for_face(block: int, direction: Vector3, variant: int = 0) -> int:
+	if block == World.Block.OAK_PLANK:
+		return 84
 	var face := 0 if direction.y > 0.5 else (2 if direction.y < -0.5 else 1)
 	return (block - 1) * 3 + face if variant == 0 else 30 + (variant - 1) * 18 + (block - 1) * 3 + face
 
@@ -33,7 +35,7 @@ static func tile_rect(tile: int) -> Rect2:
 
 static func build_lookup() -> Dictionary:
 	var lookup := {}
-	for block in range(1, World.Block.WATER + 1):
+	for block in range(1, World.Block.OAK_PLANK + 1):
 		for variant in variant_count(block):
 			for i in DIRS.size():
 				var direction: Vector3 = DIRS[i]

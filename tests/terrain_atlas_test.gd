@@ -6,7 +6,7 @@ const Mesher = preload("res://world/chunk_mesh.gd")
 func _initialize() -> void:
 	var lookup := Atlas.build_lookup()
 	var texture := load(Atlas.TEXTURE_PATH) as Texture2D
-	var ok := lookup.size() == 168 and texture != null
+	var ok := lookup.size() == 174 and texture != null
 	ok = ok and World.Block.GRASS == 1 and World.Block.GOLD == 9 and World.Block.WATER == 10
 	if texture != null:
 		ok = ok and texture.get_width() == 512 and texture.get_height() == 512

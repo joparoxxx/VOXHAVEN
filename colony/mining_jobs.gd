@@ -216,13 +216,15 @@ func complete(c: Colonist) -> bool:
  if is_protected(p):
   release(c.id)
   return false
- if drop_cell(p,block) == null:
+ var item_id: int = Resources.WOOD if block == World.Block.OAK_PLANK else block
+ var amount := 2 if block == World.Block.OAK_PLANK else 1
+ if drop_cell(p,item_id) == null:
   release(c.id)
   return false
  if not terrain.set_block(p, World.Block.AIR):
   release(c.id)
   return false
- add_drop(p,block,1)
+ add_drop(p,item_id,amount)
  cancel(p)
  c.stamina = maxf(0.0, c.stamina - 4.0)
  c.activity = "Mining"
