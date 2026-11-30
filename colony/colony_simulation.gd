@@ -266,9 +266,12 @@ func execute(c: Colonist) -> void:
 			return
 	if builder.has_assignment(c.id):
 		c.activity = "Building"
-		c.work_progress += STEP
 		var build_pos: Vector3i = builder.assignments[c.id]
-		var duration := WOOD_BUILD_DURATION if int(builder.orders.get(build_pos,World.Block.AIR)) == World.Block.OAK_PLANK else MINING_DURATION
+		var is_wood: bool = int(builder.orders.get(build_pos,World.Block.AIR)) == World.Block.OAK_PLANK
+		if is_wood: c.work_progress = float(builder.wood_progress.get(build_pos,0.0))
+		c.work_progress += STEP
+		var duration := WOOD_BUILD_DURATION if is_wood else MINING_DURATION
+		if is_wood: builder.wood_progress[build_pos] = c.work_progress
 		if c.work_progress < duration:
 			return
 		c.work_progress = 0.0

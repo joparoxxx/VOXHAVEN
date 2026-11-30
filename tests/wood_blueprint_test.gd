@@ -40,6 +40,14 @@ func _initialize() -> void:
  ok = ok and not stock.carried.has(hauler.id) and jobs.delivered_wood.get(p,0) == 2
  ok = ok and not jobs.accept_wood_delivery(hauler,p)
  var saved: Dictionary = jobs.snapshot()
+ # Saves from the previous format have only five fields for wood.
+ var old_rows: Array = saved["orders"].duplicate(true)
+ old_rows[0].resize(5)
+ var old_colony := Colony.new()
+ old_colony.initialize(Vector3i(0,50,0))
+ old_colony.builder.terrain = world
+ old_colony.builder.restore({"orders":old_rows})
+ ok = ok and old_colony.builder.delivered_wood.get(p,0) == 2 and old_colony.builder.wood_progress.is_empty()
  var dirt := Vector3i(4,50,0)
  ok = ok and jobs.designate(dirt,World.Block.DIRT)
  var rows: Array = jobs.snapshot()["orders"]
@@ -78,7 +86,29 @@ func _initialize() -> void:
  ok = ok and jobs.reserve(hauler)
  hauler.position = jobs.work_positions.get(hauler.id,Vector3i.ZERO)
  hauler.route.clear()
- for step in 5: colony.execute(hauler)
+ for step in 3: colony.execute(hauler)
+ var midwork: Dictionary = jobs.snapshot()
+ var reloaded_world := FlatWorld.new()
+ reloaded_world.edits = world.edits.duplicate()
+ var resume := Colony.new()
+ resume.initialize(Vector3i(0,50,0))
+ resume.terrain = reloaded_world
+ resume.builder.terrain = reloaded_world
+ resume.logistics.terrain = reloaded_world
+ resume.logistics.restore(stock.snapshot())
+ resume.builder.restore(midwork)
+ resume.colonists[1].health = 0
+ resume.colonists[2].health = 0
+ var resumed_worker = resume.colonists[0]
+ resumed_worker.position = Vector3i(0,50,0)
+ resumed_worker.job_role = "Builder"
+ ok = ok and resume.builder.reserve(resumed_worker) and is_equal_approx(resumed_worker.work_progress,0.75)
+ while not resumed_worker.route.is_empty(): resume.execute(resumed_worker)
+ for step in 2: resume.execute(resumed_worker)
+ ok = ok and reloaded_world.block_at(target) == World.Block.AIR
+ resume.execute(resumed_worker)
+ ok = ok and reloaded_world.block_at(target) == World.Block.OAK_PLANK
+ for step in 2: colony.execute(hauler)
  ok = ok and world.block_at(target) == World.Block.AIR and jobs.has_assignment(hauler.id)
  colony.execute(hauler)
  ok = ok and world.block_at(target) == World.Block.OAK_PLANK and not jobs.delivered_wood.has(target)
@@ -102,5 +132,31 @@ func _initialize() -> void:
  ok = ok and jobs.accept_wood_delivery(hauler,fresh_target)
  colony.initialize(Vector3i(0,50,0))
  ok = ok and colony.logistics.stored_units() == 0 and colony.builder.orders.is_empty()
+ ok = ok and _invalid_target_test()
  print("Wood blueprint material ledger: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
+
+func _invalid_target_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(5):
+  for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.builder.terrain = world
+ colony.logistics.terrain = world
+ colony.colonists[1].health = 0
+ colony.colonists[2].health = 0
+ var worker = colony.colonists[0]
+ worker.position = Vector3i(2,50,0)
+ worker.job_role = "Hauler"
+ var target := Vector3i(3,50,0)
+ var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ colony.logistics.carried[worker.id] = {"block":Resources.WOOD,"count":2}
+ ok = ok and colony.builder.accept_wood_delivery(worker,target)
+ worker.job_role = "Builder"
+ ok = ok and colony.builder.reserve(worker)
+ colony.builder.wood_progress[target] = 0.5
+ world.set_block(target,World.Block.STONE)
+ ok = ok and not colony.builder.complete(worker)
+ return ok and world.block_at(target) == World.Block.STONE and not colony.builder.orders.has(target) and not colony.builder.wood_progress.has(target) and colony.logistics.inventory.get(Resources.WOOD,0) == 2

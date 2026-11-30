@@ -15,6 +15,7 @@ var woodcut
 var workers: Array = []
 var orders: Dictionary = {} # position -> block
 var delivered_wood: Dictionary = {} # position -> Wood already delivered
+var wood_progress: Dictionary = {} # position -> completed simulated seconds
 var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
@@ -26,6 +27,7 @@ func reset(refund_delivered: bool = true) -> void:
 		for p in delivered_wood:
 			_refund_wood(int(delivered_wood[p]))
 	delivered_wood.clear()
+	wood_progress.clear()
 	if logistics != null:
 		for p in orders:
 			logistics.cancel_blueprint(p)
@@ -87,6 +89,7 @@ func cancel(p: Vector3i) -> bool:
 	if delivered_wood.has(p):
 		_refund_wood(int(delivered_wood[p]))
 		delivered_wood.erase(p)
+	wood_progress.erase(p)
 	orders.erase(p)
 	return true
 
@@ -127,6 +130,7 @@ func reserve(c) -> bool:
 				reservations[p] = c.id
 				assignments[c.id] = p
 				work_positions[c.id] = stand
+				c.work_progress = float(wood_progress.get(p,0.0)) if block == World.Block.OAK_PLANK else 0.0
 				c.route = route
 				c.actions.clear()
 				scan_cursor = (scan_cursor+checked)%keys.size()
@@ -170,7 +174,9 @@ func snapshot() -> Dictionary:
 	var rows: Array = []
 	for p in orders:
 		var row := [p.x,p.y,p.z,int(orders[p])]
-		if int(orders[p]) == World.Block.OAK_PLANK: row.append(int(delivered_wood.get(p,0)))
+		if int(orders[p]) == World.Block.OAK_PLANK:
+			row.append(int(delivered_wood.get(p,0)))
+			row.append(clampi(roundi(float(wood_progress.get(p,0.0))*4.0),0,5))
 		rows.append(row)
 	return {"orders":rows}
 
@@ -180,7 +186,7 @@ func restore(data: Dictionary) -> void:
 	if not rows is Array: return
 	for row in rows:
 		if orders.size() >= MAX_ORDERS: break
-		if not row is Array or row.size() not in [4,5]: continue
+		if not row is Array or row.size() not in [4,5,6]: continue
 		var valid := true
 		for value in row:
 			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
@@ -188,10 +194,13 @@ func restore(data: Dictionary) -> void:
 		var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
 		# Temporary loss of support or a tree must not erase a saved order.
 		var block := int(row[3])
-		var delivered := int(row[4]) if row.size() == 5 else 0
-		if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or delivered not in [0,WOOD_COST] or (block == World.Block.DIRT and delivered != 0): continue
+		var delivered := int(row[4]) if row.size() >= 5 else 0
+		var progress_ticks := int(row[5]) if row.size() == 6 else 0
+		if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
+		if (block == World.Block.DIRT and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
 		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
 			orders[p] = block
 			if delivered > 0: delivered_wood[p] = delivered
+			if progress_ticks > 0: wood_progress[p] = float(progress_ticks)*0.25
 		elif delivered > 0 and not orders.has(p):
 			_refund_wood(delivered)

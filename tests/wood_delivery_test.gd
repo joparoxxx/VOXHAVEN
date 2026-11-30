@@ -38,6 +38,9 @@ func _initialize() -> void:
  ok = ok and _transaction_tests(world)
  ok = ok and _place_tool_test(world)
  ok = ok and _role_release_test(world)
+ ok = ok and _blocked_route_test()
+ ok = ok and _relocated_depot_test()
+ ok = ok and _multiple_orders_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -129,3 +132,98 @@ func _role_release_test(world: FlatWorld) -> bool:
  ok = ok and colony.logistics.blueprint_assignments.is_empty() and colony.logistics.stock_claims.is_empty()
  ok = ok and colony.builder.orders.has(target)
  return ok
+
+func _blocked_route_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(7):
+  for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ for z in range(-2,3):
+  for y in [50,51]: world.set_block(Vector3i(2,y,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ var hauler = colony.colonists[0]
+ hauler.position = Vector3i(0,50,0)
+ hauler.job_role = "Hauler"
+ colony.colonists[1].health = 0
+ colony.colonists[2].health = 0
+ var target := Vector3i(5,50,0)
+ colony.logistics.inventory[Resources.WOOD] = 2
+ var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ ok = ok and not colony.logistics.reserve_blueprint(hauler)
+ ok = ok and colony.logistics.available_units(Resources.WOOD) == 2 and colony.builder.orders.has(target)
+ world.set_block(Vector3i(2,50,0),World.Block.AIR)
+ world.set_block(Vector3i(2,51,0),World.Block.AIR)
+ ok = ok and colony.logistics.reserve_blueprint(hauler)
+ ok = ok and colony.logistics.progress(hauler)
+ ok = ok and colony.logistics.carried.has(hauler.id)
+ # If the route becomes blocked after pickup, release keeps the wood recoverable.
+ world.set_block(Vector3i(2,50,0),World.Block.STONE)
+ world.set_block(Vector3i(2,51,0),World.Block.STONE)
+ hauler.route.clear()
+ colony.logistics.progress(hauler)
+ var saved := colony.logistics.snapshot()
+ var found := 0
+ for item in saved.get("inventory",[]):
+  if int(item[0]) == Resources.WOOD: found += int(item[1])
+ for item in saved.get("drops",[]):
+  if int(item[3]) == Resources.WOOD: found += int(item[4])
+ ok = ok and found == 2 and colony.builder.orders.has(target)
+ return ok
+
+func _relocated_depot_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-2,9):
+  for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ var hauler = colony.colonists[0]
+ hauler.position = Vector3i(3,50,0)
+ hauler.job_role = "Hauler"
+ colony.colonists[1].position = Vector3i(0,50,1)
+ colony.colonists[1].job_role = "Builder"
+ colony.colonists[2].health = 0
+ var target := Vector3i(6,50,-1)
+ colony.logistics.inventory[Resources.WOOD] = 2
+ var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ ok = ok and colony.logistics.reserve_blueprint(hauler) and not hauler.route.is_empty()
+ ok = ok and colony.logistics.set_depot(Vector3i(1,50,-1))
+ for step in 120:
+  colony.advance(Colony.STEP)
+  if world.block_at(target) == World.Block.OAK_PLANK: break
+ return ok and world.block_at(target) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
+
+func _multiple_orders_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-2,11):
+  for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.colonists[0].position = Vector3i(0,50,0)
+ colony.colonists[0].job_role = "Hauler"
+ colony.colonists[1].position = Vector3i(0,50,1)
+ colony.colonists[1].job_role = "Hauler"
+ colony.colonists[2].position = Vector3i(0,50,-1)
+ colony.colonists[2].job_role = "Builder"
+ colony.logistics.inventory[Resources.WOOD] = 8
+ var targets := [Vector3i(6,50,-2),Vector3i(6,50,0),Vector3i(6,50,2),Vector3i(8,50,0)]
+ for target in targets:
+  if not colony.builder.designate(target,World.Block.OAK_PLANK): return false
+ for step in 400:
+  colony.advance(Colony.STEP)
+  if colony.builder.orders.is_empty(): break
+ var built := 0
+ for target in targets:
+  if world.block_at(target) == World.Block.OAK_PLANK: built += 1
+ return built == 4 and colony.builder.orders.is_empty() and colony.logistics.inventory.get(Resources.WOOD,0) == 0 and colony.logistics.carried.is_empty()
