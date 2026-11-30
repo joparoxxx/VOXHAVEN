@@ -11,6 +11,7 @@ const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+const Developer = preload("res://world/developer_tools.gd")
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)"]
 const CameraRig = preload("res://world/camera_rig.gd")
@@ -75,6 +76,14 @@ var colonist_profile: ColonistProfile
 var info: Label
 var diagnostics: Label
 var diagnostics_button: Button
+var debug_active := false
+var debug_dialog: AcceptDialog
+var debug_actions: VBoxContainer
+var debug_role: OptionButton
+var debug_feedback: Label
+var debug_start: Button
+var debug_badge: Button
+var debug_population: Label
 var speed_button: Button
 var autosave_elapsed := 0.0
 var hud_elapsed := 0.0
@@ -218,6 +227,13 @@ func _ready() -> void:
 	diagnostics_button.toggle_mode = true
 	Frontier.decorate(diagnostics_button, "info", "FrontierCamera")
 	heading.add_child(diagnostics_button)
+	if Developer.available():
+		debug_badge = Button.new()
+		debug_badge.text = "Debug"
+		Frontier.decorate(debug_badge,"settings","FrontierUtility")
+		heading.add_child(debug_badge)
+		_make_debug_dialog(layer,frontier_theme)
+		debug_badge.pressed.connect(_open_debug_dialog)
 	var main_bar := HFlowContainer.new()
 	controls.add_child(main_bar)
 	for label in ["Mine","Select"]:
@@ -321,6 +337,159 @@ func _ready() -> void:
 	diagnostics_button.toggled.connect(_toggle_diagnostics)
 	_refresh_worker_buttons()
 
+func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
+	debug_dialog = AcceptDialog.new()
+	debug_dialog.title = "Developer sandbox"
+	debug_dialog.ok_button_text = "Close"
+	debug_dialog.theme = skin
+	layer.add_child(debug_dialog)
+	Frontier.decorate(debug_dialog.get_ok_button(),"close")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(380,340)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	debug_dialog.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",8)
+	scroll.add_child(body)
+	var warning := Label.new()
+	warning.text = "Start checkpoints your normal save. All later changes are temporary. Exit discards the sandbox and reloads the checkpoint."
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(warning)
+	debug_start = _debug_button(body,"Start sandbox","play",_start_debug_sandbox)
+	debug_actions = VBoxContainer.new()
+	body.add_child(debug_actions)
+	debug_population = Label.new()
+	debug_actions.add_child(debug_population)
+	debug_role = OptionButton.new()
+	debug_role.custom_minimum_size.y = 48
+	for role in Developer.ROLES:
+		debug_role.add_item("Timber" if role == "Woodcutter" else role)
+	debug_actions.add_child(debug_role)
+	_debug_button(debug_actions,"Add colonist","colonist",_debug_add_colonist)
+	_debug_button(debug_actions,"Grant 100 of each test resource","stockpile",_debug_grant_stock)
+	_debug_button(debug_actions,"Restore living workers' needs","health",_debug_reset_needs)
+	_debug_button(debug_actions,"Stress needs (90 hunger/thirst)","warning",_debug_stress_needs)
+	_debug_button(debug_actions,"Pause / resume simulation","pause",_debug_toggle_pause)
+	_debug_button(debug_actions,"Step simulation 0.25 s","fast_forward",_debug_step)
+	_debug_button(debug_actions,"Show performance stats","info",_debug_show_stats)
+	_debug_button(debug_actions,"Discard sandbox & reload","refresh",_debug_exit)
+	debug_feedback = Label.new()
+	debug_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(debug_feedback)
+	debug_actions.hide()
+
+func _debug_button(parent: VBoxContainer, label: String, icon_id: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = label
+	Frontier.decorate(button,icon_id,"FrontierUtility")
+	parent.add_child(button)
+	button.pressed.connect(action)
+	return button
+
+func _open_debug_dialog() -> void:
+	_reset_touch_gesture()
+	debug_population.text = "Colonists: %d / %d" % [colony.colonists.size(),Developer.MAX_COLONISTS]
+	debug_dialog.popup_centered(Vector2i(460,510))
+
+func _start_debug_sandbox() -> void:
+	if not Developer.available() or debug_active: return
+	if not save_colony():
+		debug_feedback.text = "Checkpoint failed. Debug sandbox not started."
+		return
+	debug_active = true
+	debug_badge.text = "DEBUG ON"
+	debug_badge.theme_type_variation = "FrontierDanger"
+	debug_start.hide()
+	debug_actions.show()
+	debug_feedback.text = "Sandbox active. Normal save is protected."
+	update_info()
+
+func _debug_ready() -> bool:
+	return Developer.available() and debug_active
+
+func _debug_add_colonist() -> void:
+	if not _debug_ready(): return
+	if colony.colonists.size() >= Developer.MAX_COLONISTS:
+		debug_feedback.text = "Debug population limit reached."
+		return
+	# Bounded search near the depot; never spawn inside another worker or a tree.
+	var origin := colony.logistics.depot
+	var tree_cache: Dictionary = {}
+	for radius in range(0,7):
+		for z in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				if maxi(absi(x),absi(z)) != radius: continue
+				var cell := Vector3i(origin.x+x,0,origin.z+z)
+				var key := world.chunk_of(cell)
+				if not chunks.has(key): continue
+				if not tree_cache.has(key):
+					tree_cache[key] = Decor.tree_positions(world,key)
+				for y in range(World.HEIGHT-2,0,-1):
+					cell.y = y
+					if not Nav.standable(world,cell): continue
+					if tree_cache[key].has(cell) and not colony.woodcut.harvested.has(cell): break
+					if cell == colony.logistics.depot: break
+					var worker := Developer.add_colonist(colony,cell,Developer.ROLES[debug_role.selected])
+					if worker != null:
+						var view := ColonistView.new()
+						add_child(view)
+						view.setup(worker)
+						colonist_views[worker.id] = view
+						debug_population.text = "Colonists: %d / %d" % [colony.colonists.size(),Developer.MAX_COLONISTS]
+						debug_feedback.text = "%s spawned. Select their Profile to edit job or name." % worker.display_name
+						update_info()
+						return
+					break
+	debug_feedback.text = "No free loaded spawn cell near the stockpile."
+
+func _debug_grant_stock() -> void:
+	if not _debug_ready(): return
+	Developer.grant_stock(colony)
+	refresh_stockpile()
+	debug_feedback.text = "Granted dirt, stone, wood, copper, silver and gold (100 each, capped)."
+	update_info()
+
+func _debug_reset_needs() -> void:
+	if not _debug_ready(): return
+	Developer.reset_needs(colony)
+	debug_feedback.text = "Living workers' needs restored."
+
+func _debug_stress_needs() -> void:
+	if not _debug_ready(): return
+	Developer.stress_needs(colony)
+	debug_feedback.text = "Living workers' hunger/thirst set to 90 and stamina to 20."
+
+func _debug_toggle_pause() -> void:
+	if not _debug_ready(): return
+	simulation_speed = 1.0 if simulation_speed == 0.0 else 0.0
+	_debug_refresh_speed()
+	debug_feedback.text = "Paused." if simulation_speed == 0.0 else "Running at 1x."
+
+func _debug_refresh_speed() -> void:
+	speed_button.text = "Pause" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
+	speed_button.icon = Frontier.icon("pause" if simulation_speed == 0.0 else "play")
+
+func _debug_step() -> void:
+	if not _debug_ready(): return
+	simulation_speed = 0.0
+	_debug_refresh_speed()
+	colony.advance(Colony.STEP)
+	refresh_stockpile()
+	update_info()
+	debug_feedback.text = "Advanced one 0.25-second simulation tick."
+
+func _debug_show_stats() -> void:
+	if not _debug_ready(): return
+	diagnostics_button.set_pressed_no_signal(true)
+	_toggle_diagnostics(true)
+	debug_dialog.hide()
+
+func _debug_exit() -> void:
+	if not _debug_ready(): return
+	# Reload while save lock remains active. No sandbox writes or archive.
+	get_tree().reload_current_scene()
+
 func _toggle_diagnostics(enabled: bool) -> void:
 	diagnostics.visible = enabled
 	update_info()
@@ -335,7 +504,10 @@ func _on_tool_selected(index: int) -> void:
 	elif TOOL_OPTIONS[index] == "Camera Speed":
 		cycle_camera_sensitivity()
 	elif TOOL_OPTIONS[index] == "New World (Backup)":
-		_new_world_dialog.popup_centered()
+		if debug_active:
+			status.text = "Exit the debug sandbox before starting a new world."
+		else:
+			_new_world_dialog.popup_centered()
 	else:
 		select_action(TOOL_OPTIONS[index])
 
@@ -436,7 +608,10 @@ func _on_profile_job_changed(index: int) -> void:
 
 func _on_profile_name_changed(index: int) -> void:
 	_on_profile_selected(index)
-	if save_colony():
+	if debug_active:
+		colonist_profile.set_name_feedback("Name changed for this debug session.")
+		status.text = "Debug colonist renamed"
+	elif save_colony():
 		colonist_profile.set_name_feedback("Name saved.")
 		status.text = "Colonist name saved"
 	else:
@@ -467,7 +642,7 @@ func update_info() -> void:
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if info == null: return
-	info.text = "Stock %d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.logistics.stored_units(),colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
+	info.text = ("DEBUG (not saved) | " if debug_active else "") + "Stock %d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.logistics.stored_units(),colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
 	if diagnostics == null or not diagnostics.visible:
 		return
 	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]
@@ -478,11 +653,12 @@ func update_info() -> void:
 
 
 func save_colony() -> bool:
-	if _save_load_invalid:
+	if debug_active or _save_load_invalid:
 		return false
 	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names())
 
 func _new_world_with_backup() -> void:
+	if debug_active: return
 	# Archiving is an atomic rename; don't reset unless the old save is safe.
 	if FileAccess.file_exists(SAVE_PATH):
 		var backup := Save.archive(SAVE_PATH)
@@ -642,7 +818,7 @@ func select_action(action: String) -> void:
 		_reset_touch_gesture()
 	match action:
 		"Save":
-			status.text = "Saved" if save_colony() else "Save failed"
+			status.text = "Debug sandbox: saving disabled" if debug_active else ("Saved" if save_colony() else "Save failed")
 			return
 		"Mine":
 			if selection_stage == 1:
@@ -906,7 +1082,7 @@ func _process(_delta: float) -> void:
 	if hud_elapsed >= HUD_UPDATE_INTERVAL:
 		hud_elapsed = 0.0
 		update_info()
-	if not "--world-smoke" in OS.get_cmdline_user_args():
+	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
 			autosave_elapsed = 0.0
