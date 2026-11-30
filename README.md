@@ -4,11 +4,11 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Phase 4 colony vertical slice supports mining, woodcutting, hauling and one stockpile; construction is the next planned gameplay milestone. [BL-R9 Godot CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) passed and [BL-R10 Android QA APK](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on 0e3572c. Subsequent Mine/Select/camera changes on 628101a have [separate Godot CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) (completed / success at audit). Device performance and save upgrade are NOT RUN. Preserve old saves; use New World (Backup) rather than clearing app data.
+> **Development preview — not a finished game.** Phase 4 colony vertical slice supports mining, woodcutting, hauling and one stockpile; construction is the next planned gameplay milestone. [BL-R9 Godot CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) passed and [BL-R10 Android QA APK](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on 0e3572c. Current mining/selection/camera/path avoidance and Frontier UI revision `24d5eca` has [Godot CI PASS](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46340384247). Device performance and save upgrade are NOT RUN. Preserve old saves; use New World (Backup) rather than clearing app data.
 
 ## Frontier UI V1
 
-Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Runtime CI and Android layout/performance verification pending.
+Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Pinned Godot CI PASS on `24d5eca`; Android layout/performance verification NOT RUN.
 
 ## Current development branch
 
@@ -36,28 +36,28 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-11-30, source baseline `0d600d6` (documentation-only changes relative to gameplay revision `628101a`).
+Audit: 2026-11-30, source baseline `6db8a79`; runtime revision `24d5eca` (documentation-only difference).
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
 | 4.0 | Cube World terrain, characters and asset integration | Implemented / Godot CI PASS; device art and performance QA open |
-| 4.1 | Block selection and mining designations | Implemented / controls and mining regression CI PASS; Android gestures open |
-| 4.2 | Autonomous mining and woodcutting | Implemented / automated job tests PASS; Android gameplay QA open |
+| 4.1 | Block selection and mining designations | Implemented baseline / selection concurrency, cancellation, depth and controls CI PASS; add/remove selection and Android gestures open |
+| 4.2 | Autonomous mining and woodcutting | Implemented baseline / rotating scans, protected targets, bounded alternate paths and job regression CI PASS; advanced traffic/priorities and Android QA open |
 | 4.3 | Resource drops and inventory | Prototype / logical drops and stock counts; physical drop presentation and full inventory pending |
 | 4.4 | Hauling and storage | Partial / hauling to single visible stockpile tested; capacity and storage building pending |
 | 4.5 | Construction and blueprints | NEXT / not implemented; first material-consuming blueprint vertical slice |
 | 4.6 | Colonist equipment and tools | Pending |
-| 4.7 | Farming, food and drinking | Pending; needs damage exists without a verified recovery loop |
+| 4.7 | Farming, food and drinking | Partial needs prototype; farming, drinking, recovery and full needs persistence pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
 **Current position:** Phase 4.4 prototype; Phase 4.5 is the next approved gameplay milestone, following controls/QA and reconciliation of remaining logistics prerequisites. Do not equate the visual architecture/prop library with implemented construction.
 
-**Validation gates:** [Godot CI 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) completed successfully on the controls revision, including the controls, mining, logistics, save and rendering regression suite. [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on earlier revision `0e3572c`; [debug artifact](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427/artifacts/15339231592) was present and not expired at audit. No newer APK was verified. Physical Android gestures, FPS/frame pacing, old-save upgrade and fresh-world comparison remain NOT RUN.
+**Validation gates:** Source audited at `6db8a79`; latest gameplay/UI/test revision `24d5eca` differs only by master-plan documentation. [Godot validation 46340384247](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46340384247) completed successfully on `24d5eca`, including import, assets, colony/controls regression and world rendering smoke. Earlier [46338822406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46338822406) passed on `b4cf4fb`; superseded cancelled runs are not failures or passes. [Android export 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) PASS on `0e3572c`; APK artifact 15339231592 was present and unexpired at audit. No newer Android APK found in branch workflow history; physical device QA NOT RUN.
 
 **Next actions:** obtain and verify a controls-inclusive APK; test old saves before using New World (Backup); address confirmed gesture/performance/save regressions; reconcile storage acceptance and define the first blueprint's costs, reservation, delivery, placement, cancellation and save/load tests before implementation. Do not add lethal survival pressure until recovery is playable. Keep 16 × 16 chunks and current streaming policy.
 
-After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
+After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 
 ## Technology and architecture
 

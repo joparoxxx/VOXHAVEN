@@ -35,22 +35,22 @@ Start a new Godot 4 project from main. Do not migrate or reuse any legacy Godot 
 
 ## Current progress — 2026-11-30
 
-Source baseline audited: `0d600d6`; comparison against `628101a` shows documentation-only differences. [Godot validation 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) job and steps PASS on the gameplay/control revision. [BL-R9 Godot CI 46332779065](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) PASS on `c208616`. [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) PASS on `0e3572c`; its debug artifact 15339231592 was present and unexpired at audit. This APK predates the latest controls; no newer APK verified. Physical device tests NOT RUN.
+Source audited at `6db8a79`; latest gameplay/UI/test revision `24d5eca` differs only by master-plan documentation. [Godot validation 46340384247](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46340384247) completed successfully on `24d5eca`, including import, assets, colony/controls regression and world rendering smoke. Earlier [46338822406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46338822406) passed on `b4cf4fb`; superseded cancelled runs are not failures or passes. [Android export 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) PASS on `0e3572c`; APK artifact 15339231592 was present and unexpired at audit. No newer Android APK found in branch workflow history; physical device QA NOT RUN.
 
 | Approved implementation order | Current status | Remaining |
 | --- | --- | --- |
 | 1. Clean Godot project | Implemented | Maintain active development branch |
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
-| 4. Small offline colony vertical slice | In progress: 4.0–4.2 implemented, 4.3 inventory prototype, 4.4 partial single-stockpile logistics | Controls QA, capacity/storage building, broader AI and needs |
+| 4. Small offline colony vertical slice | In progress: 4.0–4.2 implemented baseline (including newer controls/path/UI refinements), 4.3 inventory prototype, 4.4 partial single-stockpile logistics | Controls QA, capacity/storage building, broader AI and needs |
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | Pending as full gameplay systems | Next: 4.5 construction and blueprints, subject to logistics prerequisites and controls QA |
-| 6. Logic, rendering, Android and physical testing | Ongoing; controls CI PASS and older APK PASS | Controls-inclusive APK, device profiling, save upgrade and release gates |
+| 6. Logic, rendering, Android and physical testing | Ongoing; latest gameplay/UI CI PASS and older APK PASS | Controls-inclusive APK, device profiling, save upgrade and release gates |
 
 **Current position:** Phase 4.4 partial; Phase 4.5 next in the approved gameplay order. See README for all Phase 4.0–4.9 milestones. No overall completion percentage is inferred. BL-R1–R9 is implemented for the defined visual scope; BL-R8 device performance gate and BL-R10 Android QA remain open. Library-only architecture and props are not playable construction.
 
 ### Next execution and acceptance gates
 
-- Verify a controls-inclusive Android build and artifact. Test Mine/Select/depth/camera gestures, stationary and moving FPS/frame pacing, save upgrade and fresh-world comparison without erasing old data. Existing automated controls, colony and persistence tests passed; physical tests remain separate.
+- Verify a controls-inclusive Android build and artifact. Test Mine/Select/depth/camera gestures, stationary and moving FPS/frame pacing, save upgrade and fresh-world comparison without erasing old data. Latest pinned CI includes controls, selection concurrency, mining refinement, path avoidance and Frontier UI checks; physical tests remain separate.
 - Reconcile Phase 4.4 capacity/storage acceptance before marking it complete. For Phase 4.5, specify one material-consuming blueprint: cost, stock reservation, delivery, occupancy/support, completion, cancellation/refund, persistence and bounded workloads. Reuse existing visuals; do not generate GLBs without owner approval. This is a proposed first slice, not implemented gameplay or a reordered roadmap.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -122,18 +122,45 @@ Use mechanical lessons only; create original rules, code, visuals, UI, balance a
 - Priorities: P0 foundation/reliability; P1 core playable loop; P2 expansion; P3 optional advanced systems. Complete dependency gates before starting their consumers. All unchecked items are pending acceptance, not necessarily absent from code. Existing implementations receive regression coverage rather than rewrites.
 - Each task must define data/state transitions, touch flow, failure recovery, tuning, persistence and workload bounds. Add deterministic regression coverage and integrate it in existing CI. Mark source implementation, Godot CI, Android APK and device verification separately. No merge to main or release without approval.
 
+### Current implementation and acceptance matrix (audit 2026-11-30)
+
+Status reconciled against source and tests at `6db8a79`. **Implemented baseline / CI PASS** means the current slice exists and the automated suite passed on runtime revision `24d5eca`, not that every acceptance requirement is closed. **Partial** means some requested functionality exists. **Pending** means the new system is not present in inspected runtime modules. Keep checkboxes open until all acceptance requirements pass.
+
+| Roadmap ID | Source / automated status | Remaining acceptance |
+| --- | --- | --- |
+| 4.0 | Implemented baseline / CI PASS: seeded terrain, six biomes, caves/ores, 16×16 chunks, streaming/collision, static water ID 10, refined atlas/vegetation, CL1 characters and fallback | Android visual consistency, memory/frame pacing and old-save performance |
+| 4R-01 | Implemented baseline / CI PASS: camera switch, pinch/pan, center/reset, persisted 0.5×/1×/1.5× speed, interrupted-touch reset; Frontier 172-region theme | Physical gestures/layout/focus-loss QA |
+| 4R-02 | Partial / CI PASS baseline: two-corner/drag preview, depth 1–8, 64-column cap, unified Mine, clear preview without cancelling work, concurrent/overlapping orders retain depth, cancellation | Add/remove arbitrary selection, richer valid/protected previews, device QA |
+| 4R-03 | Partial / CI PASS baseline: top-down excavation, 12 active planner jobs, protected workers/trees, accessible adjacent faces, restored blocked orders | Ramp/stair access, inaccessible-depth guidance, floor/layer view |
+| 4R-04 | Partial / CI PASS baseline: bounded A* (256 search limit), yield/detour, stable-ID tie-break, release/retry if no route; tests cover head-on side route, idle blocker and no detour | Safe backtracking/traffic reservations, impassable one-cell corridor recovery, broader terrain/chunk-boundary tests, device performance |
+| 4R-05 | Partial / CI PASS baseline: Miner/Woodcutter/Hauler, one active job, exclusive reservation, rotating capped scan, cancellation clears route, role changes | Player-defined low/normal/high priority, detailed idle/job reasons, unified inspector and additional transaction tests |
+| 4R-06 | Pending device gate: latest runtime CI PASS; older APK PASS | Current APK, install/upgrade, old save and backup fresh-world tests, real touch/FPS/memory |
+| 4L-01 (4.3) | Partial / CI PASS baseline: logical item IDs (1–9, wood 100), counts, pickup/delivery, carried/drop recovery and save | Full available/reserved/in-transit/consumed ledger, consumer transactions, inventory UI, optional pooled drop visuals |
+| 4L-02 (4.4) | Partial / CI PASS baseline: one relocatable depot, crate/pad, totals | Capacity, filters, full-storage/overflow rules, multiple stockpile zones/buildings |
+| 4L-03 (4.4) | Partial / CI PASS baseline: exclusive pickup reservation, capped scans, recovery on release, persisted logistics snapshot | Destination capacity/reservations, retry on full storage, comprehensive conservation tests |
+| 4.5 / 4B | Pending — next after logistics prerequisites | First material-consuming blueprint, Builder role, occupancy/cost/refund and persistence; direct Place dirt/water is not construction |
+| 4.6 / 4T | Pending | Functional equipment/tool registry and modifiers; assets/animations are not equipment gameplay |
+| 4.7 / 4N | Partial needs prototype only; farming/drinking/recovery pending | Existing hunger/thirst damage needs recovery; food/water collection, rest/health, explicit needs save state |
+| 4.8 / 4D | Pending clock/day-night; existing simulation speed and elapsed ticks are foundations | Persisted day/time, lighting and schedules |
+| 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
+| 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
+
+Evidence: `world/world_view.gd`, `world/world_save.gd`, `colony/colony_simulation.gd`, `navigation.gd`, `work_orders.gd`, `dig_planner.gd`, `mining_jobs.gd`, `resource_logistics.gd`, `resource_types.gd`, `colonist_state.gd`, `decision.gd`; regression tests `controls_test.gd`, `camera_controls_test.gd`, `selection_concurrency_test.gd`, `mining_refinement_test.gd`, `colonist_path_avoidance_test.gd` plus existing logistics/roles/save/terrain tests in pinned CI. Runtime colony/world directories contain no dedicated construction, equipment, farming, clock, wildlife, crafting or event director modules. Visual architecture and prop libraries are not functional substitutes. Static water is not drinking; simulation speed is not a world clock.
+
+Asset progress remains in BLOCK_LIBRARY: BL-R1–R9 visual scope implemented with automated baseline; BL-R8 physical performance and BL-R10 current Android/device gate open. Frontier UI source and automated regression PASS; Android layout/touch NOT RUN. No overall completion percentage inferred.
+
 ### Phase 4 — complete the existing colony vertical slice (P0/P1)
 
 #### 4.0–4.2R — foundation, controls, excavation and worker reliability (P0)
 
 Existing baseline includes deterministic terrain, unified Mine, Select/depth, role-specific workers, bounded alternate routes and camera switch. These are acceptance refinements, not new phases or a reset.
 
-- [ ] **4R-01 Input and camera:** retain Camera ON orbit/pivot, OFF work mode/free pan, two-finger pan and pinch in both. UI captures input first; no pinch, orbit, focus loss or stale touch may create orders. Preserve Center Colony, camera speed and Reset Camera. Test rapid mode changes, rotation/pan, multitouch and app resume on actual Android.
-- [ ] **4R-02 Selection and order ownership:** preview two corners/drag, selected columns, depth 1–8, valid/protected targets and existing cap (64 columns). Unified Mine auto-resolves dig/mine/chop; adding an area during active work must not erase or duplicate existing jobs. Clear preview separately from cancelling submitted orders; cancellation releases only affected reservations. Show explicit blocked/invalid feedback.
-- [ ] **4R-03 Excavation access:** top-down staging; higher eligible work preferred, already assigned jobs may finish; never mine beneath living workers or standing trees. Target a reachable adjacent stand cell; revalidate before commit. Show inaccessible depth and ramp/stair access suggestions. Floor/layer view follows only after reliable picking/occlusion tests.
-- [ ] **4R-04 Navigation and traffic:** preserve existing bounded A* and yield/detour logic. Replan on relevant terrain edit or persistent blockage, not each frame. Stable worker-ID tie-break, short occupancy reservations and retry backoff prevent head-on oscillation. In genuinely impassable corridors yield/backtrack when safe, otherwise release job and retry later. Test crossing paths, head-on corridor, occupied destination, blocked alternate route, terrain edits and chunk boundary; no overlap, teleport or permanently retained reservation.
-- [ ] **4R-05 Jobs and priorities:** one occupation and at most one active job per worker. Explicit states pending/reserved/moving/working/completing/blocked/cancelled. Role eligibility, safety and feasibility before scoring; stable tie-break and fair rotating scans. Add low/normal/high designation priorities and inspectable idle reasons without preempting valid active work arbitrarily. Role change/cancel/load releases claims and reconciles carried resources.
-- [ ] **4R-06 Device/save gate:** obtain APK containing current controls and UI; verify exact commit, signature, package and ARM64. Test existing save first, then New World (Backup) with same seed/camera. Compare idle, active mining, traffic, zoom, chunk streaming, save/resume and frame pacing. Fix regressions without wiping player data or changing chunk policy.
+- [ ] **4R-01 Input and camera:** [IMPLEMENTED BASELINE / CI PASS; device gate open] retain Camera ON orbit/pivot, OFF work mode/free pan, two-finger pan and pinch in both. UI captures input first; no pinch, orbit, focus loss or stale touch may create orders. Preserve Center Colony, camera speed and Reset Camera. Test rapid mode changes, rotation/pan, multitouch and app resume on actual Android.
+- [ ] **4R-02 Selection and order ownership:** [PARTIAL / CI PASS baseline] preview two corners/drag, selected columns, depth 1–8, valid/protected targets and existing cap (64 columns). Unified Mine auto-resolves dig/mine/chop; adding an area during active work must not erase or duplicate existing jobs. Clear preview separately from cancelling submitted orders; cancellation releases only affected reservations. Show explicit blocked/invalid feedback.
+- [ ] **4R-03 Excavation access:** [PARTIAL / CI PASS baseline] top-down staging; higher eligible work preferred, already assigned jobs may finish; never mine beneath living workers or standing trees. Target a reachable adjacent stand cell; revalidate before commit. Show inaccessible depth and ramp/stair access suggestions. Floor/layer view follows only after reliable picking/occlusion tests.
+- [ ] **4R-04 Navigation and traffic:** [PARTIAL / CI PASS baseline] preserve existing bounded A* and yield/detour logic. Replan on relevant terrain edit or persistent blockage, not each frame. Stable worker-ID tie-break, short occupancy reservations and retry backoff prevent head-on oscillation. In genuinely impassable corridors yield/backtrack when safe, otherwise release job and retry later. Test crossing paths, head-on corridor, occupied destination, blocked alternate route, terrain edits and chunk boundary; no overlap, teleport or permanently retained reservation.
+- [ ] **4R-05 Jobs and priorities:** [PARTIAL / CI PASS baseline] one occupation and at most one active job per worker. Explicit states pending/reserved/moving/working/completing/blocked/cancelled. Role eligibility, safety and feasibility before scoring; stable tie-break and fair rotating scans. Add low/normal/high designation priorities and inspectable idle reasons without preempting valid active work arbitrarily. Role change/cancel/load releases claims and reconciles carried resources.
+- [ ] **4R-06 Device/save gate:** [PENDING current APK/device] obtain APK containing current controls and UI; verify exact commit, signature, package and ARM64. Test existing save first, then New World (Backup) with same seed/camera. Compare idle, active mining, traffic, zoom, chunk streaming, save/resume and frame pacing. Fix regressions without wiping player data or changing chunk policy.
 
 Exit: existing control, mining, pathfinding, role, save and rendering tests pass; actual Android gestures and performance documented separately. Any missing device evidence remains NOT RUN.
 
@@ -141,9 +168,9 @@ Exit: existing control, mining, pathfinding, role, save and rendering tests pass
 
 Current baseline: logical drops, resource counts and autonomous hauling to one visible stockpile; capacity/full storage loop remains open.
 
-- [ ] **4L-01 Inventory ledger:** data-driven item IDs, quantities, available/reserved/in-transit/consumed accounting; transaction boundaries at gather, pickup, delivery and use. No accidental duplication or loss during cancellation, role change, interruption or reload. Show resource totals and unhauled amounts. Physical item presentation may use pooled existing assets; simulation must not depend on mesh.
-- [ ] **4L-02 Stockpile capacity:** define slots or unit capacity, accepted resource filters, reachable delivery cells, full-storage feedback and safe overflow policy. First close the single-stockpile acceptance; then allow multiple zones/containers with nearest feasible delivery, filter priority and relocation/removal without deleting inventory.
-- [ ] **4L-03 Hauling scheduler:** exclusive pickup and delivery reservation, bounded searches, retry if destination becomes full/unreachable, return or drop carried stock on failure. Hauler remains a distinct occupation. Persist enough state to recover transactions safely without duplicating reservations.
+- [ ] **4L-01 Inventory ledger:** [PARTIAL / CI PASS baseline] data-driven item IDs, quantities, available/reserved/in-transit/consumed accounting; transaction boundaries at gather, pickup, delivery and use. No accidental duplication or loss during cancellation, role change, interruption or reload. Show resource totals and unhauled amounts. Physical item presentation may use pooled existing assets; simulation must not depend on mesh.
+- [ ] **4L-02 Stockpile capacity:** [PARTIAL / CI PASS baseline] define slots or unit capacity, accepted resource filters, reachable delivery cells, full-storage feedback and safe overflow policy. First close the single-stockpile acceptance; then allow multiple zones/containers with nearest feasible delivery, filter priority and relocation/removal without deleting inventory.
+- [ ] **4L-03 Hauling scheduler:** [PARTIAL / CI PASS baseline] exclusive pickup and delivery reservation, bounded searches, retry if destination becomes full/unreachable, return or drop carried stock on failure. Hauler remains a distinct occupation. Persist enough state to recover transactions safely without duplicating reservations.
 
 Exit: mine/chop → pickup → deliver → inspect; tests for full/filtered storage, two workers racing, cancelled pickup, changed depot, reload mid-haul and resource conservation.
 
@@ -165,7 +192,7 @@ Exit: correct tool enables work, wrong/missing tool gives actionable reason, upg
 
 #### 4.7 — food, farming, drinking and needs (P1)
 
-- [ ] **4N-01 Recovery first:** audit existing hunger/thirst damage, update cadence and save state. Introduce accessible starting food/water, eating, drinking and resting actions, warnings and grace. Do not increase damage or persist lethal state before recovery is proven; permanent death remains separate approval.
+- [ ] **4N-01 Recovery first:** [PARTIAL needs prototype; recovery pending] audit existing hunger/thirst damage, update cadence and save state. Introduce accessible starting food/water, eating, drinking and resting actions, warnings and grace. Do not increase damage or persist lethal state before recovery is proven; permanent death remains separate approval.
 - [ ] **4N-02 Farm zone:** valid soil and reachable plots; farmer occupation; prepare → sow → grow → harvest → haul → store → eat. Use deterministic growth ticks, cap active plots and support cancellation/blocked harvest. Starter seeds and recipe prevent bootstrap lock. Add only basic crops initially.
 - [ ] **4N-03 Water loop:** existing water ID 10 is static, non-solid and not currently drinkable. Define safe shore collection spot, container or storage, hauling and consumption. Water availability affects needs only once the loop works. No fluid propagation required.
 - [ ] **4N-04 Rest and health:** accessible bed/rest spot, stamina recovery, visible needs and work interruption/resume. Health recovery with bounded rates and reachable care supplies. Persist needs, health and relevant activity safely with defaults for old saves.
@@ -175,7 +202,7 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 
 #### 4.8 — time, day/night and scheduling (P1)
 
-- [ ] **4D-01 World clock:** fixed-step simulated time with pause/1×/speed controls; persist day and time. Rendering light transitions separate from simulation. Pause freezes jobs, crop and event timers; no unlimited catch-up after app resume.
+- [ ] **4D-01 World clock:** [PENDING clock; simulation speed exists] fixed-step simulated time with pause/1×/speed controls; persist day and time. Rendering light transitions separate from simulation. Pause freezes jobs, crop and event timers; no unlimited catch-up after app resume.
 - [ ] **4D-02 Work/rest scheduling:** simple time-of-day preference and safe rest; player can inspect schedule, workers can finish atomic action before transitioning. No mandatory night danger yet.
 - [ ] **4D-03 HUD:** day/time indicator, basic alerts and daylight readability; low-cost lighting compatible with Android. Test save/load at midnight, speed changes and pause consistency.
 
@@ -264,10 +291,10 @@ Interaction rule: one active world tool at a time; explicit preview versus commi
 
 ### Immediate execution queue and handoff
 
-1. Verify actual branch HEAD and latest controls/UI/navigation CI; do not assume older APK includes newer work. Complete 4R physical QA when device access exists; record blockers rather than claim PASS.
+1. Latest runtime CI verified PASS on 24d5eca. Obtain current-runtime Android APK (older verified APK is 0e3572c), complete 4R physical QA when device access exists, and close confirmed regressions. Do not reimplement delivered controls/path avoidance.
 2. Reconcile 4.3/4.4 resource and stockpile acceptance, with inventory conservation and capacity tests.
 3. Implement first 4.5 material-consuming blueprint with existing visual assets and Builder job; complete cancellation and save/load before expanding the building catalog.
 4. Continue 4.6 equipment, 4.7 recoverable needs/farm/water, 4.8 time and 4.9 wildlife in existing order.
 5. Advance Phase 5–8 one complete vertical slice at a time after dependency gates. Major optional mechanics remain gated by owner approval. Record each completed ID, commit, test evidence, remaining blocker and exact next task in AGENT_STATE; do not estimate completion percentages from unchecked items.
 
-Status at roadmap creation: documentation only; all new acceptance items pending verification. Prior baseline results remain in existing sections. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
+Status at reconciliation: documentation only; delivered baselines and verified CI are identified in the current implementation matrix; unchecked items retain outstanding acceptance work. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
