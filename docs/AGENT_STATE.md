@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 camera control improvements
+- Added Tools → Center Colony and a persisted three-level camera speed control for pan/orbit. Centering preserves camera mode; Reset Camera still returns to the starting view.
+- App pause or window focus loss clears transient gesture state and unfinished selection drags without cancelling submitted orders. A stale release cannot tap the world.
+- Camera and existing control/colony tests run locally with Godot 4.7.2; pinned CI and real Android interruption, layout, touch and performance are pending.
+
 ## 2026-11-30 selection during active colony work
 - Selection remains a preview while workers continue. Overlapping submissions do not alter the depth of already planned columns; new columns are added subject to the existing queue cap. Higher layers take priority for new assignments while already assigned mining work can finish.
 - Paused lower, unassigned planner jobs remove their stale markers and retain their column plans. Mining, chopping and hauling notifications no longer overwrite selection guidance.

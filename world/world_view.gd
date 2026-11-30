@@ -10,7 +10,7 @@ const StockpileView = preload("res://world/stockpile_view.gd")
 const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
-const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","New World (Backup)"]
+const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
 var colony := Colony.new()
@@ -59,6 +59,11 @@ var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
 var camera_switch: Button
+var tools_menu: MenuButton
+const CAMERA_SPEEDS := [0.5,1.0,1.5]
+const CAMERA_SETTINGS_PATH := "user://camera_settings.cfg"
+var camera_settings_path := CAMERA_SETTINGS_PATH
+var camera_sensitivity := 1.0
 var home_focus := Vector3.ZERO
 var simulation_speed := 1.0
 var selected_index := 0
@@ -89,6 +94,7 @@ var pinch_reference_zoom := 32.0
 var center_chunk := Vector2i(999999,999999)
 
 func _ready() -> void:
+	_load_camera_settings()
 	var restored_ok := false
 	if not "--world-smoke" in OS.get_cmdline_user_args() and FileAccess.file_exists(SAVE_PATH):
 		var restored := Save.restore(SAVE_PATH)
@@ -187,11 +193,13 @@ func _ready() -> void:
 		main_bar.add_child(button)
 		button.pressed.connect(select_action.bind(label))
 	var tools := MenuButton.new()
+	tools_menu = tools
 	tools.text = "Tools"
 	tools.custom_minimum_size = Vector2(76,44)
 	main_bar.add_child(tools)
 	for i in TOOL_OPTIONS.size():
 		tools.get_popup().add_item(TOOL_OPTIONS[i],i)
+	_update_camera_speed_label()
 	tools.get_popup().id_pressed.connect(_on_tool_selected)
 	worker_button = Button.new()
 	worker_button.custom_minimum_size = Vector2(78,44)
@@ -261,10 +269,70 @@ func _on_tool_selected(index: int) -> void:
 		return
 	if TOOL_OPTIONS[index] == "Reset Camera":
 		reset_camera()
+	elif TOOL_OPTIONS[index] == "Center Colony":
+		center_colony_camera()
+	elif TOOL_OPTIONS[index] == "Camera Speed":
+		cycle_camera_sensitivity()
 	elif TOOL_OPTIONS[index] == "New World (Backup)":
 		_new_world_dialog.popup_centered()
 	else:
 		select_action(TOOL_OPTIONS[index])
+
+func _load_camera_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(camera_settings_path) == OK:
+		var value = config.get_value("camera","sensitivity",1.0)
+		if value is float or value is int:
+			set_camera_sensitivity(float(value))
+
+func _update_camera_speed_label() -> void:
+	if tools_menu != null:
+		tools_menu.get_popup().set_item_text(TOOL_OPTIONS.find("Camera Speed"),"Camera Speed: %.1fx" % camera_sensitivity)
+
+func set_camera_sensitivity(value: float) -> void:
+	camera_sensitivity = clampf(value,0.5,1.5) if is_finite(value) else 1.0
+	_update_camera_speed_label()
+
+func cycle_camera_sensitivity() -> void:
+	var next := 0
+	for i in CAMERA_SPEEDS.size():
+		if CAMERA_SPEEDS[i] > camera_sensitivity + 0.01:
+			next = i
+			break
+	set_camera_sensitivity(CAMERA_SPEEDS[next])
+	var config := ConfigFile.new()
+	config.set_value("camera","sensitivity",camera_sensitivity)
+	var saved := config.save(camera_settings_path) == OK
+	if status != null:
+		status.text = "Camera speed: %.1fx%s" % [camera_sensitivity,"" if saved else " (not saved)"]
+
+func center_colony_camera() -> void:
+	var total := Vector3.ZERO
+	var alive := 0
+	for colonist in colony.colonists:
+		if colonist.health > 0.0:
+			total += Vector3(colonist.position) + Vector3(0.5,0.5,0.5)
+			alive += 1
+	if alive == 0:
+		if status != null:
+			status.text = "No living colonists to center on"
+		return
+	focus = total / float(alive)
+	camera_dirty = true
+	chunk_check_dirty = true
+	if status != null:
+		status.text = "Camera centered on colony"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if select_drag_active:
+			clear_selection()
+		select_drag_active = false
+		touch_points.clear()
+		pinch_reference_distance = 0.0
+		touch_dragged = false
+		multi_touch = false
+		mouse_dragged = true
 
 func _on_camera_control_toggled(enabled: bool) -> void:
 	# Camera ON behaves like a 3D object viewer: orbit around a fixed pivot.
@@ -798,14 +866,14 @@ func pan_camera(movement: Vector2) -> void:
 	if movement.length_squared() < 0.01:
 		return
 	var height := get_viewport().get_visible_rect().size.y
-	focus += CameraRig.pan_delta(movement,yaw,zoom,height)
+	focus += CameraRig.pan_delta(movement * camera_sensitivity,yaw,zoom,height)
 	camera_dirty = true
 	chunk_check_dirty = true
 
 func orbit_camera(movement: Vector2) -> void:
 	if movement.length_squared() < 0.01:
 		return
-	var angles := CameraRig.orbit_angles(yaw,pitch,movement)
+	var angles := CameraRig.orbit_angles(yaw,pitch,movement * camera_sensitivity)
 	yaw = angles.x
 	pitch = angles.y
 	camera_dirty = true
