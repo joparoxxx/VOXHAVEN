@@ -1,9 +1,9 @@
 # VOXHAVEN agent checkpoint
 
 ## 2026-11-30 Phase 4.4 logistics integrity
-- Baseline HEAD: `8972a137708f2ac9bc386b9c512028bd9ee7917b`. Hauling searches now rotate through the bounded drop queue. Mining and carrier release keep different resource types separate; if the 512-cell drop registry is full, mining leaves the block intact and a carrier retains its load.
-- Local Godot 4.7.2 tests cover unreachable-drop fairness, mixed-item collisions, a full registry, and save recovery. Existing Godot 4.5.1 CI and Android device testing remain separate; run exact-revision CI before treating this change as verified there.
-- Phase 4.4 remains partial: storage capacity, capacity reservation/accounting, player feedback, recovery and old-save behavior need an end-to-end design and tests. Next: implement a capacity-limited single-stockpile slice without losing existing inventory or stranded carried items; then continue the existing roadmap toward Phase 4.5.
+- Latest locally verified gameplay commit: `e77a16c8488cbdae7f77bf1714edb5c7e5085191`. Hauling searches rotate through the bounded drop queue. Mining and carrier release keep different resource types separate; if the 512-cell drop registry is full, mining leaves the block intact and a carrier retains its load.
+- Local Godot 4.7.2: 16 logistics, resource conservation, mining, movement and save tests PASS. Exact-revision Godot 4.5.1 CI [run 46342531459](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46342531459) IN PROGRESS; physical Android NOT RUN.
+- Phase 4.4 remains partial. Source inspection found no stock consumption/withdrawal, and the existing stockpile action relocates one depot without increasing capacity. A hard stock cap without an available recovery path could stall hauling and eventually mining. Next: design and implement reversible capacity expansion or a resource consumer consistent with the approved construction roadmap, accounting for existing stock, reservations, full-capacity recovery and old saves; do not silently discard resources.
 
 ## 2026-11-30 Frontier UI V1 integration
 - Owner-approved original 172-asset atlas integrated with reusable Godot theme and current HUD. Source atlas checksum verified; current gameplay signals preserved. Future-screen assets are present but future gameplay is not implemented.
