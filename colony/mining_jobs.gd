@@ -20,6 +20,8 @@ var assignments: Dictionary = {} # worker id -> Vector3i
 var work_positions: Dictionary = {} # worker id -> safe adjacent standing cell
 var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
 var scan_cursor := 0
+# Updated by the simulation before each fixed step. Prefer stable work floors.
+var clearance_targets: Dictionary = {}
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
  if not Resources.is_valid(item_id):
@@ -53,6 +55,7 @@ func reset() -> void:
  work_positions.clear()
  drops.clear()
  scan_cursor = 0
+ clearance_targets.clear()
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -170,10 +173,13 @@ func reserve(c: Colonist) -> bool:
     var candidate: Array[Vector3i] = Nav.route(terrain, c.position, stand)
     if stand != c.position and candidate.is_empty():
      continue
-    if candidate.size() < shortest:
+    # Do not select another marked floor if a safe standing cell is reachable.
+    # A marked stand remains a fallback when no safe work position exists.
+    var score := candidate.size() + (1000 if Nav.threatened(stand,clearance_targets) else 0)
+    if score < shortest:
      chosen = stand
      route = candidate
-     shortest = candidate.size()
+     shortest = score
      found = true
     if shortest == 0:
      break
