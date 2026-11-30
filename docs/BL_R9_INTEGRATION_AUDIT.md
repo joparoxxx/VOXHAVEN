@@ -22,3 +22,5 @@ The current Android preset exports all resources and explicitly includes assets/
 
 ## Release blockers
 Procedural asset license owner review pending. Cube World original distribution/license and Holiday Bits license not independently verified; retain bundled licenses. APK debug signing is QA only, not release signing. No merge to main or public release authorized. BL-R9 implementation CI pending; physical Android testing remains open.
+
+BL-R9 automated validation completed successfully on c208616 (Godot run 46332779065). BL-R10 QA workflow now records the APK digest, bytes, package, ABI and exact build commit in qa-build.json. Android result pending; physical-device gate remains open. No gameplay or asset change in the BL-R10 workflow checkpoint.

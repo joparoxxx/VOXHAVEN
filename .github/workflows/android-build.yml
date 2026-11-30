@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   # Triggered only when the APK workflow itself changes.
   # Ordinary gameplay commits do not launch an APK export.
-  # QA export: static water, translucent mesh and parser fix (f783aae).
+  # BL-R10 QA export: refined assets, tree batching, shared atlas and profiling HUD.
   push:
     branches:
       - game/colony-foundation
@@ -132,16 +132,47 @@ jobs:
           godot --headless --verbose --path . --export-debug Android build/voxhaven-debug.apk 2>&1 | tee export.log
           test -s build/voxhaven-debug.apk
           if grep -E 'SCRIPT ERROR:|ERROR:' export.log; then exit 1; fi
-      - name: Verify APK
+      - name: Verify APK and record QA build identity
         run: |
-          unzip -tq build/voxhaven-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/voxhaven-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/voxhaven-debug.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
-          unzip -l build/voxhaven-debug.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          set -euo pipefail
+          apk=build/voxhaven-debug.apk
+          unzip -tq "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" | tee apk-signature.log
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > apk-badging.log
+          grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" apk-badging.log
+          grep -F "package: name='com.urfavxbf.voxhaven'" apk-badging.log
+          grep -Fx "native-code: 'arm64-v8a'" apk-badging.log
+          python - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          apk = pathlib.Path("build/voxhaven-debug.apk")
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              assert "lib/arm64-v8a/libgodot_android.so" in names, "Missing ARM64 Godot library"
+              abis = sorted({p.split("/")[1] for p in names if p.startswith("lib/") and p.endswith(".so")})
+              assert abis == ["arm64-v8a"], f"Unexpected native ABIs: {abis}"
+          with apk.open("rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          report = {
+              "commit": os.environ["GITHUB_SHA"],
+              "ref": os.environ["GITHUB_REF"],
+              "godot_version": os.environ["GODOT_VERSION"],
+              "variant": "debug QA",
+              "package": "com.urfavxbf.voxhaven",
+              "abis": abis,
+              "apk": apk.name,
+              "bytes": apk.stat().st_size,
+              "sha256": digest,
+              "device_testing": "NOT RUN",
+          }
+          pathlib.Path("build/qa-build.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: voxhaven-android-debug
-          path: build/voxhaven-debug.apk
+          path: |
+            build/voxhaven-debug.apk
+            build/qa-build.json
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
