@@ -1,8 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 wooden construction QA export
+- Latest gameplay revision `a533037` passed pinned Godot 4.5.1 validation run 46465115931, including wood delivery, Builder progress, saves and existing regression suite. Android QA workflow updated to gate export on wood voxel, blueprint and delivery tests; export result pending. Physical Android install, upgrade, touch and FPS remain NOT RUN.
+- Next: inspect the Android export workflow and artifact for its exact commit, share the debug ARM64 APK if successful, then record device feedback and remaining construction edge cases.
+
 ## 2026-12-01 4B-01 wood progress and route recovery — partial
 - Base gameplay commit `b8193ac` passed pinned Godot 4.5.1 run 46463209086. Wooden Builder progress now persists in quarter-second ticks with version-1 save compatibility; saved five-field wood orders and four-field dirt orders remain valid. A reassigned Builder resumes saved progress after travelling to the work stand.
-- Local Godot 4.7.2: mid-work restore and travel, old wood save, blocked route before and after pickup, depot relocation, two Haulers and one Builder completing four orders, end-to-end delivery, cancellation, full-drop recovery, role change, building, demolition and existing gameplay regressions PASS. Pinned CI for this follow-up, Android APK and physical device NOT RUN.
+- Local Godot 4.7.2: mid-work restore and travel, old wood save, blocked route before and after pickup, depot relocation, two Haulers and one Builder completing four orders, end-to-end delivery, cancellation, full-drop recovery, role change, building, demolition and existing gameplay regressions PASS. Pinned Godot 4.5.1 run 46465115931 PASS; Android APK and physical device NOT RUN.
 - Next: verify exact-head pinned CI; test remaining invalid-target and cancellation cases, visual/mobile controls and physical performance. Wood placement remains a prototype, not the complete construction milestone.
 
 ## 2026-12-01 4B-01 wood delivery and Place prototype — partial
