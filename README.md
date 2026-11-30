@@ -28,6 +28,10 @@ Workers automatically step away from queued mining blocks beneath them, includin
 
 Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Full capacity, blueprint delivery and multi-material construction remain pending. New regression added; pinned CI and device validation pending.
 
+## Stockpile capacity and filters
+
+Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression added; CI and physical testing pending. Multiple depots and full blueprint delivery remain pending.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)

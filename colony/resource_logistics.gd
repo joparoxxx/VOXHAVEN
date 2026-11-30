@@ -8,6 +8,9 @@ const MiningJobs = preload("res://colony/mining_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
 
 const MAX_DROPS_SCAN := 8
+const DEFAULT_CAPACITY := 1024
+const CAPACITY_STEP := 512
+const MAX_CAPACITY := 1048576
 const MAX_DROPS := MiningJobs.MAX_DROPS
 const PICKUP_OFFSETS := [
  Vector3i.UP, Vector3i.LEFT + Vector3i.UP, Vector3i.RIGHT + Vector3i.UP,
@@ -20,6 +23,9 @@ signal delivered(block: int, count: int)
 var terrain: World
 var mining: MiningJobs
 var depot := Vector3i.ZERO
+var capacity := DEFAULT_CAPACITY
+var accepted_item := 0 # 0 = all; changes affect new claims, not stored/in-flight items
+var delivery_claims: Dictionary = {} # worker ID -> {block, count}
 var inventory: Dictionary = {} # block ID -> number of stored units, including reserved units
 var stock_claims: Dictionary = {} # worker ID -> {block, count}; transient construction claims
 var reservations: Dictionary = {} # drop cell -> assigned colonist ID
@@ -30,6 +36,9 @@ var scan_cursor := 0
 func reset(spawn: Vector3i) -> void:
  depot = spawn
  inventory.clear()
+ capacity = DEFAULT_CAPACITY
+ accepted_item = 0
+ delivery_claims.clear()
  stock_claims.clear()
  reservations.clear()
  assignments.clear()
@@ -93,6 +102,28 @@ func consume_stock(worker: int, block: int, count: int) -> bool:
  release_stock(worker)
  return true
 
+func incoming_units() -> int:
+ var total := 0
+ for claim in delivery_claims.values():
+  total += int(claim["count"])
+ return total
+
+func free_units() -> int:
+ return maxi(0,capacity-stored_units()-incoming_units())
+
+func accepts(block: int) -> bool:
+ return Resources.is_valid(block) and (accepted_item == 0 or accepted_item == block)
+
+func set_filter(block: int) -> bool:
+ if block != 0 and not Resources.is_valid(block): return false
+ accepted_item = block
+ return true
+
+func expand_capacity() -> bool:
+ if capacity >= MAX_CAPACITY: return false
+ capacity = mini(MAX_CAPACITY,maxi(capacity,stored_units()+incoming_units())+CAPACITY_STEP)
+ return true
+
 func unhauled_units() -> int:
  var result := 0
  if mining == null:
@@ -121,6 +152,7 @@ func release(worker: int, position: Vector3i) -> void:
   var item: Dictionary = carried[worker]
   if mining != null and mining.add_drop(position,int(item["block"]),int(item["count"])):
    carried.erase(worker)
+ if not carried.has(worker): delivery_claims.erase(worker)
 
 func _add_drop(p: Vector3i, block: int, amount: int) -> void:
  if mining == null or amount <= 0:
@@ -130,7 +162,7 @@ func _add_drop(p: Vector3i, block: int, amount: int) -> void:
   inventory[block] = int(inventory.get(block,0)) + amount
 
 func reserve(c: Colonist) -> bool:
- if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position):
+ if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or free_units() <= 0:
   return false
  var checked := 0
  var best_length := 1000000
@@ -145,7 +177,7 @@ func reserve(c: Colonist) -> bool:
   if reservations.has(p):
    continue
   var item: Dictionary = mining.drops[p]
-  if int(item.get("count", 0)) <= 0:
+  if int(item.get("count", 0)) <= 0 or not accepts(int(item.get("block",0))):
    continue
   for offset in PICKUP_OFFSETS:
    var target: Vector3i = p + offset
@@ -167,6 +199,8 @@ func reserve(c: Colonist) -> bool:
   scan_cursor = (scan_cursor + checked) % keys.size()
  if not found:
   return false
+ var chosen: Dictionary = mining.drops[best_drop]
+ delivery_claims[c.id] = {"block":int(chosen["block"]),"count":mini(free_units(),int(chosen["count"]))}
  reservations[best_drop] = c.id
  assignments[c.id] = best_drop
  c.actions.clear()
@@ -204,8 +238,16 @@ func progress(c: Colonist) -> bool:
    var item: Dictionary = carried[c.id]
    var block := int(item["block"])
    var count := int(item["count"])
+   # Existing incoming claims are honored even if the filter changed.
+   var claim: Dictionary = delivery_claims.get(c.id,{})
+   var promised := int(claim.get("block",0)) == block and int(claim.get("count",0)) == count
+   if not promised and (not accepts(block) or free_units() < count):
+    release(c.id,c.position)
+    c.activity = "Storage full or filtered"
+    return false
    inventory[block] = int(inventory.get(block, 0)) + count
    carried.erase(c.id)
+   delivery_claims.erase(c.id)
    c.activity = "Delivered resources"
    delivered.emit(block, count)
    return true
@@ -220,8 +262,18 @@ func progress(c: Colonist) -> bool:
   release(c.id, c.position)
   return false
  var entry: Dictionary = mining.drops[p]
- carried[c.id] = {"block": int(entry["block"]), "count": int(entry["count"])}
- mining.drops.erase(p)
+ var claim: Dictionary = delivery_claims.get(c.id,{})
+ var amount := mini(int(entry["count"]),int(claim.get("count",0)))
+ if amount <= 0 or int(entry["block"]) != int(claim.get("block",0)):
+  release(c.id,c.position)
+  return false
+ carried[c.id] = {"block":int(entry["block"]),"count":amount}
+ delivery_claims[c.id] = carried[c.id].duplicate()
+ if amount == int(entry["count"]):
+  mining.drops.erase(p)
+ else:
+  entry["count"] = int(entry["count"])-amount
+  mining.drops[p] = entry
  reservations.erase(p)
  assignments.erase(c.id)
  c.activity = "Picked up resources"
@@ -240,13 +292,16 @@ func snapshot() -> Dictionary:
  for item in carried.values():
   var entry: Dictionary = item
   stock.append([int(entry["block"]), int(entry["count"])])
- return {"depot": [depot.x, depot.y, depot.z], "inventory": stock, "drops": remaining}
+ return {"depot": [depot.x, depot.y, depot.z], "inventory": stock, "drops": remaining, "capacity":capacity, "accepted_item":accepted_item}
 
 func _integer(value: Variant) -> bool:
  return (value is int or value is float) and float(value) == floor(float(value))
 
 func restore(data: Dictionary) -> void:
  inventory.clear()
+ capacity = DEFAULT_CAPACITY
+ accepted_item = 0
+ delivery_claims.clear()
  stock_claims.clear()
  reservations.clear()
  assignments.clear()
@@ -272,6 +327,11 @@ func restore(data: Dictionary) -> void:
    if not Resources.is_valid(block) or count <= 0:
     continue
    inventory[block] = int(inventory.get(block, 0)) + count
+ var saved_capacity = data.get("capacity",DEFAULT_CAPACITY)
+ if _integer(saved_capacity): capacity = clampi(int(saved_capacity),DEFAULT_CAPACITY,MAX_CAPACITY)
+ var saved_filter = data.get("accepted_item",0)
+ if _integer(saved_filter): set_filter(int(saved_filter))
+ # Old saves and recovered carried goods are never truncated, even if over capacity.
  var rows = data.get("drops", [])
  if rows is Array:
   for entry in rows:

@@ -13,7 +13,7 @@ const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
 const ColonistProfile = preload("res://world/colonist_profile.gd")
-const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)"]
+const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
 var colony := Colony.new()
@@ -41,6 +41,10 @@ var selection_stage := 0
 var selection_preview: MeshInstance3D
 var select_drag_active := false
 var stockpile_view: StockpileView
+var storage_dialog: AcceptDialog
+var storage_summary: Label
+var storage_filter: OptionButton
+var storage_expand: Button
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
 var build_markers: Dictionary = {}
@@ -196,6 +200,7 @@ func _ready() -> void:
 	colonist_profile.colonist_selected.connect(_on_profile_selected)
 	colonist_profile.job_changed.connect(_on_profile_job_changed)
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
+	_make_storage_dialog(layer,frontier_theme)
 	_new_world_dialog = ConfirmationDialog.new()
 	_new_world_dialog.title = "Start a new world?"
 	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
@@ -253,7 +258,7 @@ func _ready() -> void:
 	main_bar.add_child(tools)
 	Frontier.decorate(tools, "menu")
 	tools.get_popup().theme = frontier_theme
-	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world"]
+	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world", "stockpile"]
 	for i in TOOL_OPTIONS.size():
 		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
 	_update_camera_speed_label()
@@ -336,6 +341,52 @@ func _ready() -> void:
 	controls.add_child(diagnostics)
 	diagnostics_button.toggled.connect(_toggle_diagnostics)
 	_refresh_worker_buttons()
+
+func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
+	storage_dialog = AcceptDialog.new()
+	storage_dialog.title = "Stockpile"
+	storage_dialog.theme = skin
+	storage_dialog.ok_button_text = "Close"
+	layer.add_child(storage_dialog)
+	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = 320
+	storage_dialog.add_child(body)
+	storage_summary = Label.new()
+	storage_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(storage_summary)
+	var filter_label := Label.new()
+	filter_label.text = "Accept new deliveries"
+	body.add_child(filter_label)
+	storage_filter = OptionButton.new()
+	storage_filter.custom_minimum_size.y = 48
+	storage_filter.add_item("All resources",0)
+	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD]:
+		storage_filter.add_item(ResourceTypes.display_name(item),item)
+	body.add_child(storage_filter)
+	storage_filter.item_selected.connect(_set_storage_filter)
+	storage_expand = Button.new()
+	storage_expand.text = "Expand capacity +512 (prototype)"
+	storage_expand.custom_minimum_size.y = 48
+	Frontier.decorate(storage_expand,"plus")
+	body.add_child(storage_expand)
+	storage_expand.pressed.connect(_expand_storage)
+	Frontier.decorate(storage_dialog.get_ok_button(),"close")
+
+func _refresh_storage_dialog() -> void:
+	if storage_dialog == null: return
+	var logistics = colony.logistics
+	storage_summary.text = "Stored: %d / %d\nIncoming reserved: %d | Free: %d\nExisting stock and incoming claims are preserved." % [logistics.stored_units(),logistics.capacity,logistics.incoming_units(),logistics.free_units()]
+	storage_expand.disabled = logistics.capacity >= logistics.MAX_CAPACITY
+	storage_filter.select(storage_filter.get_item_index(logistics.accepted_item))
+
+func _set_storage_filter(index: int) -> void:
+	if colony.logistics.set_filter(storage_filter.get_item_id(index)):
+		_refresh_storage_dialog()
+
+func _expand_storage() -> void:
+	if colony.logistics.expand_capacity():
+		_refresh_storage_dialog()
+		update_info()
 
 func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	debug_dialog = AcceptDialog.new()
@@ -503,6 +554,10 @@ func _on_tool_selected(index: int) -> void:
 		center_colony_camera()
 	elif TOOL_OPTIONS[index] == "Camera Speed":
 		cycle_camera_sensitivity()
+	elif TOOL_OPTIONS[index] == "Storage Settings":
+		_reset_touch_gesture()
+		_refresh_storage_dialog()
+		storage_dialog.popup_centered()
 	elif TOOL_OPTIONS[index] == "New World (Backup)":
 		if debug_active:
 			status.text = "Exit the debug sandbox before starting a new world."
@@ -641,8 +696,10 @@ func _memory_label(monitor: int) -> String:
 func update_info() -> void:
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
+	if storage_dialog != null and storage_dialog.visible:
+		_refresh_storage_dialog()
 	if info == null: return
-	info.text = ("DEBUG (not saved) | " if debug_active else "") + "Stock %d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.logistics.stored_units(),colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
+	info.text = ("DEBUG (not saved) | " if debug_active else "") + "Stock %d/%d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.logistics.stored_units(),colony.logistics.capacity,colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
 	if diagnostics == null or not diagnostics.visible:
 		return
 	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]

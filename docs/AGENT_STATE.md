@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 4L-02 / 4L-03 single depot capacity and filters
+- Implemented provisional 1024-unit stockpile capacity, delivery claims held from assignment through haul, partial pickup of oversized stacks, filter for new claims (all or individual item), existing-claim grandfathering, and free +512 capacity expansion through Tools > Storage Settings. Stored/claimed/free totals exposed; HUD shows capacity. No automatic destruction of existing stock. Version-1 snapshot optional capacity/filter fields; in-flight goods recover to stock as before, even if over capacity. No new assets or save version.
+- Regression extends hauling queue test for full depot, two workers, partial pickup, filter change while carrying, expansion, release and snapshot. Previous material-claim CI 46355559187 in progress at start; current revision validation pending. No APK or physical QA. Free expansion is provisional to avoid a soft lock before storage construction; multiple depots, paid expansion, full ledger UI and blueprint delivery still pending.
+- Next verify pinned CI including mining clearance, builder claims and storage; extend existing BuilderJobs to first construction blueprint only after validation.
+
 ## 2026-11-30 4L-01 / 4B-02 material claims
 - Added centralized transient stock claims in resource_logistics.gd; Builder claims one dirt only after finding a reachable stand, consumes the matching claim at completion, and releases on cancellation, role change, failed work or reset. Inventory totals include reserved units; available units exclude claims. Failed terrain writes refund consumed stock. Old version-1 saves retain inventory and queued orders; claims are rebuilt after load, not serialized.
 - Extended builder regression to cover one unit contested by two builders, wrong-worker consumption, cancellation, role change, snapshot/reload and single consumption. Runtime validation pending on the new commit; no APK requested or generated. Earlier mining-deadlock CI run 46355230578 was still in progress at implementation start. Physical Android NOT RUN.

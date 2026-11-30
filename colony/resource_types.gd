@@ -8,4 +8,5 @@ static func is_valid(item_id: int) -> bool:
 static func display_name(item_id: int) -> String:
 	if item_id == WOOD:
 		return "Wood"
-	return "Block %d" % item_id
+	const LABELS := ["Air","Grass","Dirt","Stone","Sand","Snow","Dark stone","Copper","Silver","Gold"]
+	return LABELS[item_id] if item_id > 0 and item_id < LABELS.size() else "Block %d" % item_id
