@@ -1,0 +1,102 @@
+extends SceneTree
+
+class TestView extends "res://world/world_view.gd":
+	var area_mined := false
+	var work_taps := 0
+	func _ray_hit(screen: Vector2) -> Dictionary:
+		return {"position": Vector3(screen.x, 1.0, screen.y), "normal": Vector3.UP}
+	func _mine_selected() -> void:
+		area_mined = true
+	func pick_block(_screen: Vector2) -> void:
+		work_taps += 1
+
+func _initialize() -> void:
+	var view := TestView.new()
+	view.status = Label.new()
+	view.camera_switch = Button.new()
+	view.camera_switch.toggle_mode = true
+	view.camera_control_enabled = true
+	view.camera_switch.set_pressed_no_signal(true)
+	view.select_action("Mine")
+	_check(not view.camera_control_enabled and not view.camera_switch.button_pressed, "Mine exits camera mode")
+	_touch(view, 0, true, Vector2(1, 1))
+	_touch(view, 0, false, Vector2(1, 1))
+	_check(view.work_taps == 1, "Mine tap submits one work action")
+	view.camera_control_enabled = true
+	view.camera_switch.set_pressed_no_signal(true)
+	view.select_action("Select")
+	_check(not view.camera_control_enabled and not view.camera_switch.button_pressed, "Select exits camera mode")
+	view._record_selection(Vector3i(1, 0, 1))
+	view.select_action("Mine")
+	_check(not view.area_mined and view.selection_stage == 1 and view.action_mode == "Select", "Mine waits for second corner")
+	view.clear_selection()
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = Vector2(1, 1)
+	view._unhandled_input(down)
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	motion.position = Vector2(21, 21)
+	motion.relative = Vector2(20, 20)
+	view._unhandled_input(motion)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = motion.position
+	view._unhandled_input(up)
+	_check(view.selection_stage == 2 and view.selection_first != view.selection_last, "Mouse drag selects area")
+	view.select_action("Mine")
+	_check(view.area_mined, "Mine applies completed area")
+	view.clear_selection()
+	view.area_mined = false
+	view.select_action("Select")
+	_touch(view, 0, true, Vector2(1, 1))
+	_drag(view, 0, Vector2(21, 21), Vector2(20, 20))
+	_touch(view, 0, false, Vector2(21, 21))
+	_check(view.selection_stage == 2 and view.selection_first != view.selection_last, "Touch drag selects area")
+	view.clear_selection()
+	_touch(view, 0, true, Vector2(1, 1))
+	_drag(view, 0, Vector2(21, 21), Vector2(20, 20))
+	_touch(view, 1, true, Vector2(41, 21))
+	_check(view.selection_stage == 0, "Pinch cancels an unfinished selection drag")
+	_touch(view, 2, true, Vector2(61, 21))
+	_touch(view, 2, false, Vector2(61, 21))
+	_check(is_equal_approx(view.pinch_reference_distance, 20.0), "Pinch resets when third finger leaves")
+	_touch(view, 1, false, Vector2(41, 21))
+	_touch(view, 0, false, Vector2(21, 21))
+	_check(view.selection_stage == 0 and not view.area_mined, "Multitouch release does not issue work")
+	view._on_camera_control_toggled(true)
+	var old_yaw: float = view.yaw
+	var previous_taps: int = view.work_taps
+	_touch(view, 0, true, Vector2(1, 1))
+	_touch(view, 0, false, Vector2(1, 1))
+	_check(view.work_taps == previous_taps, "Camera pivot tap does not submit work")
+	_touch(view, 0, true, Vector2(1, 1))
+	_drag(view, 0, Vector2(21, 1), Vector2(20, 0))
+	_touch(view, 0, false, Vector2(21, 1))
+	_check(view.yaw != old_yaw and view.selection_stage == 0, "Camera drag orbits without selecting")
+	view.status.free()
+	view.camera_switch.free()
+	view.free()
+	print("Controls regression: ", "PASS" if _failures == 0 else "FAIL")
+	quit(0 if _failures == 0 else 1)
+
+var _failures := 0
+func _touch(view: TestView, index: int, pressed: bool, position: Vector2) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = pressed
+	event.position = position
+	view._unhandled_input(event)
+
+func _drag(view: TestView, index: int, position: Vector2, relative: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = position
+	event.relative = relative
+	view._unhandled_input(event)
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_failures += 1
+		printerr("FAIL: ", message)

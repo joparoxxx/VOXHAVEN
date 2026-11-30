@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 Mine, Select and camera controls
+- Mine and Select now exit camera mode and show the active work tool. An area requires two corners or a completed drag before Mine can submit it.
+- Touch and mouse share selection-drag behavior. Starting a multi-touch gesture or receiving a canceled touch clears an unfinished drag; a third finger leaving resets the pinch reference.
+- Local Godot 4.7.2 headless controls and colony regression tests passed. Godot 4.5.1 CI and physical Android interaction/performance are pending; verify before claiming device behavior.
+
 **Owner-designated development branch:** `game/colony-foundation`. Do not redirect development to `development` or `game/asset-integration` without a newer explicit instruction. Preserve `main`, do not merge or release without approval.
 
 ## 2026-11-28 current checkpoint

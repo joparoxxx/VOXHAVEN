@@ -98,12 +98,13 @@ These are commands to **run**, not claims that the latest commit has passed them
 
 ### Prototype controls
 
-- **Mine:** tap a solid block (or right-click with a mouse) to designate it for autonomous mining; tap again to cancel a designation.
+- **Mine:** tap a solid block (or left-click with a mouse) to designate it for autonomous mining; tap again to cancel a designation.
 - **Place:** tap a surface to place a dirt block.
 - **Chop:** tap the ground directly beneath a Cube World tree to mark/unmark a woodcutting job. Colonists navigate, chop, produce wood, and autonomously haul it.
 - **Stockpile:** tap walkable ground to place or relocate the visible storage area (the existing stock moves with it in this prototype). Colonists carry drops here; the crate label shows total stock and wood count.
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.
 - **Camera:** Camera ON enables drag-to-orbit and tap-to-set pivot; Camera OFF enables normal work selection and free pan; pinch/zoom remains available. Fixed rotate/follow buttons were removed.
+- **Modes:** Mine and Select turn Camera OFF automatically; the active work button is highlighted. Select an area with a drag or two ground taps, then press Mine. After the first tap, Mine waits for the second corner. A second finger cancels an unfinished selection drag before starting camera gestures.
 - **Colonists:** cycle the selected colonist and inspect basic needs/status; use the simulation-speed button to pause or accelerate time.
 
 The UI and multitouch input are prototypes; physical Android device testing remains outstanding.

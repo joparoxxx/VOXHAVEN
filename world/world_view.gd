@@ -29,6 +29,7 @@ var active_key := Vector2i.ZERO
 var revision := 0
 var active_revision := 0
 var action_mode := "Mine"
+var action_buttons: Dictionary = {}
 var dig_depth := 2
 var depth_label: Label
 var selection_first := Vector3i.ZERO
@@ -178,6 +179,9 @@ func _ready() -> void:
 	for label in ["Mine","Select"]:
 		var button := Button.new()
 		button.text = label
+		button.toggle_mode = true
+		button.set_pressed_no_signal(label == action_mode)
+		action_buttons[label] = button
 		button.custom_minimum_size = Vector2(78,44)
 		main_bar.add_child(button)
 		button.pressed.connect(select_action.bind(label))
@@ -260,6 +264,7 @@ func _on_camera_control_toggled(enabled: bool) -> void:
 	# Camera ON behaves like a 3D object viewer: orbit around a fixed pivot.
 	# No automatic follow or camera motion while the user is idle.
 	camera_control_enabled = enabled
+	_update_action_buttons()
 	if camera_switch != null:
 		camera_switch.text = "Camera ON" if enabled else "Camera OFF"
 	if status != null:
@@ -274,6 +279,7 @@ func reset_camera() -> void:
 	if camera_switch != null:
 		camera_switch.set_pressed_no_signal(false)
 		camera_switch.text = "Camera OFF"
+	_update_action_buttons()
 	camera_dirty = true
 	chunk_check_dirty = true
 
@@ -384,7 +390,7 @@ func _record_selection(p: Vector3i) -> void:
 		selection_last = p
 		selection_stage = 2
 	update_selection_preview()
-	status.text = "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
+	status.text = "Select: tap the second corner" if selection_stage == 1 else "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
 
 func _ray_hit(screen: Vector2) -> Dictionary:
 	var origin := camera.project_ray_origin(screen)
@@ -443,20 +449,45 @@ func _cancel_area() -> void:
 	clear_selection()
 	action_mode = "Select"
 
+func _update_action_buttons() -> void:
+	for name in action_buttons:
+		var button: Button = action_buttons[name]
+		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
+
 func select_action(action: String) -> void:
 	match action:
 		"Save":
 			status.text = "Saved" if save_colony() else "Save failed"
 			return
 		"Mine":
-			if selection_stage > 0:
+			if selection_stage == 1:
+				action_mode = "Select"
+				camera_control_enabled = false
+				if camera_switch != null:
+					camera_switch.set_pressed_no_signal(false)
+					camera_switch.text = "Camera OFF"
+				_update_action_buttons()
+				status.text = "Select: tap the second corner before pressing Mine"
+				return
+			if selection_stage == 2:
+				if camera_control_enabled:
+					_on_camera_control_toggled(false)
+					if camera_switch != null:
+						camera_switch.set_pressed_no_signal(false)
 				_mine_selected()
+				_update_action_buttons()
 				return
 		"Cancel":
 			if selection_stage > 0:
 				_cancel_area()
 				return
+	if action == "Mine" or action == "Select":
+		if camera_control_enabled:
+			_on_camera_control_toggled(false)
+			if camera_switch != null:
+				camera_switch.set_pressed_no_signal(false)
 	action_mode = action
+	_update_action_buttons()
 	match action:
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
 		"Select": status.text = "Select: tap two corners or drag, then press Mine"
@@ -767,6 +798,30 @@ func _tap_world(screen: Vector2) -> void:
 	if action_mode != "Pan":
 		pick_block(screen)
 
+func _drag_select(start: Vector2, current: Vector2) -> void:
+	if not select_drag_active:
+		var first_hit := _ray_hit(start)
+		if first_hit.is_empty() or (first_hit["normal"] as Vector3).y <= 0.8:
+			return
+		var normal: Vector3 = first_hit["normal"]
+		var location: Vector3 = first_hit["position"]
+		selection_first = Vector3i((location-normal*0.01).floor())
+		selection_last = selection_first
+		selection_stage = 1
+		select_drag_active = true
+	var hit := _ray_hit(current)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.8:
+		var normal: Vector3 = hit["normal"]
+		var location: Vector3 = hit["position"]
+		selection_last = Vector3i((location-normal*0.01).floor())
+		update_selection_preview()
+
+func _finish_drag_selection() -> void:
+	if select_drag_active:
+		selection_stage = 2
+		status.text = "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
+	select_drag_active = false
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -778,6 +833,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_points[event.index] = event.position
 			if touch_points.size() == 2:
 				multi_touch = true
+				if select_drag_active:
+					clear_selection()
 				select_drag_active = false
 				var fingers := touch_points.values()
 				pinch_reference_distance = (fingers[0] as Vector2).distance_to(fingers[1] as Vector2)
@@ -786,12 +843,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				multi_touch = true
 		elif touch_points.has(event.index):
 			touch_points.erase(event.index)
+			if event.canceled and select_drag_active:
+				clear_selection()
 			if touch_points.size() < 2:
 				pinch_reference_distance = 0.0
+			elif touch_points.size() == 2:
+				var fingers := touch_points.values()
+				pinch_reference_distance = (fingers[0] as Vector2).distance_to(fingers[1] as Vector2)
+				pinch_reference_zoom = zoom
 			if touch_points.is_empty() and not multi_touch and not event.canceled:
 				if action_mode == "Select" and touch_dragged and select_drag_active:
-					selection_stage = 2
-					status.text = "Selected: %d columns | Press Mine (depth %d)" % [selection_count(),dig_depth]
+					_finish_drag_selection()
 				elif not touch_dragged:
 					_tap_world(event.position)
 			select_drag_active = false
@@ -818,24 +880,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.position.distance_to(touch_start) > 12.0:
 				touch_dragged = true
 			if touch_dragged and action_mode == "Select" and not camera_control_enabled:
-				if not select_drag_active:
-					var first_hit := _ray_hit(touch_start)
-					if not first_hit.is_empty():
-						var n: Vector3 = first_hit["normal"]
-						if n.y > 0.8:
-							var location: Vector3 = first_hit["position"]
-							selection_first = Vector3i((location-n*0.01).floor())
-							selection_last = selection_first
-							selection_stage = 1
-							select_drag_active = true
-				if select_drag_active:
-					var hit := _ray_hit(event.position)
-					if not hit.is_empty():
-						var n: Vector3 = hit["normal"]
-						if n.y > 0.8:
-							var location: Vector3 = hit["position"]
-							selection_last = Vector3i((location-n*0.01).floor())
-							update_selection_preview()
+				_drag_select(touch_start,event.position)
 			elif touch_dragged and camera_control_enabled:
 				orbit_camera(event.relative)
 			elif touch_dragged:
@@ -854,6 +899,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:
 				mouse_start = event.position
 				mouse_dragged = false
+				select_drag_active = false
+			elif select_drag_active:
+				_finish_drag_selection()
 			elif not mouse_dragged:
 				_tap_world(event.position)
 	elif event is InputEventMouseMotion and touch_points.is_empty():
@@ -862,14 +910,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			if event.position.distance_to(mouse_start) > 8.0:
 				mouse_dragged = true
-			if mouse_dragged and action_mode == "Select" and selection_stage > 0 and not camera_control_enabled:
-				var hit := _ray_hit(event.position)
-				if not hit.is_empty():
-					var n: Vector3 = hit["normal"]
-					if n.y > 0.8:
-						var location: Vector3 = hit["position"]
-						selection_last = Vector3i((location-n*0.01).floor())
-						update_selection_preview()
+			if mouse_dragged and action_mode == "Select" and not camera_control_enabled:
+				_drag_select(mouse_start,event.position)
 			elif mouse_dragged and camera_control_enabled:
 				orbit_camera(event.relative)
 			elif mouse_dragged:
