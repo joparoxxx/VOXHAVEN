@@ -7,6 +7,14 @@ const Woodcut = preload("res://colony/woodcut_jobs.gd")
 const Dig = preload("res://colony/dig_planner.gd")
 
 static func single(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, p: Vector3i, depth: int) -> Dictionary:
+	if dig.columns.has(Vector2i(p.x,p.z)):
+		var markers: Array[Vector3i] = []
+		for key in dig.owned:
+			var target: Vector3i = key
+			if target.x == p.x and target.z == p.z:
+				markers.append(target)
+		dig.cancel_area(p,p)
+		return {"job":"cancel_dig","message":"Excavation cancelled","markers":markers}
 	if mining.is_tree_base(p):
 		var tree := p + Vector3i.UP
 		if woodcut.designations.has(tree):

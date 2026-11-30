@@ -574,6 +574,9 @@ func pick_block(screen: Vector2) -> void:
 				"cancel_tree": remove_woodcut_marker(p+Vector3i.UP)
 				"mine": show_mining_marker(p)
 				"cancel_mine": remove_mining_marker(p)
+				"cancel_dig":
+					for marker in result["markers"]:
+						remove_mining_marker(marker)
 			status.text = str(result["message"])
 
 func _workers_can_reach(p: Vector3i) -> bool:

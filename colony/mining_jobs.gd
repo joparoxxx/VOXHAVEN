@@ -17,12 +17,14 @@ var designations: Dictionary = {} # Vector3i -> worker id (0 = available)
 var assignments: Dictionary = {} # worker id -> Vector3i
 var work_positions: Dictionary = {} # worker id -> safe adjacent standing cell
 var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
+var scan_cursor := 0
 
 func reset() -> void:
  designations.clear()
  assignments.clear()
  work_positions.clear()
  drops.clear()
+ scan_cursor = 0
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -75,6 +77,11 @@ func release(worker: int) -> void:
   if designations.has(p):
    designations[p] = 0
   assignments.erase(worker)
+  for c in workers:
+   if c.id == worker:
+    c.route.clear()
+    c.work_progress = 0.0
+    break
  work_positions.erase(worker)
 
 func jobs_snapshot() -> Array[Vector3i]:
@@ -87,8 +94,13 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
  designations.clear()
  assignments.clear()
  work_positions.clear()
+ scan_cursor = 0
  for p in positions:
-  designate(p)
+  if designate(p):
+   continue
+  # Occupancy is temporary; keep valid jobs pending until the worker moves.
+  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and is_worker_above(p) and not is_tree_above(p) and terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]:
+   designations[p] = 0
 
 func has_assignment(worker: int) -> bool:
  return assignments.has(worker)
@@ -97,9 +109,14 @@ func reserve(c: Colonist) -> bool:
  if terrain == null or assignments.has(c.id) or not Nav.standable(terrain, c.position):
   return false
  var inspected := 0
- for key in designations.keys():
+ var keys := designations.keys()
+ for offset in keys.size():
   if inspected >= MAX_JOB_SCAN:
    break
+  var index := (scan_cursor + offset) % keys.size()
+  var key = keys[index]
+  # Advance the next search even when the current candidate is unreachable.
+  var next_cursor := (index + 1) % keys.size()
   var p: Vector3i = key
   if int(designations[p]) != 0:
    continue
@@ -137,7 +154,13 @@ func reserve(c: Colonist) -> bool:
    work_positions[c.id] = chosen
    c.route = route
    c.actions.clear()
+   scan_cursor = next_cursor
    return true
+  if inspected >= MAX_JOB_SCAN:
+   scan_cursor = next_cursor
+   return false
+ if not keys.is_empty():
+  scan_cursor = (scan_cursor + 1) % keys.size()
  return false
 
 func complete(c: Colonist) -> bool:

@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 mining refinement
+- Mining job scans rotate across pending work while retaining the existing scan cap; unreachable jobs no longer permanently starve later reachable ones. Cancelling a reserved mining job clears that worker's route and work progress.
+- Tapping an existing excavation column again cancels its planner-owned jobs and markers; other columns and independent orders remain. Restoring a valid mining order temporarily blocked by a living worker keeps it pending until it is safe.
+- Local Godot 4.7.2 headless tests cover scan fairness, cancel behavior, protected save restoration and existing mining/colony regressions. Godot 4.5.1 CI and physical Android testing remain pending.
+
 ## 2026-11-30 controls usability follow-up
 - Clear Selection discards only the pending area preview, retaining submitted work orders. Selection status now shows depth and size and warns when the 64-column limit is exceeded.
 - After multi-touch, a remaining finger continues camera pan or orbit according to camera mode, without creating a selection or work order.
