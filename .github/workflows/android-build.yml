@@ -122,10 +122,10 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.import-cache.outputs.cache-primary-key }}
-      - name: Validate developer sandbox and colonist profile before export
+      - name: Validate current colony gameplay before export
         run: |
           set -euo pipefail
-          for test in controls_test colonist_profile_test; do
+          for test in controls_test colonist_profile_test camera_controls_test selection_concurrency_test mining_refinement_test dig_depth_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test; do
             timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"
             if grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then exit 1; fi
           done
