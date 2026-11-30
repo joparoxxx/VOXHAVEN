@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-11-30 Frontier UI follow-up
+- Commits `d9c796e`, `700aa00` and `0bc78b5`: shared-atlas profile navigation, occupation icons, wellbeing bars with urgency values, scrollable content, themed close/cancel, gameplay summary and optional Stats diagnostic panel. No gameplay, gestures, save schema or terrain changes.
+- Added assertions to the existing colonist profile regression for five bars, live values and four job icons. Source pushed; Godot executable unavailable in this session; CI result not yet returned by available connector. Godot runtime, Android APK and physical layout/performance NOT RUN/NOT VERIFIED. Next: verify pinned CI and inspect profile scroll/HUD at Android aspect ratios. Do not mark device QA complete.
+
 ## 2026-11-30 P0 owner-reported mobile controls
 - Owner reports camera and selection unusable; explicitly requests one-finger pan, two-finger rotation and a Select disable function. Runtime commit `93bafda`: default Pan, Select toggle clears preview only, two-tap touch selection, visible side-face selection, one-finger pan and two-finger orbit/pinch in both camera modes, stale-gesture and camera transform guards. Desktop drag remains. Regression source updated at `a5d14cb`; README/master plan/gameplay skill aligned. Prior CI PASS does not validate this revision.
 - Verification: source changes committed; Godot local NOT RUN (no executable or direct clone access); pinned CI result unverified; APK and physical Android NOT RUN. Next: inspect exact gameplay revision CI and test on Android, including toolbar crossing, pinch versus rotation, tap/drag, select toggle, existing work orders, uneven terrain preview and FPS. Do not mark this usability issue closed until device feedback. Preserve 16x16 chunks and existing saves.
