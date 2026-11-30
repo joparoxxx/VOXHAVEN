@@ -12,6 +12,10 @@ Owner-approved 172-region original UI atlas now skins the work toolbar, menus, c
 
 Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Godot CI and Android layout/performance remain unverified for this revision.
 
+## Editable colonist names
+
+New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage added; runtime/Android verification pending.
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)
