@@ -29,20 +29,53 @@ const FOREST_SPECIES = [0,1,2,3,6,8]
 static func tree_visual_index(p: Vector3i) -> int:
 	return int(FOREST_SPECIES[posmod(hash(p),FOREST_SPECIES.size())])
 
-static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dictionary = {}) -> void:
-	for p in tree_positions(world,key,harvested):
+# Reuse the existing mesh and exact tree positions. Batch only repeated species
+# within one chunk so no cross-chunk culling or lifetime dependencies arise.
+static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_instancing: bool = true) -> void:
+	var groups: Dictionary = {}
+	for p in positions:
 		var index: int = tree_visual_index(p)
+		if not groups.has(index):
+			groups[index] = []
+		groups[index].append(p)
+	for species in groups:
+		var index: int = int(species)
+		var cells: Array = groups[index]
 		var shared_mesh: ArrayMesh = TreeVisual.mesh_for(index)
-		var tree: Node3D
-		if shared_mesh != null:
-			var visual := MeshInstance3D.new()
-			visual.mesh = shared_mesh
-			visual.name = "Tree_" + TreeVisual.SPECIES[index]
-			tree = visual
-		else:
-			tree = TREES[posmod(hash(p), TREES.size())].instantiate() as Node3D
-			if tree == null: continue
-			tree.scale = Vector3.ONE * TREE_SCALE
-		parent.add_child(tree)
-		tree.position = Vector3(p)-parent.position+Vector3(0.5,0,0.5)
+		if shared_mesh != null and use_instancing and cells.size() > 1:
+			var instances := MultiMesh.new()
+			instances.transform_format = MultiMesh.TRANSFORM_3D
+			instances.mesh = shared_mesh
+			instances.instance_count = cells.size()
+			var bounds: AABB = shared_mesh.get_aabb()
+			var combined := AABB()
+			for i in cells.size():
+				var origin: Vector3 = Vector3(cells[i])-parent.position+Vector3(0.5,0,0.5)
+				instances.set_instance_transform(i,Transform3D(Basis.IDENTITY,origin))
+				var translated := AABB(bounds.position+origin,bounds.size)
+				combined = translated if i == 0 else combined.merge(translated)
+			instances.custom_aabb = combined
+			var batch := MultiMeshInstance3D.new()
+			batch.name = "TreeBatch_" + TreeVisual.SPECIES[index]
+			batch.multimesh = instances
+			parent.add_child(batch)
+			continue
+		for cell in cells:
+			var p: Vector3i = cell
+			var tree: Node3D
+			if shared_mesh != null:
+				var visual := MeshInstance3D.new()
+				visual.mesh = shared_mesh
+				visual.name = "Tree_" + TreeVisual.SPECIES[index]
+				tree = visual
+			else:
+				tree = TREES[posmod(hash(p), TREES.size())].instantiate() as Node3D
+				if tree == null:
+					continue
+				tree.scale = Vector3.ONE * TREE_SCALE
+			parent.add_child(tree)
+			tree.position = Vector3(p)-parent.position+Vector3(0.5,0,0.5)
+
+static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dictionary = {}) -> void:
+	populate_trees(tree_positions(world,key,harvested),parent,not OS.get_cmdline_user_args().has("--individual-trees"))
 	SmallVegetation.populate(world,key,parent)

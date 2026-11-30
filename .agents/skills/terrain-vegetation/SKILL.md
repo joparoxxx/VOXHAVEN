@@ -18,7 +18,7 @@ Saves store the seed and edited blocks, not the generated terrain. Changing nois
 
 ## Trees
 
-`world/terrain_decor.gd` selects six forest-compatible BL-R6 tree meshes from the ten-species library authored in block units on forest grass; the old Cube World trees at scale 0.56 remain fallback. `Decor.tree_positions` also drives woodcutting, protection of the blocks under a tree, and harvested-tree persistence, so placement changes affect gameplay and saves. `MiningJobs.is_tree_above` hardcodes the same 4-block grid (offset 2); change both together.
+`world/terrain_decor.gd` selects six forest-compatible BL-R6 tree meshes from the ten-species library authored in block units on forest grass; the old Cube World trees at scale 0.56 remain fallback. BL-R8.1 uses per-chunk species MultiMesh batches only for repeated species; exact placement and harvested filtering are retained. `Decor.tree_positions` also drives woodcutting, protection of the blocks under a tree, and harvested-tree persistence, so placement changes affect gameplay and saves. `MiningJobs.is_tree_above` hardcodes the same 4-block grid (offset 2); change both together.
 
 Living trees and living colonists protect every block below them in the same column. Preserve this. Small vegetation is visual-only: up to six plants are batched per forest/grassland chunk by world/small_vegetation.gd, with no mining protection, collision, growth or persistence.
 

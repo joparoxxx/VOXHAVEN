@@ -17,7 +17,7 @@ The 16×16 chunk size and zoom-based streaming (`MIN_RADIUS = 2`, `MAX_RADIUS = 
 
 - Measure a baseline (frame time, draw calls, triangles, memory) on representative scenes, change one thing, then measure again with the same world, device and camera.
 - Use the HUD (FPS, Chunks, Queue, Mesh, Gravity/s, AI/s) to separate meshing from simulation cost.
-- Prefer shared meshes and materials, atlases, and batching or instancing where Compatibility supports it. Trees are currently individual scene instances.
+- Prefer shared meshes and materials, atlases, and batching or instancing where Compatibility supports it. BL-R8.1 batches repeated species within each chunk using MultiMesh, leaving singletons and fallback trees individual. The --individual-trees CLI flag selects the previous path for comparisons. CI counts actual tree nodes; this is not an FPS benchmark.
 - Avoid per-frame allocations, unnecessary materials and copying `world.edits` for every chunk job; reuse the cached mesh snapshot.
 - Test both a fresh world and an existing saved world. Test the old save first; Tools → New World (Backup) archives it. Never ask the user to clear app storage.
 - Report measured results, not guessed FPS. Software rendering in CI is not a performance measurement. Without a device, mark device performance NOT RUN.

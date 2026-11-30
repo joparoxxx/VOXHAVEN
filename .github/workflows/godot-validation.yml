@@ -103,6 +103,11 @@ jobs:
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/terrain_decor_test.gd 2>&1 | tee decor.log
           if grep -E 'SCRIPT ERROR:|ERROR:' decor.log; then exit 1; fi
+      - name: BL-R8 tree instancing regression
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/tree_batching_test.gd 2>&1 | tee tree_batching.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' tree_batching.log; then exit 1; fi
       - name: BL-R7 architecture visual library
         run: |
           set -o pipefail
