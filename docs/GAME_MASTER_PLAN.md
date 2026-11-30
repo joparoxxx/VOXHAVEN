@@ -35,18 +35,25 @@ Start a new Godot 4 project from main. Do not migrate or reuse any legacy Godot 
 
 ## Current progress — 2026-11-30
 
-Evidence checkpoint: gameplay/control revision `628101a`; [Godot validation 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) observed completed / success. Asset integration passed [Godot CI 46332779065](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) on `c208616`. The [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) passed on `0e3572c`, before the subsequent control changes. Device tests are NOT RUN. Documentation changes do not change game behavior.
+Source baseline audited: `0d600d6`; comparison against `628101a` shows documentation-only differences. [Godot validation 46335653047](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46335653047) job and steps PASS on the gameplay/control revision. [BL-R9 Godot CI 46332779065](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46332779065) PASS on `c208616`. [Android QA build 46333766427](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427) PASS on `0e3572c`; its debug artifact 15339231592 was present and unexpired at audit. This APK predates the latest controls; no newer APK verified. Physical device tests NOT RUN.
 
 | Approved implementation order | Current status | Remaining |
 | --- | --- | --- |
 | 1. Clean Godot project | Implemented | Maintain active development branch |
-| 2. Asset registry and smoke scene | Implemented; automated validation passed | License review, device appearance |
-| 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests passed | Device save upgrade and frame-time checks |
-| 4. Small offline colony vertical slice | In progress; Phase 4.1–4.4 baseline mining, woodcutting, hauling and single stockpile implemented | Controls QA; storage capacity/network, broader AI/needs and device testing |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | Pending as full gameplay systems | Phase 4.5 construction is the next planned gameplay milestone; visual assets are not placement or recipes |
-| 6. Logic, rendering, Android and physical testing | Ongoing; automated baseline and QA APK passed | Latest controls CI and APK, device profiling, save/upgrade and release gates |
+| 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
+| 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
+| 4. Small offline colony vertical slice | In progress: 4.0–4.2 implemented, 4.3 inventory prototype, 4.4 partial single-stockpile logistics | Controls QA, capacity/storage building, broader AI and needs |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | Pending as full gameplay systems | Next: 4.5 construction and blueprints, subject to logistics prerequisites and controls QA |
+| 6. Logic, rendering, Android and physical testing | Ongoing; controls CI PASS and older APK PASS | Controls-inclusive APK, device profiling, save upgrade and release gates |
 
-**Current position:** Phase 4 vertical slice with Phase 4.4 storage partially delivered; Phase 4.5 construction is next in the approved gameplay order after controls/QA. Asset refinement BL-R1–R9 is implemented for the defined visual scope; BL-R10 is at physical Android validation. No overall completion percentage is inferred.
+**Current position:** Phase 4.4 partial; Phase 4.5 next in the approved gameplay order. See README for all Phase 4.0–4.9 milestones. No overall completion percentage is inferred. BL-R1–R9 is implemented for the defined visual scope; BL-R8 device performance gate and BL-R10 Android QA remain open. Library-only architecture and props are not playable construction.
+
+### Next execution and acceptance gates
+
+- Verify a controls-inclusive Android build and artifact. Test Mine/Select/depth/camera gestures, stationary and moving FPS/frame pacing, save upgrade and fresh-world comparison without erasing old data. Existing automated controls, colony and persistence tests passed; physical tests remain separate.
+- Reconcile Phase 4.4 capacity/storage acceptance before marking it complete. For Phase 4.5, specify one material-consuming blueprint: cost, stock reservation, delivery, occupancy/support, completion, cancellation/refund, persistence and bounded workloads. Reuse existing visuals; do not generate GLBs without owner approval. This is a proposed first slice, not implemented gameplay or a reordered roadmap.
+- Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
+- Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
 
 ## Official branding
 Game title: Voxhaven. Repository: joparoxxx/VOXHAVEN. Proposed Android application ID: com.urfavxbf.voxhaven. AI architecture name: Living Colony Engine. Tagline: Build a world. Grow a civilization. Historical Cubyte references refer to this same project before rebranding. Trademark availability has not been verified.
