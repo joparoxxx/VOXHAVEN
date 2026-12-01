@@ -111,7 +111,7 @@ static func excavation(world: World,keys: Array[Vector2i],first: Vector3i,mode: 
 		if solid == 0:
 			skipped += 1
 			continue
-		bounds[key] = {"top":top,"bottom":bottom,"stage":stage}
+		bounds[key] = {"top":top,"bottom":bottom,"stage":stage,"requested":depth if mode == MineMode.EXCAVATE else 0}
 		blocks += solid
 	return {"bounds":bounds,"skipped":skipped,"blocks":blocks}
 
