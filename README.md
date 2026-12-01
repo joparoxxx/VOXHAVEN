@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); [Recovery-first CI PASS on 945f9bd](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600); [Farming CI PASS on c3527c2](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734); shoreline collection source pending validation.
+> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); [Recovery-first CI PASS on 945f9bd](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600); [Farming CI PASS on c3527c2](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734); [Water collection CI PASS on ccfb828](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46592141846); rest/needs persistence source pending validation.
 
 ## Frontier UI V1
 
@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `c3527c2`; water source pending CI.
+Audit: 2026-12-01; last full CI PASS `ccfb828`; rest/needs persistence source pending CI.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -81,15 +81,15 @@ Audit: 2026-12-01; last full CI PASS `c3527c2`; water source pending CI.
 | 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
 | 4.5 | Construction and blueprints | 62-component house and full CI PASS on 9596540; device and remaining lifecycle QA open |
 | 4.6 | Colonist equipment and tools | Gameplay, visual and hardness CI PASS 33cbb94; advanced progression and device QA pending |
-| 4.7 | Survival, food, farming and drinking | Recovery and farming CI PASS c3527c2; renewable water source pending CI; rest/health and needs persistence pending |
+| 4.7 | Survival, food, farming and drinking | Recovery, farming and water CI PASS ccfb828; rest and needs persistence source pending CI; balance and medical care pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-**Current position:** 4N-03 water collection. Farming passed pinned CI; shoreline collection source pending CI.
+**Current position:** 4N-04 rest, health and needs persistence. Water passed pinned CI; new recovery source pending.
 
-**Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Farming CI PASS c3527c2; water source pending validation.
+**Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Water CI PASS ccfb828; rest/needs persistence source pending validation.
 
-**Next actions:** Verify water collection, delivery, consumption, capacity and persistence, then 4N-04 rest/health. Preserve 16×16 chunks and streaming; device QA remains open.
+**Next actions:** Verify rest/health, interruption/resume and needs persistence; then 4N-05 balance. Preserve 16×16 chunks and streaming policy. Physical Android QA remains open.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 

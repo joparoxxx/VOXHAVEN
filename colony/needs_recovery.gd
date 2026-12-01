@@ -2,6 +2,7 @@ extends RefCounted
 ## Recovery-first bootstrap. Time and rates are simulation units, not real time.
 const Resources = preload("res://colony/resource_types.gd")
 const Nav = preload("res://colony/navigation.gd")
+const World = preload("res://world/voxel_world.gd")
 const START_FOOD := 12
 const START_WATER := 18
 const MEAL_THRESHOLD := 55.0
@@ -9,6 +10,14 @@ const DRINK_THRESHOLD := 55.0
 const MEAL_RELIEF := 45.0
 const DRINK_RELIEF := 45.0
 const RETRY_SECONDS := 2.0
+const REST_START := 25.0
+const REST_END := 85.0
+const REST_CRITICAL := 5.0
+const GROUND_REST_RATE := 4.0
+const BED_REST_RATE := 8.0
+const HEALTH_RATE := 1.0
+const HEALTH_GOAL := 100.0
+const BED_ROUTE_LIMIT := 8
 
 # Prefer the more urgent available need; never consume supplies on assignment.
 static func next_item(c, logistics) -> int:
@@ -34,3 +43,37 @@ static func consume(c, logistics, item: int) -> bool:
 		c.thirst = maxf(0.0,c.thirst-DRINK_RELIEF)
 		c.activity = "Drinking"
 	return true
+
+# Beds remain solid furniture. Rest at an adjacent legal standing cell,
+# never inside the bed or in an unwalkable/occupied cell.
+static func beside_bed(world: World, p: Vector3i) -> bool:
+	for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+		var anchor = world.furniture_anchor(p+direction)
+		if anchor != null and world.furniture[anchor]["kind"] == "bed": return true
+	return false
+
+static func bed_route(world: World, start: Vector3i, occupied: Dictionary) -> Array[Vector3i]:
+	var candidates: Array[Vector3i] = []
+	var seen := {}
+	for anchor in world.furniture:
+		if world.furniture[anchor]["kind"] != "bed": continue
+		for cell in world.furniture_footprint(anchor,"bed"):
+			for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+				var p: Vector3i = cell+direction
+				if seen.has(p) or occupied.has(p) or not Nav.standable(world,p): continue
+				seen[p] = true
+				candidates.append(p)
+	candidates.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return Nav.heuristic(start,a) < Nav.heuristic(start,b))
+	for index in mini(candidates.size(),BED_ROUTE_LIMIT):
+		var route := Nav.route(world,start,candidates[index],occupied)
+		if not route.is_empty(): return route
+	return []
+
+static func nourished(c) -> bool:
+	return c.hunger < MEAL_THRESHOLD and c.thirst < DRINK_THRESHOLD
+
+static func rest_tick(c, bed: bool, seconds: float) -> void:
+	c.stamina = minf(100.0,c.stamina+seconds*(BED_REST_RATE if bed else GROUND_REST_RATE))
+	if bed and nourished(c):
+		c.health = minf(100.0,c.health+seconds*HEALTH_RATE)
+	c.activity = "Resting by bed" if bed else "Resting"

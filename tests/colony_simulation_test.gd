@@ -45,7 +45,11 @@ func _initialize() -> void:
 		printerr("FAIL: water collection, delivery or persistence")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming and water passed")
+	if not _rest_test():
+		printerr("FAIL: rest, health, interruption or needs persistence")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming, water and rest passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -180,5 +184,56 @@ func _water_test() -> bool:
 	world.set_block(source,World.Block.AIR)
 	colony.advance(Colony.STEP)
 	ok = ok and colony.water.sites.is_empty() and not colony.water.has_assignment(1) and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Water.TARGET_STOCK
+	DirAccess.remove_absolute(path)
+	return ok
+
+func _rest_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-3,8):
+		for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var bed := Vector3i(4,50,0)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.enable_recovery(true)
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0
+	colony.colonists[2].health = 0
+	var c = colony.colonists[0]
+	var target := Vector3i(-1,50,0)
+	world.set_block(target,World.Block.STONE)
+	var ok: bool = world.place_furniture(bed,"bed")
+	colony.mining.terrain = world
+	ok = ok and colony.mining.designate(target) and colony.mining.reserve(c)
+	c.stamina = 4.0
+	c.health = 80.0
+	var bed_rest := false
+	for tick in range(240):
+		colony.advance(Colony.STEP)
+		if c.activity == "Resting by bed": bed_rest = true
+		if world.block_at(target) == World.Block.AIR: break
+	ok = ok and bed_rest and c.health > 80.0 and c.stamina >= 70.0 and world.block_at(target) == World.Block.AIR
+	ok = ok and colony.active_job_count(1) == 0
+	# Round-trip a stable-ID row without persisting a route or lethal state.
+	c.hunger = 42.0
+	c.thirst = 37.0
+	c.stamina = 61.0
+	c.health = 93.0
+	c.happiness = 58.0
+	var path := "user://voxhaven-needs-test.json"
+	ok = ok and Save.save(world,path,[],{},{},{},[],{},{},{},true,[],[],colony.worker_needs())
+	var restored := Colony.new()
+	restored.initialize(Vector3i.ZERO)
+	restored.restore_worker_needs(Save.restore_worker_needs(path))
+	var saved_worker = restored.colonists[0]
+	ok = ok and saved_worker.hunger == 42.0 and saved_worker.thirst == 37.0 and saved_worker.stamina == 61.0 and saved_worker.health == 93.0 and saved_worker.happiness == 58.0 and saved_worker.route.is_empty()
+	restored.restore_worker_needs({"1":{"health":0,"hunger":-50,"stamina":"invalid","thirst":500}})
+	ok = ok and saved_worker.health == 1.0 and saved_worker.hunger == 0.0 and saved_worker.thirst == 100.0 and saved_worker.stamina == 61.0
+	# Without a bed, safe ground still restores stamina, not health.
+	world.remove_furniture(bed)
+	c.stamina = 10.0
+	c.health = 80.0
+	for tick in range(100): colony.advance(Colony.STEP)
+	ok = ok and c.stamina >= 85.0 and c.health == 80.0
 	DirAccess.remove_absolute(path)
 	return ok

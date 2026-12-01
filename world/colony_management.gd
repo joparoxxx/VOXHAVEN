@@ -58,7 +58,7 @@ const PAGES := {
 		["Wellbeing profiles","Live health, stamina, hunger, thirst and happiness.","health","profile"],
 		["Meals & drinking","Workers consume available stockpile food and water between jobs.","food","storage"],
 		["Collect drinking water","Designate dry shoreline; Haulers collect renewable water up to the stock target.","water","collect_water"],
-		["Rest & shelter","Beds, housing and recovery.","rest",""],
+		["Rest & shelter","Tired workers rest on safe ground or near reachable beds; nourished workers recover health near beds.","rest","profile"],
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
 	"Farming & animals": [
 		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],

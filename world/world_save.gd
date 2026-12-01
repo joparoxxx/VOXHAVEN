@@ -2,7 +2,7 @@ extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const VERSION := 1
 
-static func save(world: World, path: String, mining_jobs: Array = [], logistics_state: Dictionary = {}, woodcut_state: Dictionary = {}, dig_state: Dictionary = {}, worker_roles: Array = [], build_state: Dictionary = {}, worker_names: Dictionary = {}, worker_tools: Dictionary = {}, recovery_started: bool = false, farm_rows: Array = [], water_rows: Array = []) -> bool:
+static func save(world: World, path: String, mining_jobs: Array = [], logistics_state: Dictionary = {}, woodcut_state: Dictionary = {}, dig_state: Dictionary = {}, worker_roles: Array = [], build_state: Dictionary = {}, worker_names: Dictionary = {}, worker_tools: Dictionary = {}, recovery_started: bool = false, farm_rows: Array = [], water_rows: Array = [], worker_needs: Dictionary = {}) -> bool:
 	var records: Array = []
 	for p in world.edits:
 		records.append([p.x,p.y,p.z,world.edits[p]])
@@ -16,7 +16,7 @@ static func save(world: World, path: String, mining_jobs: Array = [], logistics_
 			designations.append([p.x,p.y,p.z])
 	var file := FileAccess.open(path + ".tmp",FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"furniture":furnishing_rows}))
+	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"furniture":furnishing_rows}))
 	file.close()
 	return DirAccess.rename_absolute(path+".tmp",path) == OK
 
@@ -160,6 +160,13 @@ static func restore_water_sites(path: String) -> Array:
 	if data is Dictionary and data.get("version") == VERSION and data.get("water_sites",[]) is Array:
 		return data.get("water_sites",[])
 	return []
+
+static func restore_worker_needs(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if data is Dictionary and data.get("version") == VERSION and data.get("worker_needs",{}) is Dictionary:
+		return data.get("worker_needs",{})
+	return {}
 
 ## Non-destructive recovery for incompatible/oversized old saved worlds.
 ## Rename only after choosing New World; backups remain readable with restore().

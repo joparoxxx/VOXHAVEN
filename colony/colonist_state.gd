@@ -22,6 +22,7 @@ var actions: Array[String] = []
 var job_role: String = "Generalist"
 var tool_id: int = Tools.AUTO
 var activity := "Idle"
+var resting := false
 var next_decision := 0.0
 
 func can_work(work: String) -> bool:
