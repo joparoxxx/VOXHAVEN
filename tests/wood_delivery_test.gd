@@ -63,10 +63,12 @@ func _transaction_tests(world: FlatWorld) -> bool:
  var jobs = colony.builder
  var stock = colony.logistics
  var ok: bool = jobs.designate(a,World.Block.OAK_PLANK) and jobs.designate(b,World.Block.OAK_PLANK)
+ ok = ok and jobs.order_status(a) == "Waiting for 2 Wood in stockpile"
  stock.inventory[Resources.WOOD] = 2
  ok = ok and stock.reserve_blueprint(first)
  ok = ok and not stock.reserve_blueprint(second) and stock.reserved_units(Resources.WOOD) == 2
  var chosen: Vector3i = stock.blueprint_assignments[first.id]
+ ok = ok and jobs.order_status(chosen) == "Hauler assigned to deliver Wood"
  ok = ok and jobs.cancel(chosen) and stock.available_units(Resources.WOOD) == 2 and not stock.has_job(first.id)
  ok = ok and stock.reserve_blueprint(first)
  var reserved: Vector3i = stock.blueprint_assignments[first.id]
@@ -107,6 +109,10 @@ func _place_tool_test(world: FlatWorld) -> bool:
  var ok: bool = view.build_preview_active and view.build_preview_position == target and not view.colony.builder.orders.has(target) and "tap again" in view.status.text
  view.pick_block(Vector2.ZERO)
  ok = ok and view.colony.builder.orders.get(target) == World.Block.OAK_PLANK and "2 Wood" in view.status.text and not view.build_preview_active
+ view.select_action("Inspect")
+ view.pick_block(Vector2.ZERO)
+ ok = ok and "Waiting for 2 Wood" in view.status.text and view.colony.builder.orders.has(target)
+ view.select_action("Place")
  view.pick_block(Vector2.ZERO)
  ok = ok and not view.colony.builder.orders.has(target)
  # A preview is cancelled without modifying the submitted orders.

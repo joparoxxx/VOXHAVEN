@@ -70,6 +70,21 @@ func placement_issue(p: Vector3i, block: int) -> String:
 	if _occupied(p): return "colonist occupies this cell"
 	return ""
 
+# A read-only status for the Inspect tool; this does not run pathfinding.
+func order_status(p: Vector3i) -> String:
+	if not orders.has(p): return ""
+	if not _valid_site(p): return "Blocked: site or support changed"
+	if _occupied(p): return "Blocked: colonist occupies site"
+	if reservations.has(p): return "Builder assigned"
+	if logistics == null: return "Waiting for logistics"
+	if int(orders[p]) == World.Block.OAK_PLANK:
+		if delivered_wood.has(p): return "Wood delivered; waiting for Builder or accessible route"
+		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver Wood"
+		if logistics.available_units(Resources.WOOD) < WOOD_COST: return "Waiting for 2 Wood in stockpile"
+		return "Waiting for Hauler or accessible route"
+	if logistics.available_units(World.Block.DIRT) < 1: return "Waiting for 1 Dirt in stockpile"
+	return "Waiting for Builder or accessible route"
+
 func designate(p: Vector3i, block: int) -> bool:
 	if not placement_issue(p,block).is_empty(): return false
 	orders[p] = block

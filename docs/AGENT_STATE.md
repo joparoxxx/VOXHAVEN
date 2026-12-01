@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 construction placement preview — pending CI
+## 2026-12-01 construction order feedback — pending CI
+- Base `b43df2e` passed Godot 4.5.1 CI run 46559962001. Inspect can now show the status of a queued Dirt or Wood order, including changed site, occupancy, assigned worker, material delivery and insufficient stock; it does not run pathfinding or mutate jobs.
+- Focused coverage exercises queued-order inspection, missing Wood and Hauler assignment. Local Godot NOT RUN: the owner requested no file downloads and no checkout is present. Pinned CI for this change pending; physical touch, layout and FPS NOT RUN.
+- Next: check exact-revision CI and fix failures, then cover remaining construction lifecycle cases and device feedback. No APK downloaded.
+
+## 2026-12-01 construction placement preview — CI PASS
 - Base branch commit `dd552362e2066bff7f262a64ad21cef73fb5d524`. Place now previews the target before a second tap queues it. Valid/blocked colors, site-specific reasons, resource availability, cancellation, material changes, camera mode and focus loss are handled without cancelling existing orders; conditions are rechecked before queuing.
-- Added focused coverage to wood_delivery_test for confirm, blocked support, cancel, changing materials and camera mode. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned CI for this change pending. Physical Android layout, touch and FPS NOT RUN.
-- Next: verify pinned CI for this exact commit; fix failures before continuing construction lifecycle acceptance and house slice. No APK requested or downloaded.
+- Added focused coverage to wood_delivery_test for confirm, blocked support, cancel, changing materials and camera mode. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned Godot 4.5.1 CI run 46559962001 PASS on `b43df2e`. Physical Android layout, touch and FPS NOT RUN.
+- Next: validate Inspect feedback on queued orders and continue construction lifecycle acceptance before the house slice. No APK requested or downloaded.
 
 ## 2026-12-01 wooden construction QA export
 - Latest gameplay revision `a533037` passed pinned Godot 4.5.1 validation run 46465115931, including wood delivery, Builder progress, saves and existing regression suite. Android QA export run 46466925906 PASS on `e380c7b`, including wood voxel, blueprint and delivery gates. Debug APK artifact 15401281964 is ARM64 and SHA-256 de67106e6bde0ef28fc769d906cff5f68a19c549fad694cef455af9be4acb367. Physical Android install, upgrade, touch and FPS remain NOT RUN.

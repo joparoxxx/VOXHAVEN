@@ -1121,8 +1121,15 @@ func pick_block(screen: Vector2) -> void:
 	var p := Vector3i(point.floor())
 	match action_mode:
 		"Inspect":
-			var block := world.block_at(p)
-			status.text = "%s at %s | Surface y=%d" % [str(World.Block.keys()[block]),str(p),world.surface_at(p.x,p.z)]
+			var site := p
+			if not colony.builder.orders.has(site) and colony.builder.orders.has(p+Vector3i.UP):
+				site = p+Vector3i.UP
+			if colony.builder.orders.has(site):
+				var block_name := "Wood" if int(colony.builder.orders[site]) == World.Block.OAK_PLANK else "Dirt"
+				status.text = "%s order at %s: %s" % [block_name,str(site),colony.builder.order_status(site)]
+			else:
+				var block := world.block_at(p)
+				status.text = "%s at %s | Surface y=%d" % [str(World.Block.keys()[block]),str(p),world.surface_at(p.x,p.z)]
 		"Cancel":
 			for key in colony.dig.owned.keys():
 				var target: Vector3i = key
