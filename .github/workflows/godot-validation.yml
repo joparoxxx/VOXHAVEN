@@ -54,6 +54,11 @@ jobs:
           test -f "$icd"
           echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
           echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
+      - name: Beacon focused regression
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/beacon_test.gd 2>&1 | tee beacon_focused.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' beacon_focused.log; then exit 1; fi
       - name: Import assets
         run: |
           set -o pipefail
