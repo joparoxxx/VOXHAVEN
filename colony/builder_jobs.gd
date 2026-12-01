@@ -453,7 +453,15 @@ func complete(c) -> bool:
 		release(c.id)
 		return false
 	var p: Vector3i = assignments[c.id]
-	if not orders.has(p) or not _valid_site(p):
+	if not orders.has(p):
+		release(c.id)
+		return false
+	var occupied_by_terrain := terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p)
+	if occupied_by_terrain:
+		# A permanently replaced target refunds its delivered materials.
+		if not cancel(p): release(c.id)
+		return false
+	if not _valid_site(p):
 		# Support, occupancy and mining conflicts may be temporary.
 		release(c.id)
 		return false
