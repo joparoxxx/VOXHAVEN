@@ -1,0 +1,59 @@
+name: Visual validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [game/colony-foundation]
+    paths:
+      - '.github/workflows/visual-validation.yml'
+concurrency:
+  group: visual-validation-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  visual-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: '4.5.1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/voxhaven/godot
+          key: godot-linux-x64-4.5.1
+      - name: Install Godot and virtual display
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/voxhaven/godot"
+          binary="$HOME/.cache/voxhaven/godot/godot"
+          if [ ! -x "$binary" ]; then
+            curl --fail --location --retry 3 -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            install /tmp/godot/Godot* "$binary"
+          fi
+          sudo install "$binary" /usr/local/bin/godot
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Import project resources
+        run: |
+          set -o pipefail
+          timeout 600 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' visual-import.log; then exit 1; fi
+      - name: Isolated visual material and geometry suite
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/visual_only_test.gd 2>&1 | tee visual-only.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-only.log; then exit 1; fi
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxhaven-visual-qa-${{ github.sha }}
+          path: |
+            visual_test_output/*.png
+            visual-import.log
+            visual-only.log
+          if-no-files-found: warn
+          retention-days: 14
