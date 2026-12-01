@@ -18,12 +18,16 @@ var active: Dictionary = {} # Vector2i(x,z) -> currently designated Vector3i
 var owned: Dictionary = {} # only jobs inserted by this planner
 # Highest pending layer, including temporarily occupied columns without a job.
 var clearance_targets: Dictionary = {} # Vector2i -> target y
+var sequences: Dictionary = {} # column -> {group,stage} for horizontal tunnel progression
+var next_sequence_group := 1
 
 func reset() -> void:
  columns.clear()
  active.clear()
  owned.clear()
  clearance_targets.clear()
+ sequences.clear()
+ next_sequence_group = 1
 
 func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: bool = false) -> int:
  if terrain == null or mining == null or depth < 1 or depth > MAX_DEPTH:
@@ -36,36 +40,57 @@ func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: boo
  var height := max_z-min_z+1
  if width*height > MAX_COLUMNS:
   return 0
- var extra := 0
- for z in range(min_z,max_z+1):
-  for x in range(min_x,max_x+1):
-   if not columns.has(Vector2i(x,z)):
-    extra += 1
- if columns.size()+extra > MAX_COLUMNS:
-  return 0
- var planned := 0
+ var bounds := {}
  for z in range(min_z,max_z+1):
   for x in range(min_x,max_x+1):
    var key := Vector2i(x,z)
-   # Ordinary overlapping orders retain depth. A new explicit confirmation
-   # with a different depth replaces the pending plan from the current surface.
-   if columns.has(key):
-    var existing: Dictionary = columns[key]
-    if not revise_depth or int(existing["top"])-int(existing["bottom"])+1 == depth:
-     continue
-   # Actual solid surface, including placed blocks and previous excavation.
    var surface := actual_surface(terrain,x,z)
-   var top := Vector3i(x,surface,z)
-   if surface <= 0 or mining.is_tree_above(top) or terrain.furniture_support(top):
-    continue
-   # Living workers are temporary blockers, not a reason to discard depth.
-   var floor_y := maxi(1,surface-depth+1)
-   if columns.has(key):
-    cancel_area(top,top)
-   columns[key] = {"top":surface,"bottom":floor_y}
-   authorize_bottom(key,floor_y)
-   _discard_other_layers(key,top)
-   planned += 1
+   bounds[key] = {"top":surface,"bottom":maxi(1,surface-depth+1),"requested":depth}
+ return request_bounds(bounds,revise_depth)
+
+# Advanced shapes and modes submit the exact inclusive Y bounds once.
+# Legacy rectangular callers retain the same request_area contract.
+func request_bounds(bounds: Dictionary, revise_depth: bool = false) -> int:
+ if terrain == null or mining == null or bounds.is_empty() or bounds.size() > MAX_COLUMNS: return 0
+ var extra := 0
+ for key in bounds:
+  if key is Vector2i and not columns.has(key): extra += 1
+ if columns.size()+extra > MAX_COLUMNS: return 0
+ var planned := 0
+ var sequence_group := 0
+ for key in bounds:
+  if not key is Vector2i or not bounds[key] is Dictionary: continue
+  var limits: Dictionary = bounds[key]
+  var top := int(limits.get("top",-1))
+  var bottom := int(limits.get("bottom",-1))
+  var stage := int(limits.get("stage",-1))
+  if top < 1 or top >= World.HEIGHT-1 or bottom < 1 or bottom > top or top-bottom+1 > MAX_DEPTH: continue
+  var point := Vector3i(key.x,top,key.y)
+  if mining.is_tree_above(point): continue
+  var valid := true
+  var solid := false
+  for y in range(bottom,top+1):
+   var cell := Vector3i(key.x,y,key.y)
+   if terrain.furniture_support(cell): valid = false
+   if terrain.block_at(cell) not in [World.Block.AIR,World.Block.WATER]: solid = true
+  if not valid or not solid: continue
+  if columns.has(key):
+   var existing: Dictionary = columns[key]
+   if not revise_depth: continue
+   if not sequences.has(key) and stage < 0:
+    var requested := int(limits.get("requested",0))
+    if (requested > 0 and int(existing["top"])-int(existing["bottom"])+1 == requested) or int(existing["bottom"]) == bottom: continue
+   if stage >= 0 and sequences.has(key) and int(existing["top"]) == top and int(existing["bottom"]) == bottom: continue
+   cancel_columns([key])
+  columns[key] = {"top":top,"bottom":bottom}
+  if stage >= 0:
+   if sequence_group == 0:
+    sequence_group = next_sequence_group
+    next_sequence_group += 1
+   sequences[key] = {"group":sequence_group,"stage":stage}
+  authorize_bottom(key,bottom)
+  _discard_other_layers(key,_next_solid(key))
+  planned += 1
  schedule()
  return planned
 
@@ -119,6 +144,7 @@ func schedule(rotate_pending: bool = false) -> void:
  # do not issue deeper mining jobs while any shallow block remains.
  var pending: Array[Dictionary] = []
  var highest_remaining := -1
+ var sequence_heads := {}
  for key in columns.keys():
   var next := _next_solid(key)
   if next.y < 0 or mining.is_tree_above(next):
@@ -130,12 +156,18 @@ func schedule(rotate_pending: bool = false) -> void:
      unqueued.emit(job)
     active.erase(key)
    columns.erase(key)
+   sequences.erase(key)
    continue
-  highest_remaining = maxi(highest_remaining,next.y)
+  if sequences.has(key):
+   var group := int(sequences[key]["group"])
+   var stage := int(sequences[key]["stage"])
+   sequence_heads[group] = mini(int(sequence_heads.get(group,stage)),stage)
+  else:
+   highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
  for entry in pending:
   var target: Vector3i = entry["next"]
-  if target.y == highest_remaining:
+  if _eligible(entry["key"],target,highest_remaining,sequence_heads):
    clearance_targets[entry["key"]] = target.y
  # Pause lower unassigned jobs; let workers finish jobs already reserved.
  for key in active.keys():
@@ -143,7 +175,7 @@ func schedule(rotate_pending: bool = false) -> void:
    active.erase(key)
    continue
   var target: Vector3i = active[key]
-  if target.y < highest_remaining and owned.has(target) and int(mining.designations.get(target,0)) == 0:
+  if not _eligible(key,target,highest_remaining,sequence_heads) and owned.has(target) and int(mining.designations.get(target,0)) == 0:
    mining.cancel(target)
    owned.erase(target)
    active.erase(key)
@@ -155,7 +187,7 @@ func schedule(rotate_pending: bool = false) -> void:
   var waiting := 0
   for entry in pending:
    var target: Vector3i = entry["next"]
-   if target.y == highest_remaining and not active.has(entry["key"]) and not mining.is_protected(target): waiting += 1
+   if _eligible(entry["key"],target,highest_remaining,sequence_heads) and not active.has(entry["key"]) and not mining.is_protected(target): waiting += 1
   var slots := mini(4,waiting)
   for key in active.keys():
    if slots <= 0: break
@@ -171,7 +203,7 @@ func schedule(rotate_pending: bool = false) -> void:
   if active.size() >= MAX_ACTIVE:
    break
   if deferred.has(entry["key"]): continue
-  if Vector3i(entry["next"]).y != highest_remaining:
+  if not _eligible(entry["key"],entry["next"],highest_remaining,sequence_heads):
    continue
   var key: Vector2i = entry["key"]
   var next: Vector3i = entry["next"]
@@ -186,13 +218,21 @@ func schedule(rotate_pending: bool = false) -> void:
    owned[next] = true
    queued.emit(next)
 
+func _eligible(key: Vector2i,target: Vector3i,highest: int,heads: Dictionary) -> bool:
+ if not sequences.has(key): return target.y == highest
+ var group := int(sequences[key]["group"])
+ return int(sequences[key]["stage"]) == int(heads.get(group,-1))
+
 func cancel_area(first: Vector3i,last: Vector3i) -> int:
- var count := 0
+ var keys: Array[Vector2i] = []
  for key in columns.keys():
-  if key.x < mini(first.x,last.x) or key.x > maxi(first.x,last.x):
-   continue
-  if key.y < mini(first.z,last.z) or key.y > maxi(first.z,last.z):
-   continue
+  if key.x >= mini(first.x,last.x) and key.x <= maxi(first.x,last.x) and key.y >= mini(first.z,last.z) and key.y <= maxi(first.z,last.z): keys.append(key)
+ return cancel_columns(keys)
+
+func cancel_columns(keys: Array) -> int:
+ var count := 0
+ for key in keys:
+  if not columns.has(key): continue
   if active.has(key):
    var p: Vector3i = active[key]
    mining.cancel(p)
@@ -200,6 +240,7 @@ func cancel_area(first: Vector3i,last: Vector3i) -> int:
    unqueued.emit(p)
    active.erase(key)
   columns.erase(key)
+  sequences.erase(key)
   clearance_targets.erase(key)
   var surface := actual_surface(terrain,key.x,key.y)
   if surface >= 0: authorize_bottom(key,surface+1)
@@ -215,7 +256,10 @@ func snapshot() -> Dictionary:
  if mining != null:
   for key in mining.manual_bottoms:
    floors.append([key.x,key.y,int(mining.manual_bottoms[key])])
- return {"columns":records,"manual_bottoms":floors}
+ var sequence_rows: Array = []
+ for key in sequences:
+  if columns.has(key): sequence_rows.append([key.x,key.y,int(sequences[key]["group"]),int(sequences[key]["stage"])])
+ return {"columns":records,"manual_bottoms":floors,"sequences":sequence_rows}
 
 func restore(data: Dictionary) -> void:
  reset()
@@ -259,4 +303,21 @@ func restore(data: Dictionary) -> void:
   columns[key] = {"top":top,"bottom":bottom}
   authorize_bottom(key,bottom)
   _discard_other_layers(key,_next_solid(key))
+ var sequence_rows = data.get("sequences",[])
+ var group_ids := {}
+ if sequence_rows is Array:
+  for row in sequence_rows:
+   if not row is Array or row.size() != 4: continue
+   var valid_sequence := true
+   for value in row:
+    if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid_sequence = false
+   if not valid_sequence: continue
+   var key := Vector2i(int(row[0]),int(row[1]))
+   var group := int(row[2])
+   var stage := int(row[3])
+   if not columns.has(key) or sequences.has(key) or group <= 0 or stage < 0 or stage >= MAX_COLUMNS: continue
+   if not group_ids.has(group):
+    group_ids[group] = next_sequence_group
+    next_sequence_group += 1
+   sequences[key] = {"group":group_ids[group],"stage":stage}
  schedule()
