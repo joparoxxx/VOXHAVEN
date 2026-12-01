@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run gameplay logic only. Import project once before invoking this script.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+group="${1:-all}"
+logdir="${GAMEPLAY_LOG_DIR:-gameplay-test-logs}"
+mkdir -p "$logdir"
+case "$group" in
+  colonist-v2) tests=(colonist_v2_gameplay_test colonist_movement_test colonist_path_avoidance_test colonist_profile_test colony_ai_test worker_jobs_test) ;;
+  terrain) tests=(dig_depth_test mining_refinement_test mining_support_camera_test mining_jobs_test builder_jobs_test selection_concurrency_test controls_test) ;;
+  economy) tests=(resource_conservation_test resource_logistics_test hauling_queue_test woodcut_stockpile_test wood_delivery_test wood_blueprint_test house_shell_test) ;;
+  all) tests=(colonist_v2_gameplay_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test worker_jobs_test colonist_profile_test role_and_mine_tool_test dig_depth_test mining_refinement_test mining_support_camera_test mining_jobs_test builder_jobs_test selection_concurrency_test controls_test resource_conservation_test resource_logistics_test hauling_queue_test woodcut_stockpile_test wood_delivery_test wood_blueprint_test house_shell_test beacon_test) ;;
+  *) echo "Usage: bash tests/run_gameplay.sh [colonist-v2|terrain|economy|all]" >&2; exit 2 ;;
+esac
+report="$logdir/summary.md"
+printf '# Gameplay validation — %s\n\n| Test | Result |\n|---|---|\n' "$group" > "$report"
+failed=0
+passed=0
+for test in "${tests[@]}"; do
+  echo "::group::$test"
+  if timeout 180 "${GODOT_BIN:-godot}" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$logdir/$test.log"; then
+    if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL' "$logdir/$test.log"; then result=FAIL; else result=PASS; fi
+  else
+    result=FAIL
+  fi
+  echo "::endgroup::"
+  printf '| %s | %s |\n' "$test" "$result" >> "$report"
+  if [[ "$result" == PASS ]]; then passed=$((passed+1)); else failed=$((failed+1)); fi
+done
+printf '\nPassed: %d / %d. Failed: %d.\n' "$passed" "${#tests[@]}" "$failed" >> "$report"
+cat "$report"
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+(( failed == 0 ))
