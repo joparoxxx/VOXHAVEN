@@ -67,6 +67,8 @@ var _idle_yields: Dictionary = {}
 var recovery_enabled := false
 var _needs_retry: Dictionary = {}
 var _rest_retry: Dictionary = {}
+var manual_moves: Dictionary = {} # worker ID -> transient destination
+var _route_revisions: Dictionary = {} # worker ID -> last attempted terrain revision
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Release old transports before clearing their drops and depot stock.
@@ -109,6 +111,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_idle_yields.clear()
 	_needs_retry.clear()
 	_rest_retry.clear()
+	manual_moves.clear()
+	_route_revisions.clear()
 	recovery_enabled = false
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
@@ -271,6 +275,8 @@ func advance(delta: float) -> void:
 				if not _settle_unsupported(colonist) and not _clear_mining_floor(colonist,targets) and not _clear_build_site(colonist,build_targets):
 					execute(colonist)
 			elif colonist.health <= 0.0:
+				manual_moves.erase(colonist.id)
+				_route_revisions.erase(colonist.id)
 				mining.release(colonist.id)
 				woodcut.release(colonist.id)
 				builder.release(colonist.id)
@@ -334,6 +340,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 		_clearance_retry[c.id] = {"position":c.position,"revision":terrain.edit_revision,"until":elapsed+1.0}
 		return false
 	_clearance_retry.erase(c.id)
+	manual_moves.erase(c.id)
 	# Release reservations through their normal conservation-aware APIs.
 	# Orders remain queued and any carried resource is returned as a drop.
 	mining.release(c.id)
@@ -395,8 +402,100 @@ func _move_clearance_step(c: Colonist, step: Vector3i) -> void:
 	c.activity = "Jumping" if rising else "Walking"
 	c.remember(c.position)
 
+# Player movement orders are transient. Validate before releasing any job.
+# A carried delivery must finish rather than be discarded by a manual move.
+func request_move(worker_id: int, destination: Vector3i) -> String:
+	if terrain == null or not Nav.standable(terrain,destination): return "Destination is not walkable"
+	for c in colonists:
+		if c.id != worker_id: continue
+		if c.health <= 0.0: return "Colonist unavailable"
+		if logistics.has_job(c.id) or logistics.carried.has(c.id): return "Finish current delivery first"
+		if recovery_enabled and c.stamina <= Needs.REST_CRITICAL: return "Colonist needs rest"
+		if _occupied_cells(c).has(destination): return "Destination occupied"
+		if Nav.threatened(destination,_mining_clearance_targets()): return "Destination is marked for excavation"
+		for p in builder.orders:
+			if builder.paused_orders.has(p): continue
+			var footprint: Array[Vector3i] = builder.job_footprint(p,int(builder.orders[p]))
+			if destination in footprint or destination+Vector3i.UP in footprint: return "Destination is a construction site"
+		var route := Nav.route(terrain,c.position,destination,_occupied_cells(c))
+		if destination != c.position and route.is_empty(): return "No safe route found"
+		mining.release(c.id)
+		woodcut.release(c.id)
+		builder.release(c.id)
+		farm.release(c.id)
+		water.release(c.id)
+		craft.release(c.id)
+		c.actions.clear()
+		c.route = route
+		c.work_progress = 0.0
+		c.path_wait = 0.0
+		_passages.erase(c.id)
+		_idle_yields.erase(c.id)
+		_route_revisions.erase(c.id)
+		manual_moves[c.id] = destination
+		c.activity = "Moving to marker"
+		return ""
+	return "Colonist unavailable"
+
+func cancel_move(worker_id: int) -> bool:
+	if not manual_moves.has(worker_id): return false
+	manual_moves.erase(worker_id)
+	_route_revisions.erase(worker_id)
+	for c in colonists:
+		if c.id != worker_id: continue
+		c.route.clear()
+		c.actions.clear()
+		c.path_wait = 0.0
+		c.activity = "Idle"
+		_next_job_search.erase(worker_id)
+		break
+	return true
+
+# Do not repeat an expensive failed route search at each frame. A changed
+# terrain revision allows one attempt at preserving the original destination.
+func _repair_route(c: Colonist) -> bool:
+	if c.route.is_empty() or int(_route_revisions.get(c.id,-1)) == terrain.edit_revision: return false
+	_route_revisions[c.id] = terrain.edit_revision
+	var goal: Vector3i = c.route[-1]
+	var replacement := Nav.route(terrain,c.position,goal,_occupied_cells(c))
+	if replacement.is_empty(): return false
+	c.route = replacement
+	c.path_wait = 0.0
+	c.activity = "Finding another path"
+	return true
+
+func work_target(worker_id: int) -> Variant:
+	for assignments in [mining.assignments,woodcut.assignments,builder.assignments]:
+		if assignments.has(worker_id): return assignments[worker_id]
+	return null
+
+func worker_status(c: Colonist) -> String:
+	if c.health <= 0.0: return "Unavailable"
+	if manual_moves.has(c.id): return "Moving to "+str(manual_moves[c.id])
+	var target = work_target(c.id)
+	if target != null: return c.activity+" • "+str(target)
+	if active_job_count(c.id) > 0 or not c.route.is_empty() or c.activity not in ["Idle","Searching for ore","Searching for trees"]: return c.activity
+	if c.stamina < 15.0: return "Waiting for stamina"
+	match c.job_role:
+		"Miner":
+			if not c.can_work("ore"): return "Equip a pickaxe"
+			return "No reachable ore found nearby"
+		"Woodcutter":
+			if not c.can_work("chop"): return "Equip an axe"
+			return "No reachable tree found nearby"
+		"Builder":
+			if not c.can_work("build") and not c.can_work("dig"): return "Equip a building tool"
+			if builder.orders.is_empty() and mining.designations.is_empty() and dig.columns.is_empty(): return "No construction or excavation orders"
+			return "Waiting for eligible work, access or materials"
+		"Hauler":
+			if logistics.free_units() <= 0: return "Stockpile full / claimed"
+			return "Waiting for drops or material delivery"
+		"Farmer": return "Waiting for a reachable farm task"
+	return c.activity
+
 func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
+		manual_moves.erase(c.id)
 		mining.release(c.id)
 		woodcut.release(c.id)
 		builder.release(c.id)
@@ -411,11 +510,15 @@ func execute(c: Colonist) -> void:
 		c.actions.clear()
 		return
 	_interrupt_exhausted(c)
+	if manual_moves.has(c.id) and recovery_enabled and c.stamina <= Needs.REST_CRITICAL:
+		cancel_move(c.id)
 	if _resume_passage(c): return
 	if c.route.is_empty() and _wait_after_idle_yield(c): return
 	if not c.route.is_empty():
 		var p: Vector3i = c.route[0]
 		if not Nav.can_step(terrain,c.position,p):
+			if _repair_route(c): return
+			manual_moves.erase(c.id)
 			mining.release(c.id)
 			woodcut.release(c.id)
 			builder.release(c.id)
@@ -449,6 +552,7 @@ func execute(c: Colonist) -> void:
 							c.path_wait = 0.0
 							return
 				if c.path_wait >= YIELD_TIMEOUT:
+					manual_moves.erase(c.id)
 					_passages.erase(c.id)
 					mining.release(c.id)
 					woodcut.release(c.id)
@@ -469,6 +573,8 @@ func execute(c: Colonist) -> void:
 		c.stamina=maxf(0.0,c.stamina-2.0*STEP)
 		if logistics.carried.has(c.id):
 			c.activity="Carrying resources"
+		elif manual_moves.has(c.id):
+			c.activity="Moving to marker"
 		elif mining.has_assignment(c.id):
 			c.activity="Walking to mine"
 		elif woodcut.has_assignment(c.id):
@@ -485,6 +591,13 @@ func execute(c: Colonist) -> void:
 			c.activity="Walking"
 		if rising and not logistics.carried.has(c.id): c.activity = "Jumping"
 		c.remember(c.position)
+		return
+	if manual_moves.has(c.id):
+		var destination: Vector3i = manual_moves[c.id]
+		manual_moves.erase(c.id)
+		_route_revisions.erase(c.id)
+		c.activity = "Arrived" if c.position == destination else "Move interrupted"
+		_next_job_search.erase(c.id)
 		return
 	if logistics.has_job(c.id):
 		logistics.progress(c)
@@ -782,6 +895,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 			continue
 		if c.job_role == new_role:
 			return true
+		cancel_move(c.id)
 		# Release the current reservation before taking a different occupation.
 		# Logistics.release puts any carried item back on the ground.
 		mining.release(c.id)
