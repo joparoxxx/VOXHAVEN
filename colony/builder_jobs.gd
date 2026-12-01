@@ -15,10 +15,12 @@ const BUILD_REACH_VERTICAL := 4
 const MAX_REACH_SEARCH := 256
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 signal built(position: Vector3i,block: int)
+signal cancelled(position: Vector3i)
 
 var terrain: World
 var logistics
 var woodcut
+var mining
 var workers: Array = []
 var orders: Dictionary = {} # position -> block
 var delivered_wood: Dictionary = {} # position -> legacy wood-equivalent units
@@ -93,12 +95,42 @@ func _prerequisites_met(p: Vector3i) -> bool:
 		if terrain.block_at(support) in [World.Block.AIR,World.Block.WATER]: return false
 	return true
 
+# Pending excavation takes precedence over a conflicting placement. Check
+# the actual required support, including deeper stages not yet designated.
+func _mining_cell_pending(cell: Vector3i) -> bool:
+	if mining == null: return false
+	if mining.designations.has(cell): return true
+	var key := Vector2i(cell.x,cell.z)
+	if not mining.excavation_columns.has(key): return false
+	var limits: Dictionary = mining.excavation_columns[key]
+	return cell.y >= int(limits["bottom"]) and cell.y <= int(limits["top"])
+
+func _mining_conflict(p: Vector3i,block: int) -> bool:
+	for cell in job_footprint(p,block):
+		if _mining_cell_pending(cell): return true
+		var support := cell+Vector3i.DOWN
+		if _mining_cell_pending(support):
+			if block != World.Block.OAK_PLANK: return true
+			var other_support := false
+			for direction in OFFSETS:
+				var side: Vector3i = cell+direction
+				if terrain.block_at(side) not in [World.Block.AIR,World.Block.WATER] and not _mining_cell_pending(side): other_support = true
+			if not other_support: return true
+	if block == World.Block.OAK_PLANK and terrain.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]:
+		for direction in OFFSETS:
+			var side: Vector3i = p+direction
+			if terrain.block_at(side) not in [World.Block.AIR,World.Block.WATER] and not _mining_cell_pending(side): return false
+		for direction in OFFSETS:
+			if _mining_cell_pending(p+direction): return true
+	return false
+
 func _valid_site(p: Vector3i) -> bool:
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
 	if logistics != null and p == logistics.depot: return false
 	if not _prerequisites_met(p): return false
 	var block := int(orders.get(p,World.Block.DIRT))
+	if _mining_conflict(p,block): return false
 	if block in [DOOR_JOB,BED_JOB]:
 		for cell in job_footprint(p,block):
 			if logistics != null and cell == logistics.depot: return false
@@ -126,6 +158,7 @@ func placement_issue(p: Vector3i, block: int, wait_for_clearance: bool = false) 
 	if orders.size() >= MAX_ORDERS: return "build queue is full"
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
 	if logistics != null and p == logistics.depot: return "stockpile occupies this cell"
+	if _mining_conflict(p,block): return "conflicts with pending excavation"
 	var desired := job_footprint(p,block)
 	for existing in orders:
 		for cell in job_footprint(existing,int(orders[existing])):
@@ -247,6 +280,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
+	if _mining_conflict(p,int(orders[p])): return "Waiting: conflicting mining order"
 	if not _prerequisites_met(p): return "Waiting for supporting block"
 	if not _valid_site(p): return "Blocked: site or support changed"
 	if _job_occupied(p,int(orders[p])): return "Waiting for colonist to clear site"
@@ -276,7 +310,7 @@ func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_cleara
 	for other in orders:
 		if p in job_footprint(other,int(orders[other])): return false
 	if terrain.furniture_cells.has(p) or terrain.block_at(p) != World.Block.AIR: return false
-	if (_occupied(p) and not wait_for_clearance) or (woodcut != null and woodcut.tree_exists(p)): return false
+	if (_occupied(p) and not wait_for_clearance) or (woodcut != null and woodcut.tree_exists(p)) or _mining_conflict(p,block): return false
 	orders[p] = block
 	prerequisites[p] = [support]
 	return true
@@ -313,8 +347,27 @@ func _refund_item(item: int, count: int) -> void:
 		# Existing stock may exceed capacity; retaining it is safer than deleting it.
 		logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
 
+# Cancel the transitive dependents of a removed, still-unbuilt support.
+# Successful completion must NOT cancel dependents of a now-solid block.
 func cancel(p: Vector3i) -> bool:
-	if not orders.has(p) or (delivered_wood.has(p) and logistics == null): return false
+	if not orders.has(p): return false
+	var removal: Array[Vector3i] = [p]
+	var seen := {p:true}
+	var cursor := 0
+	while cursor < removal.size() and cursor < MAX_ORDERS:
+		var support: Vector3i = removal[cursor]
+		cursor += 1
+		if terrain != null and terrain.block_at(support) not in [World.Block.AIR,World.Block.WATER]: continue
+		for child in prerequisites:
+			if orders.has(child) and not seen.has(child) and support in prerequisites[child]:
+				seen[child] = true
+				removal.append(child)
+	for target in removal:
+		if delivered_wood.has(target) and logistics == null: return false
+	for target in removal: _remove_order(target)
+	return true
+
+func _remove_order(p: Vector3i) -> void:
 	if reservations.has(p): release(int(reservations[p]))
 	if logistics != null: logistics.cancel_blueprint(p)
 	if delivered_wood.has(p):
@@ -324,7 +377,7 @@ func cancel(p: Vector3i) -> bool:
 	wood_progress.erase(p)
 	prerequisites.erase(p)
 	orders.erase(p)
-	return true
+	cancelled.emit(p)
 
 func release(worker: int) -> void:
 	if logistics != null: logistics.release_stock(worker)
@@ -376,7 +429,8 @@ func complete(c) -> bool:
 		return false
 	var p: Vector3i = assignments[c.id]
 	if not orders.has(p) or not _valid_site(p):
-		if not cancel(p): release(c.id)
+		# Support, occupancy and mining conflicts may be temporary.
+		release(c.id)
 		return false
 	var block := int(orders[p])
 	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block) or not can_reach_site(c.position,p,block):
@@ -412,7 +466,7 @@ func complete(c) -> bool:
 			release(c.id)
 			return false
 	logistics.apply_build_drop_clearance(drop_moves)
-	cancel(p)
+	_remove_order(p)
 	built.emit(p,block)
 	return true
 
