@@ -49,6 +49,7 @@ var job_search_count := 0
 var _clearance_retry: Dictionary = {}
 var _build_clearance_retry: Dictionary = {}
 var _passages: Dictionary = {}
+var _idle_yields: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Release old transports before clearing their drops and depot stock.
@@ -79,6 +80,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_clearance_retry.clear()
 	_build_clearance_retry.clear()
 	_passages.clear()
+	_idle_yields.clear()
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
@@ -223,6 +225,7 @@ func execute(c: Colonist) -> void:
 		c.actions.clear()
 		return
 	if _resume_passage(c): return
+	if c.route.is_empty() and _wait_after_idle_yield(c): return
 	if not c.route.is_empty():
 		var p: Vector3i = c.route[0]
 		if not Nav.standable(terrain,p):
@@ -251,6 +254,9 @@ func execute(c: Colonist) -> void:
 							c.route = alternative
 							c.path_wait = 0.0
 							c.activity = "Finding another path"
+							return
+						if _make_idle_room(other,c):
+							c.path_wait = 0.0
 							return
 				if c.path_wait >= YIELD_TIMEOUT:
 					_passages.erase(c.id)
@@ -403,6 +409,35 @@ func _occupied_cells(c: Colonist) -> Dictionary:
 		if worker != c and worker.health > 0.0: occupied[worker.position] = true
 	return occupied
 
+# A stationary worker at the top of a staircase may block the only route.
+# Only idle workers may give up their current stand; working jobs remain intact.
+func _make_idle_room(blocker: Colonist, mover: Colonist) -> bool:
+	if active_job_count(blocker.id) != 0 or _passages.has(blocker.id) or not blocker.route.is_empty(): return false
+	var targets := {}
+	for cell in mover.route: targets[cell] = true
+	var occupied := _occupied_cells(blocker)
+	# Do not push the blocker through the mover's actual destination.
+	# A sealed corridor therefore retains the existing timeout behavior.
+	occupied[mover.route[-1]] = true
+	var step = Nav.build_clearance_step(terrain,blocker.position,targets,occupied)
+	if step == null: return false
+	blocker.route.append(step)
+	blocker.actions.clear()
+	blocker.path_wait = 0.0
+	_idle_yields[blocker.id] = {"other":mover.id,"until":elapsed+2.0,"role":blocker.job_role}
+	return true
+
+func _wait_after_idle_yield(c: Colonist) -> bool:
+	if not _idle_yields.has(c.id): return false
+	var state: Dictionary = _idle_yields[c.id]
+	if c.job_role == state["role"] and active_job_count(c.id) == 0 and elapsed < float(state["until"]):
+		for worker in colonists:
+			if worker.id == int(state["other"]) and worker.health > 0.0 and not worker.route.is_empty():
+				c.activity = "Making room"
+				return true
+	_idle_yields.erase(c.id)
+	return false
+
 func _negotiate_passage(a: Colonist, b: Colonist) -> bool:
 	if _passages.has(a.id) or _passages.has(b.id): return false
 	var high: Colonist = a if a.id > b.id else b
@@ -513,6 +548,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		c.path_wait = 0.0
 		_next_job_search.erase(c.id)
 		_passages.erase(c.id)
+		_idle_yields.erase(c.id)
 		c.job_role = new_role
 		c.activity = "Idle"
 		return true
@@ -580,6 +616,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 	c.position = landing
 	_fall_no_landing.erase(c.id)
 	_passages.erase(c.id)
+	_idle_yields.erase(c.id)
 	_next_job_search.erase(c.id)
 	c.activity = "Falling"
 	c.remember(landing)
