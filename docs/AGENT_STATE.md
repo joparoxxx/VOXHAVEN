@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — failed validation repair
+- Godot run 46650595101: mining refinement, dig depth, water, voxel and mesh tests passed; house shell failed at 60/62 (door/bed pending, 4 Wood remaining). Android export preflight run 46759142546 failed resource conservation mining reservation. No APK produced by that failed run.
+- Work-route planning now permits transit through temporarily occupied cells, still rejects occupied/reserved final stands and retains runtime collision/yield guards. Added occupied entrance regression (434f167). Single-worker conservation fixture now disables the two co-spawned idle workers (8fac011); resource assertions unchanged. Source repair 731f2e8. Combined CI required; device NOT RUN.
+
 ## 2026-12-01 — mining and construction milestone (owner-approved sequence)
 - Implemented source: authorized mining reach (4 blocks horizontally, open-shaft vertical reach up to 8), safe rim work, recoverable drops, bounded stand search, shared reservations, protected excavation floors, fair slot rotation, immediate next-work checks; remote building and one-block jumps remain.
 - Construction: projected local escape check and worker clearance before closure; mining/support conflict detection; dependent order cancellation and refunds; area-wide bottom-up staging with saved groups. Scope is bounded local escape, not guaranteed global egress.
