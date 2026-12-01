@@ -20,6 +20,8 @@ var owned: Dictionary = {} # only jobs inserted by this planner
 var clearance_targets: Dictionary = {} # Vector2i -> target y
 var sequences: Dictionary = {} # column -> {group,stage} for horizontal tunnel progression
 var next_sequence_group := 1
+var paused_columns: Dictionary = {}
+var priority_columns: Dictionary = {}
 
 func reset() -> void:
  columns.clear()
@@ -27,6 +29,8 @@ func reset() -> void:
  owned.clear()
  clearance_targets.clear()
  sequences.clear()
+ paused_columns.clear()
+ priority_columns.clear()
  next_sequence_group = 1
 
 func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: bool = false) -> int:
@@ -157,18 +161,27 @@ func schedule(rotate_pending: bool = false) -> void:
     active.erase(key)
    columns.erase(key)
    sequences.erase(key)
+   paused_columns.erase(key)
+   priority_columns.erase(key)
    continue
   if sequences.has(key):
    var group := int(sequences[key]["group"])
    var stage := int(sequences[key]["stage"])
    sequence_heads[group] = mini(int(sequence_heads.get(group,stage)),stage)
-  else:
+  elif not paused_columns.has(key):
    highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
  for entry in pending:
   var target: Vector3i = entry["next"]
-  if _eligible(entry["key"],target,highest_remaining,sequence_heads):
-   clearance_targets[entry["key"]] = target.y
+  var key: Vector2i = entry["key"]
+  if _eligible(key,target,highest_remaining,sequence_heads):
+   clearance_targets[key] = target.y
+  elif (sequences.has(key) or paused_columns.has(key)) and mining.designations.has(target):
+   mining.cancel(target)
+   owned.erase(target)
+   active.erase(key)
+   unqueued.emit(target)
+ pending.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return priority_columns.has(a["key"]) and not priority_columns.has(b["key"]))
  # Pause lower unassigned jobs; let workers finish jobs already reserved.
  for key in active.keys():
   if not columns.has(key):
@@ -219,6 +232,7 @@ func schedule(rotate_pending: bool = false) -> void:
    queued.emit(next)
 
 func _eligible(key: Vector2i,target: Vector3i,highest: int,heads: Dictionary) -> bool:
+ if paused_columns.has(key): return false
  if not sequences.has(key): return target.y == highest
  var group := int(sequences[key]["group"])
  return int(sequences[key]["stage"]) == int(heads.get(group,-1))
@@ -241,10 +255,36 @@ func cancel_columns(keys: Array) -> int:
    active.erase(key)
   columns.erase(key)
   sequences.erase(key)
+  paused_columns.erase(key)
+  priority_columns.erase(key)
   clearance_targets.erase(key)
   var surface := actual_surface(terrain,key.x,key.y)
   if surface >= 0: authorize_bottom(key,surface+1)
   count += 1
+ return count
+
+# Area controls change only still-pending plans, not completed terrain.
+func set_column_state(keys: Array,mode: String) -> int:
+ var changed := 0
+ for key in keys:
+  if not columns.has(key): continue
+  match mode:
+   "pause": paused_columns[key] = true
+   "resume": paused_columns.erase(key)
+   "high": priority_columns[key] = true
+   "normal": priority_columns.erase(key)
+   _: continue
+  changed += 1
+ if changed > 0: schedule(true)
+ return changed
+
+func remaining_blocks() -> int:
+ if terrain == null: return 0
+ var count := 0
+ for key in columns:
+  var limits: Dictionary = columns[key]
+  for y in range(int(limits["bottom"]),int(limits["top"])+1):
+   if terrain.block_at(Vector3i(key.x,y,key.y)) not in [World.Block.AIR,World.Block.WATER]: count += 1
  return count
 
 func snapshot() -> Dictionary:
@@ -259,7 +299,10 @@ func snapshot() -> Dictionary:
  var sequence_rows: Array = []
  for key in sequences:
   if columns.has(key): sequence_rows.append([key.x,key.y,int(sequences[key]["group"]),int(sequences[key]["stage"])])
- return {"columns":records,"manual_bottoms":floors,"sequences":sequence_rows}
+ var controls: Array = []
+ for key in columns:
+  if paused_columns.has(key) or priority_columns.has(key): controls.append([key.x,key.y,paused_columns.has(key),priority_columns.has(key)])
+ return {"columns":records,"manual_bottoms":floors,"sequences":sequence_rows,"controls":controls}
 
 func restore(data: Dictionary) -> void:
  reset()
@@ -320,4 +363,13 @@ func restore(data: Dictionary) -> void:
     group_ids[group] = next_sequence_group
     next_sequence_group += 1
    sequences[key] = {"group":group_ids[group],"stage":stage}
+ var controls = data.get("controls",[])
+ if controls is Array:
+  for row in controls:
+   if not row is Array or row.size() != 4: continue
+   if not (row[0] is int or row[0] is float) or not (row[1] is int or row[1] is float) or not row[2] is bool or not row[3] is bool: continue
+   var key := Vector2i(int(row[0]),int(row[1]))
+   if not columns.has(key): continue
+   if row[2]: paused_columns[key] = true
+   if row[3]: priority_columns[key] = true
  schedule()
