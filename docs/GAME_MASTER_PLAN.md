@@ -46,15 +46,21 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 5.1. Last full CI PASS f82b39a; Wood/Stone/Copper equipment and durability source pending batched CI. Tier prerequisites, Iron, optional Gold, Diamond and final alloy remain open. See [Equipment progression](EQUIPMENT_PROGRESSION.md).
+**Current position:** Phase 5.1; concurrent owner-directed HUD, Hauler bag and Haven Beacon slices. Latest documented full Godot PASS acda8d5 (46634312593); contextual HUD follow-up at 092103e0 is implemented in source, latest checks unverified. Wood/Stone/Copper equipment and durability require explicit lifecycle acceptance evidence. Tier prerequisites, Iron, optional Gold, Diamond and final alloy remain open. See [Equipment progression](EQUIPMENT_PROGRESSION.md).
+
+**Incremental audit — 2026-12-01 (source HEAD `092103e0`):**
+- Contextual HUD: implemented, unverified at HEAD. `world/world_view.gd` adds explicit queued-order cancellation dialog, separate preview cancellation, live 64-order capacity guard and action refresh. Prior selection-first baseline documented PASS [acda8d5 / 46634312593](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46634312593); see `docs/SELECTION_CONTROLS.md`. Physical camera/touch/layout and FPS NOT RUN.
+- Hauler bag +0–10 (16–36 ordinary cargo units) and Haven Beacon first slice: documented full PASS [b25a7cab / 46624046372](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46624046372) and [102baad / 46630091547](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46630091547), respectively, per `docs/AGENT_STATE.md`; material tiers, visual assets and device QA remain pending. Earlier beacon regression documented resolved; no new GLB authorized.
+- Existing colony profile/jobs, mining, building, hauling, terrain and offline target retain their prior acceptance status; this incremental diff changes only HUD source. No independent full asset/scene or runtime revalidation in this audit. Latest documented Android export remains dd55236 / 46551120058; current export and physical offline/device checks pending. No CI dispatched for this docs-only change.
+
 
 ### Next execution and acceptance gates
 
 **Implementation follow-up (2026-12-01):** [Godot validation 46615355884](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46615355884) PASS on `f82b39a`. Copper equipment source pending batched validation.
 
-- Latest established full Godot CI PASS on f82b39a. Copper tool family source pending batched CI; audit equipment and production lifecycle before major validation. Physical Phase 4 gates remain open.
+- Latest documented full Godot CI PASS on acda8d5 (46634312593); latest HUD revision 092103e0 has no combined statuses or PR workflow runs returned by the connector (push checks not independently confirmed). Physical Phase 4 gates remain open.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
-- Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
+- Risk: survival recovery, farming, drinking, rest and needs persistence have documented automated baseline PASS through d747fd0; procedural balance, medical care, sleep visuals and physical Android acceptance remain open. Preserve nonlethal recovery and migration.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
 
 ## Official branding
@@ -134,12 +140,12 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4R-01 | Implemented baseline / CI PASS: one-finger pan, two-finger orbit/pinch, Camera switch, center/reset/speed, Frontier UI | Physical gestures/layout/focus-loss QA |
 | 4R-02 | Partial / CI PASS: Select toggle, two corner taps/desktop drag, depth 1–8, 64-column cap, independent preview clearing, concurrent orders | Arbitrary add/remove selection, richer invalid/protected feedback, device QA |
 | 4R-03 | Partial / CI PASS: top-down staging, worker/tree protection, safe-floor clearance for occupied final/next-layer blocks, bounded 96-cell search | Ramp/stair access, blocked-depth feedback, physical multi-worker QA |
-| 4R-04 | Partial / previous CI PASS; latest house integration FAIL: both workers yield at narrow staircase, bounded passing-route attempt insufficient | Deterministic passage handoff, route/reservation diagnostics, full regression and physical traffic QA |
+| 4R-04 | Partial / historical staircase regression 31e5f7f superseded by documented house full PASS 9596540 | Physical traffic QA and regression monitoring |
 | 4R-05 | Partial / CI PASS: four selectable roles, one active job, exclusive job claims, bounded rotating scans, role-change cleanup | Player priorities, detailed idle reasons and unified inspector |
 | 4J-01 | Implemented profile baseline / CI PASS: four occupations, five wellbeing bars, editable names and seeded 120-name pool, old-save defaults | Physical keyboard/layout and save upgrade |
 | 4J-02 | Partial / CI PASS: automatic nearby reachable copper/silver/gold and tree searches; ore radius 4 and vertical radius 4, eight columns per search, tree candidates capped | Long-range discovery, specific resource targets, work zones, depletion feedback |
 | 4J-03 | Partial / focused mining CI PASS: faster Builder non-ore breaks, lower stamina cost, immediate next-job eligibility; Dirt/Wood placement and Hauler delivery passed earlier CI | Physical pace, house traffic and full latest-runtime CI |
-| 4R-06 | Latest Godot FAIL 31e5f7f; focused mining PASS; last full PASS b675fd4; APK PASS dd55236 | House regression, exact-runtime APK, physical install/upgrade/touch/FPS |
+| 4R-06 | Documented full Godot PASS acda8d5; latest HUD source unverified; older APK PASS dd55236 | Exact-runtime APK, physical install/upgrade/touch/FPS |
 | 4L-01 (4.3) | Partial / prior CI PASS: stored/reserved/available inventory summary in colony modal, wood escrow and progress persistence, conservation | Full transaction history, broader consumers and current integrated regression |
 | 4L-02 (4.4) | Partial / CI PASS: 1024-unit single depot, all/single-item filter, free +512 expansion, persisted settings and non-destructive old-save overflow | Multiple zones, paid storage construction, device QA |
 | 4L-03 (4.4) | Partial / prior CI PASS: incoming claims, split pickup, tracked Wood delivery, bounded two-order construction batches | Narrow passage handoff, multiple destinations, device QA |
@@ -320,10 +326,10 @@ See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing c
 
 ### Immediate execution queue and handoff
 
-1. Latest Godot FAIL on 31e5f7f (46576309969); focused mining/depth PASS; last full PASS b675fd4. Resolve the narrow staircase deadlock: inspect both workers' routes, yield timers and reservations; implement a deterministic passage handoff without teleportation, resource loss, or weakening the 4,000-step test. Verify 62 components, door/bed persistence, entrance/roof access and full pinned CI, then Android QA when requested.
+1. Validate contextual HUD at 092103e0 in the next authorized major batch: preview cancellation must preserve orders; explicit queued-order cancellation must require confirmation; live placement capacity must reject overflow. Retain documented 62-component house PASS 9596540 and verify physical Android gestures, traffic and FPS when requested.
 2. Preserve verified 4.3/4.4 single-depot capacity, filter, incoming and stock claims; full ledger UI and multiple stockpiles remain future acceptance work.
 3. After full house CI passes, finish remaining 4B-01/02/03/04 lifecycle and device acceptance. Preserve working delivery, preview and shell systems; do not restart them from scratch.
-4. Continue 4.6 equipment, 4.7 recoverable needs/farm/water, 4.8 time and 4.9 wildlife in existing order.
+4. Preserve documented 4.6–4.9 automated baselines; finish outstanding acceptance gates and continue Phase 5.1 equipment prerequisites, Iron, optional Gold, Diamond and Havensteel in approved order.
 5. Advance Phase 5–8 one complete vertical slice at a time after dependency gates. Major optional mechanics remain gated by owner approval. Record each completed ID, commit, test evidence, remaining blocker and exact next task in AGENT_STATE; do not estimate completion percentages from unchecked items.
 
 Status at reconciliation: documentation only; delivered baselines and verified CI are identified in the current implementation matrix; unchecked items retain outstanding acceptance work. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
