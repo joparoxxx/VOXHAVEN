@@ -288,6 +288,10 @@ func advance(delta: float) -> void:
 ## Pending designations plus excavation columns awaiting their current top layer.
 func _mining_clearance_targets() -> Dictionary:
 	var targets: Dictionary = dig.clearance_targets.duplicate()
+	# Avoid entering a future excavation floor, not just this tick's active layer.
+	for key in dig.columns:
+		var bottom := int(dig.columns[key]["bottom"])
+		targets[key] = mini(int(targets.get(key,bottom)),bottom)
 	for p in mining.designations:
 		var key := Vector2i(p.x,p.z)
 		targets[key] = mini(int(targets.get(key,p.y)),p.y)
@@ -315,6 +319,9 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	for worker_id in woodcut.work_positions:
 		if worker_id != c.id:
 			reserved[woodcut.work_positions[worker_id]] = true
+	for worker_id in builder.work_positions:
+		if worker_id != c.id:
+			reserved[builder.work_positions[worker_id]] = true
 	# A failed search must not spin every tick or prevent ordinary work that
 	# might open an escape path. Recheck after terrain edits or one second.
 	var step = Nav.clearance_step(terrain,c.position,targets,occupied,reserved)
@@ -484,6 +491,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if woodcut.complete(c):
 			c.wear_tool()
+			_next_job_search.erase(c.id)
 			return
 	if builder.has_assignment(c.id):
 		c.activity = "Building"
@@ -498,6 +506,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if builder.complete(c):
 			c.wear_tool()
+			_next_job_search.erase(c.id)
 			return
 	if farm.has_assignment(c.id):
 		farm.progress(c,logistics,STEP)
@@ -974,6 +983,7 @@ func _on_mining_completed(_position: Vector3i, _block: int) -> void:
 	if not dig.columns.is_empty():
 		planner_refresh_elapsed = 0.0
 		dig.schedule()
+		mining.clearance_targets = _mining_clearance_targets()
 
 ## Cached support probe: editing blocks or moving a worker invalidates it.
 ## Other ticks reuse the result and never re-run procedural terrain noise.
