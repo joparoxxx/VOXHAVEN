@@ -15,6 +15,8 @@ var terrain: World
 const STEP := 0.25
 const MAX_STEPS := 16
 const MINING_DURATION := 0.75
+# Builders clear common blocks briskly; ore mining retains its existing timing.
+const BUILDER_BREAK_DURATION := 0.5
 const WOODCUT_DURATION := 1.5
 const WOOD_BUILD_DURATION := 1.5
 const YIELD_TIMEOUT := 0.75
@@ -283,10 +285,13 @@ func execute(c: Colonist) -> void:
 		# Hold a real work phase at the target: no instantaneous one-step mining.
 		c.activity = "Mining"
 		c.work_progress += STEP
-		if c.work_progress < MINING_DURATION:
+		var break_duration := BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION
+		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
 		if mining.complete(c):
+			# The one-second idle retry limit is for failed searches, not completed work.
+			_next_job_search.erase(c.id)
 			return
 	if woodcut.has_assignment(c.id):
 		c.activity = "Chopping"

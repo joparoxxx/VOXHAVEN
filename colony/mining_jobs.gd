@@ -5,6 +5,8 @@ const Nav = preload("res://colony/navigation.gd")
 const Decor = preload("res://world/terrain_decor.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const BUILDER_BREAK_STAMINA_COST := 1.0
+const MINER_BREAK_STAMINA_COST := 4.0
 const MAX_JOBS := 256
 const MAX_DROPS := 512
 const MAX_JOB_SCAN := 6
@@ -219,7 +221,7 @@ func complete(c: Colonist) -> bool:
    return false
   add_drop(p,Resources.WOOD,2)
   cancel(p)
-  c.stamina = maxf(0.0,c.stamina - 4.0)
+  c.stamina = maxf(0.0,c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
   c.activity = "Mining"
   furniture_removed.emit(p)
   return true
@@ -242,7 +244,7 @@ func complete(c: Colonist) -> bool:
   return false
  add_drop(p,item_id,amount)
  cancel(p)
- c.stamina = maxf(0.0, c.stamina - 4.0)
+ c.stamina = maxf(0.0, c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
  c.activity = "Mining"
  mined.emit(p, block)
  return true

@@ -51,6 +51,7 @@ func _initialize() -> void:
 	worker.position = Vector3i(0,50,0)
 	_check(colony.mining.reserve(worker),"restored job resumes once worker moves away")
 	_check_clearance()
+	_check_builder_break_pace()
 	print("Mining refinement: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -142,3 +143,35 @@ func _check_clearance() -> void:
 	for tick in range(8):
 		alone.advance(Colony.STEP)
 	_check(isolated.block_at(floor_cell) == World.Block.STONE and alone.mining.designations.has(floor_cell) and alone.colonists[0].position == floor_cell+Vector3i.UP,"no safe exit leaves floor and order intact")
+
+func _check_builder_break_pace() -> void:
+	# Two solid blocks can both be reached without moving. Start near the
+	# work threshold to catch repeated rest pauses after each completed block.
+	var world := FlatWorld.new()
+	for x in range(-2,3):
+		for z in range(-2,3):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var left := Vector3i(-1,50,0)
+	var right := Vector3i(1,50,0)
+	world.set_block(left,World.Block.STONE)
+	world.set_block(right,World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.colonists[0].job_role = "Builder"
+	colony.colonists[0].stamina = 16.0
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	_check(colony.mining.designate(left) and colony.mining.designate(right),"queue adjacent Builder blocks")
+	var first_tick := -1
+	var second_tick := -1
+	for tick in range(40):
+		colony.advance(Colony.STEP)
+		var broken := int(world.block_at(left) == World.Block.AIR) + int(world.block_at(right) == World.Block.AIR)
+		if broken >= 1 and first_tick < 0: first_tick = tick
+		if broken == 2:
+			second_tick = tick
+			break
+	_check(first_tick >= 0 and second_tick >= 0 and second_tick-first_tick <= 6,"Builder resumes nearby break promptly even at low stamina")
+	_check(not colony.mining.is_worker_above(left) and not colony.mining.is_worker_above(right),"faster Builder still preserves occupied-block safety")
