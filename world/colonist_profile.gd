@@ -13,6 +13,7 @@ signal job_changed(index: int)
 signal name_changed(index: int)
 signal tool_changed(index: int)
 signal move_requested(index: int)
+signal settings_changed(index: int)
 
 var colony: Colony
 var selected_index := 0
@@ -20,6 +21,8 @@ var name_label: Label
 var status_label: Label
 var move_button: Button
 var cancel_move_button: Button
+var zone_selector: OptionButton
+var zone_label: Label
 var role_selector: OptionButton
 var role_description: Label
 var tool_selector: OptionButton
@@ -164,6 +167,29 @@ func _ready() -> void:
 	role_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	role_description.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(role_description)
+	zone_label = Label.new()
+	zone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	contents.add_child(zone_label)
+	zone_selector = OptionButton.new()
+	zone_selector.custom_minimum_size.y = 48
+	for radius in [0,8,16,32]:
+		zone_selector.add_item("Unrestricted" if radius == 0 else "Set zone ±%d blocks here" % radius,radius)
+	zone_selector.item_selected.connect(func(index: int):
+		if colony != null and selected_index < colony.colonists.size():
+			if colony.set_worker_zone(colony.colonists[selected_index].id,zone_selector.get_item_id(index)):
+				settings_changed.emit(selected_index)
+			refresh())
+	contents.add_child(zone_selector)
+	var recenter := Button.new()
+	recenter.text = "Recenter zone at colonist"
+	recenter.custom_minimum_size.y = 48
+	recenter.pressed.connect(func():
+		if colony != null and selected_index < colony.colonists.size():
+			var worker = colony.colonists[selected_index]
+			if worker.work_zone_radius > 0 and colony.set_worker_zone(worker.id,worker.work_zone_radius):
+				settings_changed.emit(selected_index)
+			refresh())
+	contents.add_child(recenter)
 	var tool_label := Label.new()
 	tool_label.text = "PRIMARY TOOL"
 	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -316,6 +342,10 @@ func refresh() -> void:
 	status_label.text = "%s  •  %d / %d" % [colony.worker_status(worker), selected_index+1, colony.colonists.size()]
 	move_button.disabled = worker.health <= 0.0 or colony.logistics.has_job(worker.id) or colony.logistics.carried.has(worker.id)
 	cancel_move_button.visible = colony.manual_moves.has(worker.id)
+	zone_label.text = "Work zone: unrestricted" if worker.work_zone_radius == 0 else "Work zone: %s ±%d blocks (next jobs)" % [str(worker.work_zone_center),worker.work_zone_radius]
+	var zone_index: int = zone_selector.get_item_index(worker.work_zone_radius)
+	if zone_index >= 0: zone_selector.select(zone_index)
+	zone_selector.disabled = worker.health <= 0.0
 	for key in NEEDS:
 		var value := clampf(float(worker.get(key)),0.0,100.0)
 		needs_bars[key].value = value
