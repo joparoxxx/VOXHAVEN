@@ -30,6 +30,8 @@ func _initialize() -> void:
  colony.colonists[2].health = 0
  var origin := Vector3i(3,50,-1)
  var cells := House.cells(origin)
+ var transit_ok := _occupied_entrance_test()
+ if not transit_ok: printerr("FAIL: occupied entrance transit")
  var ui_ok := _ui_preview_test(world,origin)
  if not ui_ok:
   printerr("House preview UI regression")
@@ -37,7 +39,7 @@ func _initialize() -> void:
   return
  var unique := {}
  for p in cells: unique[p] = true
- var ok: bool = ui_ok and cells.size() == House.BLOCK_COUNT and unique.size() == House.BLOCK_COUNT and House.WOOD_COST == 124
+ var ok: bool = ui_ok and transit_ok and cells.size() == House.BLOCK_COUNT and unique.size() == House.BLOCK_COUNT and House.WOOD_COST == 124
  # Insufficient queue capacity must not partially add the house.
  for i in 5: colony.builder.orders[Vector3i(100+i,50,100)] = World.Block.DIRT
  ok = ok and not House.queue(colony.builder,origin) and colony.builder.orders.size() == 5
@@ -128,3 +130,29 @@ func _ui_preview_test(world: FlatWorld, origin: Vector3i) -> bool:
  view.place_material_selector.free()
  view.free()
  return ok
+
+# A temporarily occupied one-cell entrance is traversable in planning,
+# but the actual job stand must remain exclusive. The simulation yields
+# before walking through the blocker rather than intersecting workers.
+func _occupied_entrance_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-3,6):
+  for z in range(-2,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ for x in range(4):
+  for z in range(4):
+   world.set_block(Vector3i(x,52,z),World.Block.STONE)
+   if (x in [0,3] or z in [0,3]) and not (x == 1 and z == 0):
+    for y in [50,51]: world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(1,50,-2))
+ colony.terrain = world
+ colony.builder.terrain = world
+ colony.builder.woodcut = null
+ colony.colonists[0].job_role = "Hauler"
+ colony.colonists[1].job_role = "Builder"
+ var entrance := Vector3i(1,50,0)
+ colony.colonists[1].position = entrance
+ colony.colonists[2].health = 0.0
+ var bed := Vector3i(2,50,1)
+ var work: Dictionary = colony.builder.work_route(colony.colonists[0].position,bed,colony.builder.BED_JOB,1,false)
+ return not work.is_empty() and work["stand"] != entrance and entrance in work["route"]
