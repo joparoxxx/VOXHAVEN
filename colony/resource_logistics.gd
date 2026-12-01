@@ -258,7 +258,7 @@ func reserve_blueprint(c: Colonist) -> bool:
  var cost: int = builder.material_cost(material)
  var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(available_units(material))/float(cost)))
  if limit <= 0: return false
- var keys: Array = builder.orders.keys()
+ var keys: Array = builder.ordered_sites()
  var checked := 0
  var chosen: Array[Vector3i] = []
  var depot_path: Array[Vector3i] = []
