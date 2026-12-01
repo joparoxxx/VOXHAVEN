@@ -65,3 +65,21 @@ static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first
 	if columns == 0 and marked_trees.is_empty():
 		message = "No new work: area already queued, blocked, or queue full"
 	return {"columns":columns,"trees":marked_trees,"message":message}
+
+# Explicit shaped bounds share the exact same protected planner and unified
+# tree-cut dispatcher. Underground/tunnel orders do not cut surface trees.
+static func shaped_area(world: World,mining: Mining,woodcut: Woodcut,dig: Dig,keys: Array[Vector2i],bounds: Dictionary,harvest_trees: bool,revise_depth: bool = true) -> Dictionary:
+	if keys.size() > Dig.MAX_COLUMNS:
+		return {"columns":0,"trees":[],"message":"Select up to 64 ground cells"}
+	var marked_trees: Array[Vector3i] = []
+	if harvest_trees:
+		for key in keys:
+			var surface := Dig.actual_surface(world,key.x,key.y)
+			if surface <= 0: continue
+			var ground := Vector3i(key.x,surface,key.y)
+			if mining.is_tree_base(ground) and woodcut.designate(ground+Vector3i.UP): marked_trees.append(ground+Vector3i.UP)
+	var columns := dig.request_bounds(bounds,revise_depth)
+	var skipped := maxi(0,keys.size()-columns-marked_trees.size())
+	var message := "Mine queued: %d columns, %d trees; %d skipped/already queued" % [columns,marked_trees.size(),skipped]
+	if columns == 0 and marked_trees.is_empty(): message = "No new work: selected cells empty, protected, already queued or beyond limits"
+	return {"columns":columns,"trees":marked_trees,"message":message}
