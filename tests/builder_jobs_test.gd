@@ -2,6 +2,7 @@ extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
+const Nav = preload("res://colony/navigation.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
@@ -62,6 +63,9 @@ func _initialize() -> void:
 	ok = ok and _gather_haul_build()
 	ok = ok and _role_change_releases_build()
 	ok = ok and _stacked_orders()
+	var area_ok := _occupied_area_fill()
+	var jump_ok := _jump_clearance()
+	ok = ok and area_ok and jump_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -184,3 +188,73 @@ func _stacked_orders() -> bool:
 	if not colony.builder.orders.has(upper) or colony.builder._prerequisites_met(upper): return false
 	world.set_block(base,World.Block.DIRT)
 	return colony.builder._prerequisites_met(upper) and colony.builder._valid_site(upper) and not colony.builder.designate_above(upper,World.Block.DIRT,base)
+
+# Reproduce a 3x4 fill with a Builder initially standing in the footprint.
+# The actual fixed-step AI must finish all twelve cells and retain support.
+func _occupied_area_fill() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,6):
+		for z in range(-2,7):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(-2,50,-2))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var worker = colony.colonists[0]
+	worker.position = Vector3i(1,50,1)
+	colony.logistics.inventory[World.Block.DIRT] = 12
+	for x in range(3):
+		for z in range(4):
+			if not colony.builder.designate(Vector3i(x,50,z),World.Block.DIRT,true):
+				printerr("Occupied area queue rejected ",Vector3i(x,50,z))
+				return false
+	var safe := true
+	for tick in range(600):
+		colony.advance(Colony.STEP)
+		safe = safe and Nav.standable(world,worker.position)
+		if colony.builder.orders.is_empty(): break
+	var built := 0
+	for x in range(3):
+		for z in range(4):
+			if world.block_at(Vector3i(x,50,z)) == World.Block.DIRT: built += 1
+	var ok := safe and built == 12 and colony.builder.orders.is_empty() and colony.logistics.available_units(World.Block.DIRT) == 0 and colony.logistics.stock_claims.is_empty()
+	if not ok: printerr("3x4 area fill: built=",built," pending=",colony.builder.orders," worker=",worker.position," activity=",worker.activity)
+	return ok
+
+# Escape from a final build cell surrounded by already built one-block steps.
+# A low ceiling must reject the jump instead of clipping through terrain.
+func _jump_clearance() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-1,2):
+		for z in range(-1,2):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var start := Vector3i(0,50,0)
+	for d in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+		world.set_block(start+d,World.Block.DIRT)
+	var landing := start+Vector3i.RIGHT+Vector3i.UP
+	var ok := Nav.can_step(world,start,landing) and Nav.route(world,start,landing).size() == 1
+	world.set_block(start+Vector3i.UP*2,World.Block.STONE)
+	ok = ok and not Nav.can_step(world,start,landing)
+	world.set_block(start+Vector3i.UP*2,World.Block.AIR)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(-1,50,-1))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var worker = colony.colonists[0]
+	worker.position = start
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	ok = ok and colony.builder.designate(start,World.Block.DIRT,true)
+	colony.advance(Colony.STEP)
+	ok = ok and worker.position.y == start.y+1 and worker.activity == "Jumping" and Nav.standable(world,worker.position)
+	for tick in range(80):
+		colony.advance(Colony.STEP)
+		if colony.builder.orders.is_empty(): break
+	ok = ok and world.block_at(start) == World.Block.DIRT and colony.builder.orders.is_empty() and Nav.standable(world,worker.position)
+	if not ok: printerr("Jump clearance failed: worker=",worker.position," pending=",colony.builder.orders)
+	return ok
