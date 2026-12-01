@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `9a12ed0`; observation and crafting pending combined CI.
+Audit: 2026-12-01; last full CI PASS `9a12ed0`; crafting CI 46603740771 FAIL on malformed boolean restore, correction pending combined validation.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |

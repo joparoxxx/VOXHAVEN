@@ -515,5 +515,12 @@ func _craft_test() -> bool:
 	ok = ok and restored.logistics.stock_claims.is_empty()
 	restored.craft.restore({"queued":1000,"repeat":"invalid"})
 	ok = ok and restored.craft.queued == Craft.MAX_QUEUE and not restored.craft.repeat
+	for invalid in [null,1,[],{}]:
+		restored.craft.restore({"queued":"invalid","repeat":invalid})
+		ok = ok and restored.craft.queued == 0 and not restored.craft.repeat
+	restored.restore_worker_needs({"1":{"resting":"invalid","stamina":20.0}})
+	ok = ok and not restored.colonists[0].resting
+	restored.restore_worker_needs({"1":{"resting":true,"stamina":20.0}})
+	ok = ok and restored.colonists[0].resting
 	DirAccess.remove_absolute(path)
 	return ok

@@ -115,4 +115,5 @@ func restore(data: Dictionary) -> void:
 	var count = data.get("queued",0)
 	if (count is int or count is float) and is_finite(float(count)) and float(count) == floor(float(count)):
 		queued = clampi(int(count),0,MAX_QUEUE)
-	repeat = data.get("repeat",false) == true
+	var saved_repeat = data.get("repeat",false)
+	repeat = saved_repeat is bool and saved_repeat

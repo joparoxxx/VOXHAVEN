@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — crafting CI failure and save boolean validation fix
+- [Godot validation 46603740771](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46603740771) FAIL on `dc26986` at Colony simulation and AI tests. Crafting assertions reached the success print, but malformed repeat string triggered SCRIPT ERROR at craft_jobs.gd:118 (String compared with bool); CI correctly rejected the log.
+- Explicitly validate boolean type before applying restored repeat and worker resting flags. Added regression for null/numeric/array/dictionary repeat, invalid queued count, malformed resting and valid resting. Keep malformed-input test and CI error gate intact.
+- Rerun combined major crafting validation via push despite small corrective diff; not a separate cosmetic CI. Last full PASS remains `9a12ed0`. No APK/downloads; next verify full CI before plank construction.
+
 ## 2026-12-01 — wildlife and HUD CI PASS; initial crafting source pending
 - Full pinned Godot [run 46601867021](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46601867021) PASS on `9a12ed0`, including HUD alerts, wildlife and previous regressions. Peaceful observation `2de7dea` skipped minor CI; included in next major validation.
 - 5.1 initial production: recipe registry, append item ID 103 Planks (not terrain ID 11); 1 Wood -> 2 Planks in 2 simulated seconds. Existing stockpile is temporary workstation; Builder with auto/mallet routes to legal adjacent stand, reserves input, processes and atomically creates ordinary output drop for Hauler. Capacity/filter rechecked, failed output refunds input, cancellation/role/tool/death/route interruption release claims without losing materials. One active processor, queue up to 16, optional repeat until 12 physical Planks including drops and cargo; manual orders may exceed target. Queue/repeat optional v1 save, claims rebuilt; old world defaults empty.

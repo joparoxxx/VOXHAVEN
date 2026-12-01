@@ -221,7 +221,8 @@ func restore_worker_needs(saved: Dictionary) -> void:
 			var value = row.get(key,null)
 			if (value is int or value is float) and is_finite(float(value)):
 				c.set(key,clampf(float(value),1.0 if key == "health" else 0.0,100.0))
-		c.resting = row.get("resting",false) == true and c.stamina < Needs.NIGHT_REST_END
+		var saved_resting = row.get("resting",false)
+		c.resting = saved_resting is bool and saved_resting and c.stamina < Needs.NIGHT_REST_END
 		c.activity = "Idle"
 
 func advance(delta: float) -> void:
