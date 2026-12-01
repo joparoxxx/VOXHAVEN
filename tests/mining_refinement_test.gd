@@ -44,8 +44,14 @@ func _initialize() -> void:
 	var first := Orders.single(world,colony.mining,colony.woodcut,colony.dig,target,2)
 	var second := Orders.single(world,colony.mining,colony.woodcut,colony.dig,target,2)
 	_check(first.job == "dig" and second.job == "cancel_dig" and colony.dig.columns.is_empty() and colony.mining.designations.is_empty(),"second tap cancels deep excavation")
+	_check(not colony.mining.respects_excavation_floor(target),"cancelled excavation protects remaining surface")
+	# A cancelled column must not resurrect from a stale save row. A separate
+	# authorized order tests the temporary-occupancy restore behavior.
 	var saved: Array[Vector3i] = [target]
 	worker.position = target + Vector3i.UP
+	colony.mining.restore_jobs(saved)
+	_check(not colony.mining.designations.has(target),"cancelled excavation rejects stale restored order")
+	colony.dig.authorize_bottom(Vector2i(target.x,target.z),target.y)
 	colony.mining.restore_jobs(saved)
 	_check(colony.mining.designations.has(target),"restore preserves temporarily occupied mining job")
 	_check(not colony.mining.reserve(worker),"occupied restored job stays protected")
