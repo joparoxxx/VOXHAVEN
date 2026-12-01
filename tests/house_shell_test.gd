@@ -89,6 +89,8 @@ func _initialize() -> void:
    " hauler ",colony.colonists[0].position," ",colony.colonists[0].activity,
    " builder ",colony.colonists[1].position," ",colony.colonists[1].activity,
    " stock ",colony.logistics.inventory," drops ",colony.mining.drops)
+  for p in colony.builder.orders:
+   printerr("Pending shell component: ",p," ",colony.builder.order_status(p))
  ok = ok and placed == House.BLOCK_COUNT and colony.builder.orders.is_empty()
  ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 0 and colony.logistics.carried.is_empty()
  # A two-high open doorway reaches the interior, and the scaffold reaches the roof.
