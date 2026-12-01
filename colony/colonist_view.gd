@@ -20,6 +20,11 @@ var equipment: Node3D
 var attached_mallet: Node3D
 var active_model_id := ""
 var using_cl1 := false
+var jump_active := false
+var jump_from := Vector3.ZERO
+var jump_to := Vector3.ZERO
+var jump_time := 0.0
+const JUMP_SECONDS := 0.25
 
 func setup(state: State) -> void:
 	position = Vector3(state.position)+Vector3(0.5,0,0.5)
@@ -109,10 +114,31 @@ func sync_state(state: State, delta: float, real_delta: float = -1.0) -> void:
 	var falling := target.y < position.y - 0.05
 	var move_speed: float = maxf(9.0,(position.y-target.y)*5.0) if falling else WALK_SPEED
 	var next_position := position.move_toward(target,maxf(0.0,delta)*move_speed)
+	# The simulation has already validated the landing and launch headroom.
+	# Lift first, then cross onto the block; no new rig or animation clip.
+	if jump_active and not jump_to.is_equal_approx(target): jump_active = false
+	var horizontal := Vector2(offset.x,offset.z).length()
+	if not jump_active and offset.y > 0.85 and offset.y < 1.15 and horizontal > 0.1 and horizontal < 1.5:
+		jump_active = true
+		jump_from = position
+		jump_to = target
+		jump_time = 0.0
+	var jumping := jump_active
+	if jumping:
+		jump_time = minf(JUMP_SECONDS,jump_time+maxf(0.0,delta))
+		var t := jump_time/JUMP_SECONDS
+		var lateral := smoothstep(0.25,1.0,t)
+		next_position = jump_from.lerp(jump_to,lateral)
+		next_position.y = lerpf(jump_from.y,jump_to.y,smoothstep(0.0,0.45,t)) + 0.08*sin(PI*t)
+		if t >= 1.0:
+			next_position = jump_to
+			jump_active = false
 	var seconds := real_delta if real_delta >= 0.0 else delta
 	var sim_rate := maxf(0.0,delta) / maxf(0.000001,seconds)
 	var clip := "Idle"
-	if CL1.is_mining(state.activity) or state.activity in ["Chopping","Building"]:
+	if jumping:
+		clip = "Idle_Hold" if state.activity == "Carrying resources" else "Idle"
+	elif CL1.is_mining(state.activity) or state.activity in ["Chopping","Building"]:
 		clip = "Punch"
 	elif state.activity == "Falling" or falling:
 		clip = "Idle"
