@@ -30,6 +30,10 @@ Workers automatically step away from queued mining blocks beneath them, includin
 
 Builder non-ore breaking now takes 0.5 simulated seconds instead of 0.75, costs 1 stamina instead of 4, and clears the idle-search cooldown after successful breaks. Failed searches remain throttled; Miner timing/cost and existing protection rules unchanged. Focused low-stamina two-block regression (at most six 0.25s ticks between nearby completions) PASS on 31e5f7f; actual Android responsiveness NOT RUN.
 
+## Construction clearance and one-block jumps
+
+Area placement retains temporarily occupied block orders. Workers step or jump onto safe adjacent one-block ledges when clearing building sites; Builders prefer unmarked work stands and cannot place blocks through a worker. See [selection controls](docs/SELECTION_CONTROLS.md). Regression source committed; current Godot result and Android verification pending.
+
 ## Construction material claims
 
 Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Wood delivery and placement are a newer prototype; broader multi-material construction and device validation remain pending.
