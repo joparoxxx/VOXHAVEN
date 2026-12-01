@@ -26,7 +26,7 @@ var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
 var clearance_targets: Dictionary = {}
 var excavation_columns: Dictionary = {} # live planner bounds
-var excavation_floors: Dictionary = {} # retained manual stop Y per column
+var manual_bottoms: Dictionary = {} # lowest authorized removable Y per column
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
  if not Resources.is_valid(item_id):
@@ -62,7 +62,7 @@ func reset() -> void:
  scan_cursor = 0
  clearance_targets.clear()
  excavation_columns = {}
- excavation_floors = {}
+ manual_bottoms.clear()
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -94,7 +94,16 @@ func is_protected(p: Vector3i) -> bool:
 
 func respects_excavation_floor(p: Vector3i) -> bool:
  var key := Vector2i(p.x,p.z)
- return not excavation_floors.has(key) or p.y > int(excavation_floors[key])
+ return not manual_bottoms.has(key) or p.y >= int(manual_bottoms[key])
+
+func below_manual_limit(p: Vector3i) -> bool:
+ return not respects_excavation_floor(p)
+
+func authorize_column(key: Vector2i,bottom: int) -> void:
+ manual_bottoms[key] = bottom
+ for target in designations.keys():
+  if target.x == key.x and target.z == key.y and target.y < bottom:
+   cancel(target)
 
 func designate(p: Vector3i) -> bool:
  if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p) or not respects_excavation_floor(p):
