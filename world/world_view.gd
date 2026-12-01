@@ -1317,14 +1317,14 @@ func _place_selected() -> void:
 	for z in range(mini(selection_first.z,selection_last.z),maxi(selection_first.z,selection_last.z)+1):
 		for x in range(mini(selection_first.x,selection_last.x),maxi(selection_first.x,selection_last.x)+1):
 			var base := Vector3i(x,base_y,z)
-			if not colony.builder.designate(base,block):
+			if not colony.builder.designate(base,block,true):
 				skipped += place_height
 				continue
 			queued += 1
 			markers.append(base)
 			for level in range(1,place_height):
 				var target := base + Vector3i.UP*level
-				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN):
+				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN,true):
 					skipped += place_height-level
 					break
 				queued += 1
@@ -1333,7 +1333,7 @@ func _place_selected() -> void:
 		show_build_markers(markers)
 		clear_selection()
 		action_mode = "Pan"
-	status.text = "Queued %d blocks at Y %d–%d; skipped %d blocked or unsupported cells. Builder and materials required." % [queued,base_y,base_y+place_height-1,skipped]
+	status.text = "Queued %d blocks at Y %d–%d; skipped %d invalid or unsupported cells. Occupied sites wait for clearance." % [queued,base_y,base_y+place_height-1,skipped]
 
 func _cancel_area() -> void:
 	if selection_stage == 0:
