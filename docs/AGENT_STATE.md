@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 furniture work-stand handoff — pending CI
+- Confirmed Godot 4.5.1 [run 46581117607](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46581117607) FAIL on `778cb51`: house reached 61/62, door installed, bed at (5,51,0) pending. Hauler idle at (4,51,0), Builder idle outside at (4,50,-2), stock and drops empty. This matches a delivered bed with its only legal work stand occupied by the Hauler; exact escrow not printed in that run. Prior buried-material failure no longer appeared.
+- Runtime `d0e224e`: after the final furniture delivery in a batch, Hauler takes the ordinary route back toward the depot instead of remaining on the furniture work stand. No teleportation, recipe, save ID, footprint or test-bound change; if no depot route exists, the normal idle recovery remains.
+- Test `9596540`: isolated two-wide enclosed room, open doorway, last bed material delivered from its sole legal stand; checks that the Hauler begins leaving and Builder completes the bed with no stranded resources. Original 62-part / 4,000-step house integration remains unchanged.
+- New exact-head Godot validation pending; local Godot, APK and physical device NOT RUN. Do not mark house complete before full CI PASS. No files or APK downloaded.
+
 ## 2026-12-01 construction drop recovery — pending CI
 - Godot 4.5.1 [run 46579873181](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46579873181) FAIL on `91286ff`: house reached 60/62, only door and bed pending, both workers idle on roof, no stock, four Wood in a drop at (6,52,-1), a completed wall cell. Import, mining/excavation, registry, voxel and chunk mesh checks passed; later colony regressions skipped.
 - Commits `251a898`, `7c9b325`: construction plans bounded local relocation of footprint drops to a compatible standable work cell before placement; applies moves only after successful construction, preserving counts and the existing claim revalidation. Same-cell resource pickup is now supported. If no safe compatible cell exists, the build stays queued. No save format changes.
