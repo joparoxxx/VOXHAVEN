@@ -12,6 +12,7 @@ const ResourceTypes = preload("res://colony/resource_types.gd")
 const Recipes = preload("res://colony/recipe_registry.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
+const TerrainPlan = preload("res://colony/terrain_plan.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
 const HouseShell = preload("res://colony/house_shell.gd")
@@ -58,6 +59,16 @@ var area_material_selector: OptionButton
 var selection_actions: HFlowContainer
 var main_bar: HFlowContainer
 var area_intent := ""
+var area_shape := TerrainPlan.Shape.AREA
+var area_mine_mode := TerrainPlan.MineMode.EXCAVATE
+var area_build_mode := TerrainPlan.BuildMode.FILL
+var area_shape_selector: OptionButton
+var area_mine_selector: OptionButton
+var area_build_selector: OptionButton
+var area_edit_button: Button
+var area_editing := false
+var area_cell_edits: Dictionary = {}
+var selection_cells_preview: MultiMeshInstance3D
 var area_confirm: Button
 var area_cancel_orders_button: Button
 var area_cancel_dialog: ConfirmationDialog
@@ -449,6 +460,31 @@ func _ready() -> void:
 		area_mode_buttons[action] = area_button
 		area_button.pressed.connect(_choose_area_intent.bind(action))
 		selection_actions.add_child(area_button)
+	area_shape_selector = OptionButton.new()
+	area_shape_selector.custom_minimum_size = Vector2(124,48)
+	for label_text in ["Rectangle","Single","Line","Outline"]: area_shape_selector.add_item(label_text)
+	area_shape_selector.get_popup().theme = frontier_theme
+	area_shape_selector.item_selected.connect(_on_area_shape)
+	selection_actions.add_child(area_shape_selector)
+	area_mine_selector = OptionButton.new()
+	area_mine_selector.custom_minimum_size = Vector2(140,48)
+	for label_text in ["Excavate","Level terrain","Mine stairs","Mine ramp","Tunnel","Mine layer"]: area_mine_selector.add_item(label_text)
+	area_mine_selector.get_popup().theme = frontier_theme
+	area_mine_selector.item_selected.connect(_on_area_mine_mode)
+	selection_actions.add_child(area_mine_selector)
+	area_build_selector = OptionButton.new()
+	area_build_selector.custom_minimum_size = Vector2(140,48)
+	for label_text in ["Solid fill","Floor","Wall","Hollow","Pillar","Staircase"]: area_build_selector.add_item(label_text)
+	area_build_selector.get_popup().theme = frontier_theme
+	area_build_selector.item_selected.connect(_on_area_build_mode)
+	selection_actions.add_child(area_build_selector)
+	area_edit_button = Button.new()
+	area_edit_button.text = "Edit cells"
+	area_edit_button.custom_minimum_size = Vector2(112,48)
+	area_edit_button.toggle_mode = true
+	Frontier.decorate(area_edit_button,"select","FrontierUtility")
+	area_edit_button.toggled.connect(_on_area_edit)
+	selection_actions.add_child(area_edit_button)
 	area_material_selector = OptionButton.new()
 	area_material_selector.custom_minimum_size = Vector2(120,48)
 	area_material_selector.add_item("Dirt",World.Block.DIRT)
@@ -595,16 +631,88 @@ func _cancel_hud_preview() -> void:
 	select_action("Pan")
 	status.text = "Selection cleared; existing work orders kept"
 
-func _choose_area_intent(intent: String) -> void:
-	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
-	area_intent = intent
+func _reset_area_options() -> void:
+	area_shape = TerrainPlan.Shape.AREA
+	area_mine_mode = TerrainPlan.MineMode.EXCAVATE
+	area_build_mode = TerrainPlan.BuildMode.FILL
+	area_editing = false
+	area_cell_edits.clear()
+	if area_shape_selector != null: area_shape_selector.select(0)
+	if area_mine_selector != null: area_mine_selector.select(0)
+	if area_build_selector != null: area_build_selector.select(0)
+	if area_edit_button != null: area_edit_button.set_pressed_no_signal(false)
+
+func _required_area_shape() -> int:
+	if area_intent == "Mine" and area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP,TerrainPlan.MineMode.TUNNEL]: return TerrainPlan.Shape.LINE
+	if area_intent == "Place":
+		match area_build_mode:
+			TerrainPlan.BuildMode.WALL,TerrainPlan.BuildMode.STAIR: return TerrainPlan.Shape.LINE
+			TerrainPlan.BuildMode.HOLLOW: return TerrainPlan.Shape.OUTLINE
+			TerrainPlan.BuildMode.PILLAR: return TerrainPlan.Shape.SINGLE
+	return -1
+
+func _allows_cell_edit() -> bool:
+	return not (area_intent == "Mine" and area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP,TerrainPlan.MineMode.TUNNEL]) and not (area_intent == "Place" and area_build_mode == TerrainPlan.BuildMode.STAIR)
+
+func _on_area_shape(index: int) -> void:
+	area_shape = index
+	var required := _required_area_shape()
+	if required >= 0 and required != index:
+		if area_intent == "Mine":
+			area_mine_mode = TerrainPlan.MineMode.EXCAVATE
+			if area_mine_selector != null: area_mine_selector.select(0)
+		else:
+			area_build_mode = TerrainPlan.BuildMode.FILL
+			if area_build_selector != null: area_build_selector.select(0)
+	area_cell_edits.clear()
+	_on_area_edit(false)
 	update_selection_preview()
 	_selection_status()
 
+func _apply_required_shape() -> void:
+	var required := _required_area_shape()
+	if required >= 0:
+		area_shape = required
+		if area_shape_selector != null: area_shape_selector.select(required)
+	area_cell_edits.clear()
+	_on_area_edit(false)
+	update_selection_preview()
+	_selection_status()
+
+func _on_area_mine_mode(index: int) -> void:
+	area_mine_mode = index
+	_apply_required_shape()
+
+func _on_area_build_mode(index: int) -> void:
+	area_build_mode = index
+	_apply_required_shape()
+
+func _on_area_edit(enabled: bool) -> void:
+	area_editing = enabled and selection_stage == 2 and selection_count() <= colony.dig.MAX_COLUMNS and _allows_cell_edit()
+	if area_edit_button != null:
+		area_edit_button.set_pressed_no_signal(area_editing)
+		area_edit_button.text = "Done editing" if area_editing else "Edit cells"
+	if status != null and area_editing: status.text = "Tap cells to add/remove them; tap Done editing before Confirm"
+
+func _selection_columns() -> Array[Vector2i]:
+	return TerrainPlan.columns(selection_first,selection_last,area_shape,area_cell_edits)
+
+func _planned_build_count() -> int:
+	if selection_stage == 0: return 0
+	return TerrainPlan.build_count(_selection_columns(),area_build_mode,place_height)
+
+func _mine_plan() -> Dictionary:
+	return TerrainPlan.excavation(world,_selection_columns(),selection_first,area_mine_mode,dig_depth)
+
+func _choose_area_intent(intent: String) -> void:
+	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
+	area_intent = intent
+	_apply_required_shape()
+
 func _confirm_area_intent() -> void:
 	if selection_stage != 2 or camera_control_enabled or area_intent not in ["Mine","Place"]: return
-	if selection_count() > colony.dig.MAX_COLUMNS: return
-	if area_intent == "Place" and selection_count()*place_height > BuilderJobs.MAX_ORDERS-colony.builder.orders.size():
+	if selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS or area_editing: return
+	if area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size():
 		_selection_status()
 		return
 	select_action(area_intent)
@@ -1216,6 +1324,8 @@ func adjust_place_height(direction: int) -> void:
 func clear_selection() -> void:
 	selection_stage = 0
 	area_intent = ""
+	_reset_area_options()
+	if selection_cells_preview != null: selection_cells_preview.hide()
 	if selection_preview != null:
 		selection_preview.visible = false
 	_update_action_buttons()
@@ -1231,24 +1341,39 @@ func _selection_status() -> void:
 		status.text = "Too large: %d columns (maximum %d). Select a smaller area" % [selection_count(),colony.dig.MAX_COLUMNS]
 	elif selection_stage == 1 and not select_drag_active:
 		status.text = "Select: tap the second corner"
+	elif area_editing:
+		status.text = "%d cells selected • Tap to add/remove • Done editing to confirm" % selection_count()
 	else:
 		status.text = "Selected: %d/%d columns | Mine depth %d | Height %d | Place starts at Y %d" % [selection_count(),colony.dig.MAX_COLUMNS,dig_depth,place_height,selection_first.y+1]
 		if area_confirm != null:
 			match area_intent:
-				"Mine": status.text = "%d columns • Depth %d • Confirm to queue excavation" % [selection_count(),dig_depth]
-				"Place": status.text = "%d blocks • Height %d • %d free build slots" % [selection_count()*place_height,place_height,BuilderJobs.MAX_ORDERS-colony.builder.orders.size()]
+				"Mine":
+					var plan := _mine_plan()
+					var mode_hint := "Depth %d" % dig_depth
+					if area_mine_mode == TerrainPlan.MineMode.LEVEL: mode_hint = "Level to Y %d" % selection_first.y
+					elif area_mine_mode == TerrainPlan.MineMode.TUNNEL: mode_hint = "Tunnel 2 high at Y %d" % selection_first.y
+					elif area_mine_mode == TerrainPlan.MineMode.LAYER: mode_hint = "Layer Y %d" % selection_first.y
+					status.text = "%d columns • %s • %d solid blocks / %d skipped • Confirm" % [selection_count(),mode_hint,int(plan["blocks"]),int(plan["skipped"])]
+				"Place":
+					var height_hint := 1 if area_build_mode == TerrainPlan.BuildMode.FLOOR else place_height
+					status.text = "%d blocks • Height %d • %d free build slots" % [_planned_build_count(),height_hint,BuilderJobs.MAX_ORDERS-colony.builder.orders.size()]
 				_: status.text = "%d columns selected • Choose Mine or Place" % selection_count()
 
 func selection_count() -> int:
 	if selection_stage == 0:
 		return 0
-	return (absi(selection_first.x-selection_last.x)+1)*(absi(selection_first.z-selection_last.z)+1)
+	return TerrainPlan.column_count(selection_first,selection_last,area_shape,area_cell_edits)
 
 func update_selection_preview() -> void:
 	if selection_preview == null:
 		return
 	selection_preview.visible = selection_stage != 0
+	if selection_cells_preview != null: selection_cells_preview.hide()
 	if selection_stage == 0:
+		return
+	if selection_stage == 2 and selection_count() <= colony.dig.MAX_COLUMNS:
+		selection_preview.hide()
+		_update_cell_preview()
 		return
 	var x0 := mini(selection_first.x,selection_last.x)
 	var x1 := maxi(selection_first.x,selection_last.x)
@@ -1263,9 +1388,65 @@ func update_selection_preview() -> void:
 	paint.albedo_color = Color(0.9,0.22,0.2,0.35) if area_intent == "Mine" else (Color(0.2,0.72,1.0,0.25) if area_intent == "Place" else Color(0.95,0.76,0.22,0.4))
 	if selection_count()>colony.dig.MAX_COLUMNS: paint.albedo_color = Color(1.0,0.42,0.1,0.4)
 
+func _update_cell_preview() -> void:
+	if selection_cells_preview == null:
+		selection_cells_preview = MultiMeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3.ONE
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.use_colors = true
+		batch.mesh = mesh
+		selection_cells_preview.multimesh = batch
+		var paint := StandardMaterial3D.new()
+		paint.vertex_color_use_as_albedo = true
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		paint.no_depth_test = true
+		selection_cells_preview.material_override = paint
+		selection_cells_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(selection_cells_preview)
+	var keys := _selection_columns()
+	var bounds: Dictionary = _mine_plan().get("bounds",{}) if area_intent == "Mine" else {}
+	var batch := selection_cells_preview.multimesh
+	batch.instance_count = keys.size()
+	for i in keys.size():
+		var key := keys[i]
+		var base_y := float(selection_first.y+1)
+		var height := 0.07
+		var color := Color(0.95,0.76,0.22,0.5)
+		if area_intent == "Mine":
+			color = Color(0.95,0.22,0.18,0.30)
+			if bounds.has(key):
+				var limits: Dictionary = bounds[key]
+				base_y = float(limits["bottom"])
+				height = float(int(limits["top"])-int(limits["bottom"])+1)
+				if colony.mining.is_tree_above(Vector3i(key.x,int(limits["top"]),key.y)) or world.furniture_support(Vector3i(key.x,int(limits["top"]),key.y)): color = Color(1.0,0.55,0.15,0.45)
+			else:
+				color = Color(0.6,0.6,0.6,0.35)
+		elif area_intent == "Place":
+			height = float(TerrainPlan.build_height(area_build_mode,i,place_height))
+			color = Color(0.2,0.72,1.0,0.32)
+			if area_material_selector != null and not colony.builder.placement_issue(Vector3i(key.x,int(base_y),key.y),area_material_selector.get_selected_id(),true).is_empty(): color = Color(1.0,0.55,0.15,0.45)
+		batch.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(0.96,height,0.96)),Vector3(float(key.x)+0.5,base_y+height*0.5,float(key.y)+0.5)))
+		batch.set_instance_color(i,color)
+	selection_cells_preview.show()
+
 func _record_selection(p: Vector3i) -> void:
+	if selection_stage == 2 and area_editing:
+		var key := Vector2i(p.x,p.z)
+		var selected := _selection_columns()
+		if selected.size() >= colony.dig.MAX_COLUMNS and not selected.has(key):
+			if status != null: status.text = "Selection limited to 64 cells; remove one first"
+			return
+		area_cell_edits[key] = not selected.has(key)
+		update_selection_preview()
+		_selection_status()
+		return
 	if selection_stage != 1:
 		area_intent = ""
+		_reset_area_options()
 		selection_first = p
 		selection_last = p
 		selection_stage = 1
@@ -1294,7 +1475,9 @@ func _select_screen(screen: Vector2) -> void:
 	_record_selection(Vector3i((point-normal*0.01).floor()))
 
 func _mine_selected() -> void:
-	var result := WorkOrders.area(world,colony.mining,colony.woodcut,colony.dig,selection_first,selection_last,dig_depth,true)
+	var plan := _mine_plan()
+	var harvest := area_mine_mode not in [TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]
+	var result := WorkOrders.shaped_area(world,colony.mining,colony.woodcut,colony.dig,_selection_columns(),plan["bounds"],harvest,true)
 	for tree in result["trees"]:
 		show_woodcut_marker(tree)
 	status.text = str(result["message"])
@@ -1305,7 +1488,7 @@ func _mine_selected() -> void:
 func _place_selected() -> void:
 	if world == null or area_material_selector == null or selection_stage != 2: return
 	var columns := selection_count()
-	var desired := columns * place_height
+	var desired := _planned_build_count()
 	var available := BuilderJobs.MAX_ORDERS - colony.builder.orders.size()
 	if columns > colony.dig.MAX_COLUMNS or desired > available:
 		status.text = "Cannot queue %d blocks: %d build slots available. Reduce area or height." % [desired,available]
@@ -1316,61 +1499,64 @@ func _place_selected() -> void:
 	var queued := 0
 	var markers: Array[Vector3i] = []
 	var skipped := 0
-	for z in range(mini(selection_first.z,selection_last.z),maxi(selection_first.z,selection_last.z)+1):
-		for x in range(mini(selection_first.x,selection_last.x),maxi(selection_first.x,selection_last.x)+1):
-			var base := Vector3i(x,base_y,z)
-			if not colony.builder.designate(base,block,true,area_group):
-				skipped += place_height
+	var keys := _selection_columns()
+	for i in keys.size():
+		var key := keys[i]
+		var height := TerrainPlan.build_height(area_build_mode,i,place_height)
+		for level in range(height):
+			var target := Vector3i(key.x,base_y+level,key.y)
+			var support := target+Vector3i.DOWN
+			# Extend compatible existing terrain/orders without duplicating them.
+			if world.block_at(target) == block or int(colony.builder.orders.get(target,-1)) == block:
 				continue
+			var accepted := false
+			if colony.builder.orders.has(support):
+				accepted = colony.builder.designate_above(target,block,support,true,area_group)
+			else:
+				accepted = colony.builder.designate(target,block,true,area_group)
+			if not accepted:
+				skipped += height-level
+				break
 			queued += 1
-			markers.append(base)
-			for level in range(1,place_height):
-				var target := base + Vector3i.UP*level
-				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN,true,area_group):
-					skipped += place_height-level
-					break
-				queued += 1
-				markers.append(target)
+			markers.append(target)
+
 	if queued > 0:
 		show_build_markers(markers)
 		clear_selection()
 		action_mode = "Pan"
-	status.text = "Queued %d blocks at Y %d–%d; skipped %d invalid or unsupported cells. Occupied sites wait for clearance." % [queued,base_y,base_y+place_height-1,skipped]
+	status.text = "Queued %d blocks; %d already built/queued; %d invalid or unsupported. Occupied sites wait for clearance." % [queued,maxi(0,desired-queued-skipped),skipped]
 
 func _cancel_area() -> void:
 	if selection_stage == 0:
 		action_mode = "Cancel"
 		status.text = "Cancel: tap a mining designation or tree base"
 		return
-	# The planner removes owned jobs, so clear their marker nodes first.
-	var x0_pending := mini(selection_first.x,selection_last.x)
-	var x1_pending := maxi(selection_first.x,selection_last.x)
-	var z0_pending := mini(selection_first.z,selection_last.z)
-	var z1_pending := maxi(selection_first.z,selection_last.z)
+	if selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS:
+		status.text = "Choose up to 64 cells to cancel"
+		return
+	var keys := _selection_columns()
+	var chosen := {}
+	for cell in keys: chosen[cell] = true
 	for key in colony.dig.owned.keys():
 		var p: Vector3i = key
-		if p.x>=x0_pending and p.x<=x1_pending and p.z>=z0_pending and p.z<=z1_pending:
-			remove_mining_marker(p)
-	var count := colony.dig.cancel_area(selection_first,selection_last)
-	var x0 := mini(selection_first.x,selection_last.x)
-	var x1 := maxi(selection_first.x,selection_last.x)
-	var z0 := mini(selection_first.z,selection_last.z)
-	var z1 := maxi(selection_first.z,selection_last.z)
+		if chosen.has(Vector2i(p.x,p.z)): remove_mining_marker(p)
+	var count := colony.dig.cancel_columns(keys)
 	for key in colony.mining.designations.keys():
 		var p: Vector3i = key
-		if p.x>=x0 and p.x<=x1 and p.z>=z0 and p.z<=z1:
+		if chosen.has(Vector2i(p.x,p.z)):
 			colony.mining.cancel(p)
 			remove_mining_marker(p)
 	for key in colony.woodcut.designations.keys():
 		var p: Vector3i = key
-		if p.x>=x0 and p.x<=x1 and p.z>=z0 and p.z<=z1:
+		if chosen.has(Vector2i(p.x,p.z)):
 			colony.woodcut.cancel(p)
 			remove_woodcut_marker(p)
 	for key in colony.builder.orders.keys():
 		var p: Vector3i = key
-		if p.x>=x0 and p.x<=x1 and p.z>=z0 and p.z<=z1:
+		if chosen.has(Vector2i(p.x,p.z)):
 			colony.builder.cancel(p)
 			remove_build_marker(p)
+
 	status.text = "Cancelled %d excavation columns and work in area" % count
 	clear_selection()
 	action_mode = "Select"
@@ -1402,9 +1588,15 @@ func _update_action_buttons() -> void:
 	if depth_controls != null: depth_controls.visible = area_ready and (area_confirm == null or area_intent == "Mine") or (action_mode == "Mine" and not camera_control_enabled)
 	if place_height_controls != null: place_height_controls.visible = area_ready and (area_confirm == null or area_intent == "Place")
 	if area_material_selector != null: area_material_selector.visible = area_ready and (area_confirm == null or area_intent == "Place")
+	if area_shape_selector != null: area_shape_selector.visible = area_ready
+	if area_mine_selector != null: area_mine_selector.visible = area_ready and area_intent == "Mine"
+	if area_build_selector != null: area_build_selector.visible = area_ready and area_intent == "Place"
+	if area_edit_button != null: area_edit_button.visible = area_ready and _allows_cell_edit()
+	if area_ready and area_intent == "Mine" and depth_controls != null and area_mine_mode in [TerrainPlan.MineMode.LEVEL,TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]: depth_controls.hide()
+	if area_ready and area_intent == "Place" and place_height_controls != null and area_build_mode == TerrainPlan.BuildMode.FLOOR: place_height_controls.hide()
 	if area_confirm != null:
 		area_confirm.visible = area_ready and not area_intent.is_empty()
-		area_confirm.disabled = selection_count() > colony.dig.MAX_COLUMNS or (area_intent == "Place" and selection_count()*place_height > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
+		area_confirm.disabled = area_editing or selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS or (area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
 	for intent in area_mode_buttons:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
 	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
@@ -2303,8 +2495,10 @@ func _inspect_idle(screen: Vector2) -> void:
 	status.text = "%s at %s • Select to work" % [ResourceTypes.display_name(world.block_at(p)),str(p)]
 
 func _drag_select(start: Vector2, current: Vector2) -> void:
+	if area_editing: return
 	if not select_drag_active:
 		area_intent = ""
+		_reset_area_options()
 		var first_hit := _ray_hit(start)
 		if first_hit.is_empty() or (first_hit["normal"] as Vector3).y <= 0.8:
 			return
@@ -2325,6 +2519,7 @@ func _drag_select(start: Vector2, current: Vector2) -> void:
 func _finish_drag_selection() -> void:
 	if select_drag_active:
 		selection_stage = 2
+		update_selection_preview()
 		_selection_status()
 	select_drag_active = false
 
