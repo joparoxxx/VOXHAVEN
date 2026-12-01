@@ -17,6 +17,7 @@ var workers: Array = []
 var orders: Dictionary = {} # position -> block
 var delivered_wood: Dictionary = {} # position -> Wood already delivered
 var wood_progress: Dictionary = {} # position -> completed simulated seconds
+var prerequisites: Dictionary = {} # position -> supporting cells for staged blueprints
 var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
@@ -29,6 +30,7 @@ func reset(refund_delivered: bool = true) -> void:
 			_refund_wood(int(delivered_wood[p]))
 	delivered_wood.clear()
 	wood_progress.clear()
+	prerequisites.clear()
 	if logistics != null:
 		for p in orders:
 			logistics.cancel_blueprint(p)
@@ -50,10 +52,17 @@ func _solid_support(p: Vector3i, block: int) -> bool:
 			if terrain.block_at(p+direction) not in [World.Block.AIR,World.Block.WATER]: return true
 	return false
 
+func _prerequisites_met(p: Vector3i) -> bool:
+	if terrain == null: return false
+	for support in prerequisites.get(p,[]):
+		if terrain.block_at(support) in [World.Block.AIR,World.Block.WATER]: return false
+	return true
+
 func _valid_site(p: Vector3i) -> bool:
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
 	if logistics != null and p == logistics.depot: return false
+	if not _prerequisites_met(p): return false
 	if terrain.block_at(p) != World.Block.AIR or not _solid_support(p,int(orders.get(p,World.Block.DIRT))):
 		return false
 	return woodcut == null or not woodcut.tree_exists(p)
@@ -115,6 +124,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
+	if not _prerequisites_met(p): return "Waiting for supporting staircase"
 	if not _valid_site(p): return "Blocked: site or support changed"
 	if _occupied(p): return "Blocked: colonist occupies site"
 	if reservations.has(p): return "Builder assigned"
@@ -158,6 +168,7 @@ func cancel(p: Vector3i) -> bool:
 		_refund_wood(int(delivered_wood[p]))
 		delivered_wood.erase(p)
 	wood_progress.erase(p)
+	prerequisites.erase(p)
 	orders.erase(p)
 	return true
 
@@ -246,7 +257,13 @@ func snapshot() -> Dictionary:
 			row.append(int(delivered_wood.get(p,0)))
 			row.append(clampi(roundi(float(wood_progress.get(p,0.0))*4.0),0,5))
 		rows.append(row)
-	return {"orders":rows}
+	var gates: Array = []
+	for p in prerequisites:
+		if not orders.has(p): continue
+		var supports: Array = []
+		for q in prerequisites[p]: supports.append([q.x,q.y,q.z])
+		gates.append([p.x,p.y,p.z,supports])
+	return {"orders":rows,"prerequisites":gates}
 
 func restore(data: Dictionary) -> void:
 	reset(false)
@@ -272,3 +289,27 @@ func restore(data: Dictionary) -> void:
 			if progress_ticks > 0: wood_progress[p] = float(progress_ticks)*0.25
 		elif delivered > 0 and not orders.has(p):
 			_refund_wood(delivered)
+	var gates = data.get("prerequisites",[])
+	if not gates is Array: return
+	for row in gates:
+		if not row is Array or row.size() != 4 or not row[3] is Array or row[3].size() > 4: continue
+		var valid := true
+		for value in [row[0],row[1],row[2]]:
+			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
+		if not valid: continue
+		var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
+		if not orders.has(p) or prerequisites.has(p): continue
+		var supports: Array[Vector3i] = []
+		for entry in row[3]:
+			if not entry is Array or entry.size() != 3:
+				valid = false
+				break
+			for value in entry:
+				if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
+			if not valid: break
+			var q := Vector3i(int(entry[0]),int(entry[1]),int(entry[2]))
+			if q.y < 0 or q.y >= World.HEIGHT:
+				valid = false
+				break
+			supports.append(q)
+		if valid and not supports.is_empty(): prerequisites[p] = supports

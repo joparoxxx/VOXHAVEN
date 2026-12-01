@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 first house shell — pending CI
+## 2026-12-01 house staircase dependency fix — pending CI
+- Initial house run 46567384118 failed at 41/60: a missing staircase segment left the upper work sites inaccessible. The house blueprint now gates staircase pieces on prior steps and gates every roof component on the completed staircase; dependencies persist with queued orders in version-1 saves. Existing orders without dependencies remain compatible.
+- The end-to-end house test retains its full completion and navigation requirements and now also checks dependency persistence. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Exact-revision pinned CI pending; Android and physical device NOT RUN.
+- Next: verify the full CI result, fix any remaining deadlock, then implement functional door and bed. No file or APK downloaded.
+
+## 2026-12-01 first house shell — initial CI failed
 - Base `e9c35e3` passed pinned Godot 4.5.1 run 46566114654. Place offers a 4x4 wood house shell with a two-high open doorway, floor, walls, flat roof and removable exterior block staircase. The 60 component orders cost 120 Wood and use existing Hauler/Builder delivery, persistence and cancellation. Preview is batched; build markers share one MultiMesh. No new GLB or save version.
-- The shell intentionally has no functional door or bed; it is not a completed inhabitable house. Added focused tests for atomic validation, capacity, preview, save/reload, real worker construction and navigation through the doorway and onto the roof. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Pinned CI pending; physical Android touch and performance NOT RUN.
-- Next: verify exact-revision CI and fix failures; then complete functional door/bed and house acceptance. No files or APK downloaded.
+- The shell intentionally has no functional door or bed; it is not a completed inhabitable house. Added focused tests for atomic validation, capacity, preview, save/reload, real worker construction and navigation through the doorway and onto the roof. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Initial pinned run 46567384118 FAIL: only 41/60 blocks completed because side attachments allowed roof construction before the exterior staircase was connected, trapping access and stranding deliveries. Physical Android touch and performance NOT RUN.
+- Next: verify the staircase-dependency fix and end-to-end house test; then complete functional door/bed and house acceptance. No files or APK downloaded.
 
 ## 2026-12-01 idle build-site clearance — CI PASS
 - Base `a14f50b` passed pinned Godot 4.5.1 run 46564671223. Idle colonists blocking pending construction feet/head cells take one bounded safe step away; active jobs and carried materials are not interrupted. If no safe escape exists, the order remains queued and the search retries with a cooldown.

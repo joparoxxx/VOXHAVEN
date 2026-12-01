@@ -46,6 +46,8 @@ func _initialize() -> void:
  colony.logistics.inventory[Resources.WOOD] = House.WOOD_COST
  ok = ok and House.queue(colony.builder,origin) and colony.builder.orders.size() == House.BLOCK_COUNT
  ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == House.WOOD_COST
+ var roof_gate := origin+Vector3i(0,3,0)
+ ok = ok and colony.builder.prerequisites.has(roof_gate) and not colony.builder._prerequisites_met(roof_gate)
  # Queued unsupported upper components survive the existing v1 save format.
  var path := "user://house_shell_test.json"
  ok = ok and Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],colony.builder.snapshot())
@@ -55,7 +57,8 @@ func _initialize() -> void:
  restored.builder.terrain = world
  restored.builder.woodcut = null
  restored.builder.restore(saved)
- ok = ok and restored.builder.orders.size() == House.BLOCK_COUNT
+ ok = ok and restored.builder.orders.size() == House.BLOCK_COUNT and restored.builder.prerequisites.has(roof_gate)
+ ok = ok and not restored.builder._prerequisites_met(roof_gate)
  DirAccess.remove_absolute(path)
  for tick in 4000:
   # Isolate construction/pathing; survival recovery is a later roadmap phase.

@@ -29,6 +29,23 @@ static func cells(origin: Vector3i) -> Array[Vector3i]:
 				if edge == edge_pass: result.append(origin+Vector3i(x,3,z))
 	return result
 
+# The roof must wait for a continuously climbable exterior staircase.
+# Otherwise side support can cause a roof to trap workers before the stairs exist.
+static func prerequisites(origin: Vector3i) -> Dictionary:
+	var gates := {}
+	var first := origin+Vector3i(-3,0,1)
+	var middle_base := origin+Vector3i(-2,0,1)
+	var middle_top := origin+Vector3i(-2,1,1)
+	var last_base := origin+Vector3i(-1,0,1)
+	var last_middle := origin+Vector3i(-1,1,1)
+	var last_top := origin+Vector3i(-1,2,1)
+	gates[middle_top] = [first,middle_base]
+	gates[last_middle] = [last_base]
+	gates[last_top] = [last_middle,middle_top]
+	for p in cells(origin):
+		if p.y == origin.y+3: gates[p] = [last_top]
+	return gates
+
 static func issue(builder, origin: Vector3i) -> String:
 	var world = builder.terrain
 	if world == null: return "terrain unavailable"
@@ -56,4 +73,6 @@ static func queue(builder, origin: Vector3i) -> bool:
 	# Atomic in the single-threaded simulation. Future components wait until
 	# their supporting blocks are built; each remains an ordinary saved order.
 	for p in cells(origin): builder.orders[p] = World.Block.OAK_PLANK
+	var gates := prerequisites(origin)
+	for p in gates: builder.prerequisites[p] = gates[p]
 	return true
