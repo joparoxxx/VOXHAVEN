@@ -22,6 +22,10 @@ New colonists receive three distinct names from an original 120-name offline poo
 
 Tap **Menu → Debug sandbox → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
 
+## Close-up terrain detail
+
+Owner-requested visual refinement: the shared solid terrain shader retains soft distant mipmaps and adds close-up texel sharpening, restrained contrast and procedural fine grains to all current solid block types. Existing source atlas stays unchanged. Exposed natural terrain can have shallow faceted relief (maximum 64 extra triangles per chunk, only visible at zoom <=20). This relief has no collision or shadow casting; grid geometry, save IDs and mining/placement are unchanged. Oak uses shader grain only and water retains its separate smooth ripple material. Source/regression committed; rendered appearance, Godot and Android performance NOT RUN. No new APK.
+
 ## Current development focus
 
 Owner-directed P0: reliable mining and terrain block placement. Exact depth/height, safe work access, clearance, queue lifecycle, material conservation, save/load and Android QA must be addressed before unrelated feature expansion. See [master plan priority gate](docs/GAME_MASTER_PLAN.md#owner-priority-override--2026-12-01-mining-and-block-placement-p0). Existing systems remain available.

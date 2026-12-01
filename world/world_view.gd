@@ -1067,7 +1067,7 @@ func reset_camera() -> void:
 	focus = home_focus
 	yaw = 0.7
 	pitch = 0.785398
-	zoom = 32.0
+	set_zoom(32.0)
 	if camera_switch != null:
 		camera_switch.set_pressed_no_signal(false)
 		camera_switch.text = "Camera OFF"
