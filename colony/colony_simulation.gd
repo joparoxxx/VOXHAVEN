@@ -294,8 +294,8 @@ func execute(c: Colonist) -> void:
 		c.activity = "Mining"
 		c.work_progress += STEP
 		var target: Vector3i = mining.assignments[c.id]
-		var ore: bool = terrain.block_at(target) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
-		var break_duration := c.tool_duration("ore" if ore else "dig",BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)
+		var block := terrain.block_at(target)
+		var break_duration := Tools.mining_duration(c.tool_id,block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0

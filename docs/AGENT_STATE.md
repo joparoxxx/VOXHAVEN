@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — equipment visuals CI PASS; resource hardness source pending
+- Full Godot 4.5.1 [run 46584845765](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765) PASS on `038bb31`, including CL1 equipment selection/attachment and existing animation tests; exact grip and physical Android remain NOT RUN.
+- 4T-01 hardness source: centralized additive adjustments in tool_registry.gd, based on the existing 0.25s tick. Soft grass/dirt/sand/snow -0.25s; ordinary stone/copper/planks/furniture baseline; dark stone/silver +0.25s; gold +0.50s. Existing explicit pickaxe 1.5x ordinary-dig multiplier applies after hardness. Builder stone 0.50s and Miner copper 0.75s preserved, starter tools can still mine all existing ores; no new durability, recipes, asset or save IDs. Inspect shows hardness and baseline role duration. Work-tick regressions check actual execution, wrong tool and unchanged one-unit drops.
+- New CI pending. Values are provisional balance choices, not device measurements. 4T-02 improved tools deferred until production chain exists per roadmap; next eligible recovery-first 4N-01 after hardness CI. No APK/device testing, no GLB or downloads.
+
 ## 2026-12-01 — equipment gameplay PASS; existing tool presentation pending CI
 - Full Godot 4.5.1 [run 46583540935](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935) PASS on `ec144cf`, including equipment gate, profile/save and house regressions.
 - 4T-01 visual source: explicit primary-tool selection drives existing CL1 pickaxe/axe variants, hides baked gear for empty hands, preserves cargo while carrying, and attaches cataloged KayKit mallet to the animated right-hand socket for Builder automatic or explicit mallet. Provisional 0.45 scale; exact grip/appearance not visually verified. Alternate role-incompatible tool may use a generic male/female appearance. No new GLBs or asset modification, no simulation or save changes. Added CL1 view regressions and provenance notes.

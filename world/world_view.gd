@@ -9,6 +9,7 @@ const ColonistView = preload("res://colony/colonist_view.gd")
 const StockpileView = preload("res://world/stockpile_view.gd")
 const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
@@ -1167,6 +1168,10 @@ func pick_block(screen: Vector2) -> void:
 			else:
 				var block := world.block_at(p)
 				status.text = "%s at %s | Surface y=%d" % [str(World.Block.keys()[block]),str(p),world.surface_at(p.x,p.z)]
+				if block not in [World.Block.AIR,World.Block.WATER]:
+					var ore := Tools.is_ore(block)
+					var seconds := Tools.mining_duration(Tools.AUTO,block,Colony.MINING_DURATION if ore else Colony.BUILDER_BREAK_DURATION)
+					status.text += " | %s | %s: %.2fs" % [Tools.hardness_label(block),"Miner" if ore else "Builder",seconds]
 		"Cancel":
 			for key in colony.dig.owned.keys():
 				var target: Vector3i = key

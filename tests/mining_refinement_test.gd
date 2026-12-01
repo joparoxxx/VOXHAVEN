@@ -54,6 +54,7 @@ func _initialize() -> void:
 	_check_clearance()
 	_check_builder_break_pace()
 	_check_tool_gate()
+	_check_hardness()
 	print("Mining refinement: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -204,3 +205,37 @@ func _check_tool_gate() -> void:
 		if world.block_at(target) == World.Block.AIR: break
 	_check(world.block_at(target) == World.Block.AIR,"correct equipment completes the existing order")
 	_check(colony.set_role(1,"Miner") and worker.tool_id == Tools.AUTO,"role changes bootstrap the correct starter kit")
+
+# Reserve adjacent targets and execute fixed work ticks without travel.
+func _break_ticks(block: int, role: String, tool: int) -> int:
+	var world := FlatWorld.new()
+	for x in range(-2,3):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var target := Vector3i(1,50,0)
+	world.set_block(target,block)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.set_role(1,role)
+	colony.set_tool(1,tool)
+	colony.colonists[1].health = 0
+	colony.colonists[2].health = 0
+	var worker = colony.colonists[0]
+	if not colony.mining.designate(target) or not colony.mining.reserve(worker) or not worker.route.is_empty(): return -1
+	for tick in range(12):
+		colony.execute(worker)
+		if world.block_at(target) == World.Block.AIR:
+			if colony.mining.drops.get(target,{}).get("count",0) != 1: return -1
+			return tick+1
+	return -1
+
+func _check_hardness() -> void:
+	_check(_break_ticks(World.Block.DIRT,"Builder",Tools.AUTO) == 1,"soft dirt takes one Builder work tick")
+	_check(_break_ticks(World.Block.STONE,"Builder",Tools.AUTO) == 2,"stone retains the verified two-tick Builder cadence")
+	_check(_break_ticks(World.Block.DARK_STONE,"Builder",Tools.AUTO) == 3,"hard stone requires an additional work tick")
+	_check(_break_ticks(World.Block.STONE,"Builder",Tools.PICKAXE) == 3,"alternate tool is slower on common blocks")
+	_check(_break_ticks(World.Block.COPPER,"Miner",Tools.AUTO) == 3,"starter copper retains three work ticks")
+	_check(_break_ticks(World.Block.SILVER,"Miner",Tools.AUTO) == 4,"silver requires four work ticks")
+	_check(_break_ticks(World.Block.GOLD,"Miner",Tools.PICKAXE) == 5,"starter pickaxe can still mine harder gold")
+	_check(_break_ticks(World.Block.GOLD,"Miner",Tools.MALLET) == -1,"wrong tool cannot reserve harder ore")
