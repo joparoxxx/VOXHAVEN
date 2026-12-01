@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — focused gameplay import failure repair
+- Gameplay run 46769386205 failed at Import assets, before executing any gameplay case. Actual root errors in that revision: unsupported Vector3i.cross() in chunk_mesh.gd and PackedFloat32Array.min() in visual_only_test.gd. Concurrent visual-agent commits 0f54189 and aa4536c corrected these methods; verified current files use Vector3 cross conversion and explicit minimum loop. Visual run 46769541544 failed separately on VK_KHR_surface; visual workflow repair 3cd9d84 is already running (46773543693).
+- Gameplay retry commit 78a2e16 retains import logs in uploaded test evidence, strict error detection and 900-second import timeout. New run 46773685303 status: in_progress. Current-head gameplay and physical Android QA not confirmed. No APK requested; no new features in repair.
+
 ## 2026-12-02 — owner-requested focused gameplay testing
 - Dedicated `tests/colonist_v2_gameplay_test.gd` checks move/repath, zone save/load, ranked mining, builder claim release and cargo guard independently of the original movement regression. `tests/run_gameplay.sh` groups colonist-v2 (6), terrain (7), economy (7), all (23); each case retains its log and aggregate failure status. All script paths verified present; runtime not yet verified.
 - `.github/workflows/gameplay-functions.yml` provides focused workflow with manual suite input and one initial push trigger, imports pinned Godot 4.5.1 and retains reports/logs, no APK/export or asset-lab smoke tests. First run triggered at 3edb01d. Full Godot suite includes new V2 test; full new-head validation NOT RUN. No production secrets used.
