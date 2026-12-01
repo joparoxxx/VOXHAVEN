@@ -61,6 +61,7 @@ func _initialize() -> void:
 	ok = ok and _competing_builders()
 	ok = ok and _gather_haul_build()
 	ok = ok and _role_change_releases_build()
+	ok = ok and _stacked_orders()
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -164,3 +165,22 @@ func _role_change_releases_build() -> bool:
 	if not colony.builder.designate(target,World.Block.DIRT) or not colony.builder.reserve(colony.colonists[0]): return false
 	if not colony.set_role(1,"Hauler"): return false
 	return not colony.builder.has_assignment(1) and colony.builder.orders.has(target) and colony.colonists[0].route.is_empty() and int(colony.logistics.inventory.get(World.Block.DIRT,0)) == 1
+
+func _stacked_orders() -> bool:
+	var world := FlatWorld.new()
+	world.set_block(Vector3i(3,49,0),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	var base := Vector3i(3,50,0)
+	var upper := base + Vector3i.UP
+	if colony.builder.designate_above(upper,World.Block.DIRT,base): return false
+	if not colony.builder.designate(base,World.Block.DIRT): return false
+	if not colony.builder.designate_above(upper,World.Block.DIRT,base): return false
+	if colony.builder.order_status(upper) != "Waiting for supporting block": return false
+	var saved: Dictionary = colony.builder.snapshot()
+	colony.builder.restore(saved)
+	if not colony.builder.orders.has(upper) or colony.builder._prerequisites_met(upper): return false
+	world.set_block(base,World.Block.DIRT)
+	return colony.builder._prerequisites_met(upper) and colony.builder._valid_site(upper) and not colony.builder.designate_above(upper,World.Block.DIRT,base)

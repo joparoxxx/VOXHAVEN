@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — selection-first area work
+- Primary work button is Select; after both corners, contextual Mine Area / Place Area, material, separate depth and build height appear. Area fill is bounded to available 64 build orders, uses a first-corner horizontal plane and support-gated stacked block orders; invalid cells are skipped and reported. Existing advanced actions and camera gestures retained. More detail in docs/SELECTION_CONTROLS.md.
+- Added controls and builder regressions; Godot CI pending; actual Android touch/layout NOT RUN. No APK or new model assets.
+
 ## 2026-12-01 — Haven Beacon first gameplay slice
 - Owner requested a beacon-like colony structure. Initial source: one player-designated beacon for 4 Dressed Stone and 2 Copper Ingots; remove returns those materials. Within horizontal radius 8 and vertical range 8, mining/chopping/building work duration multiplier 0.5; existing fixed simulation tick still quantizes timing. Procedural non-colliding beam, no new GLB. Coordinates persisted in optional v1 beacon field. Not a copy of third-party art; no tiered bases or selectable effects.
 - Initial run 46626661561 failed the controls catalog allowlist and was corrected; rerun 46628039583 passed controls but beacon_test returned FAIL without identifying the assertion. Expanded diagnostics and changed the raw save equality assertion to check restored position and effect; an early run failed because import is required, so the test stays post-import. Full Godot validation PASS on 102baad, run 46630091547, including beacon regression. Android NOT RUN.

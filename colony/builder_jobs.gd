@@ -175,7 +175,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
-	if not _prerequisites_met(p): return "Waiting for supporting staircase"
+	if not _prerequisites_met(p): return "Waiting for supporting block"
 	if not _valid_site(p): return "Blocked: site or support changed"
 	if _job_occupied(p,int(orders[p])): return "Blocked: colonist occupies site"
 	if reservations.has(p): return "Builder assigned"
@@ -192,6 +192,21 @@ func order_status(p: Vector3i) -> String:
 func designate(p: Vector3i, block: int) -> bool:
 	if not placement_issue(p,block).is_empty(): return false
 	orders[p] = block
+	return true
+
+# Queue an upper block only over an already queued, vertically adjacent block.
+# It remains pending until that support physically exists.
+func designate_above(p: Vector3i, block: int, support: Vector3i) -> bool:
+	if terrain == null or support != p + Vector3i.DOWN or not orders.has(support): return false
+	if block not in [World.Block.DIRT,World.Block.STONE,World.Block.OAK_PLANK]: return false
+	if orders.has(p) or orders.size() >= MAX_ORDERS or p.y <= 0 or p.y >= World.HEIGHT-2: return false
+	if logistics != null and p == logistics.depot: return false
+	for other in orders:
+		if p in job_footprint(other,int(orders[other])): return false
+	if terrain.furniture_cells.has(p) or terrain.block_at(p) != World.Block.AIR: return false
+	if _occupied(p) or (woodcut != null and woodcut.tree_exists(p)): return false
+	orders[p] = block
+	prerequisites[p] = [support]
 	return true
 
 # Deposit requires an actual Hauler holding exactly the recipe beside the site.

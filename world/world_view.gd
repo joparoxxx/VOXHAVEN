@@ -54,6 +54,11 @@ var action_mode := "Pan"
 var action_buttons: Dictionary = {}
 var place_material: int = World.Block.DIRT
 var place_material_selector: OptionButton
+var area_material_selector: OptionButton
+var selection_actions: HFlowContainer
+var place_height_controls: HBoxContainer
+var place_height_label: Label
+var place_height := 1
 var dig_depth := 2
 var depth_label: Label
 var depth_controls: HBoxContainer
@@ -333,7 +338,7 @@ func _ready() -> void:
 	controls.add_child(hud_mode_label)
 	var main_bar := HFlowContainer.new()
 	controls.add_child(main_bar)
-	for label in ["Pan","Mine","Select","Place"]:
+	for label in ["Select"]:
 		var button := Button.new()
 		button.text = label
 		button.toggle_mode = true
@@ -395,6 +400,24 @@ func _ready() -> void:
 	main_bar.add_child(save_button)
 	Frontier.decorate(save_button, "save")
 	save_button.pressed.connect(select_action.bind("Save"))
+	selection_actions = HFlowContainer.new()
+	selection_actions.add_theme_constant_override("h_separation", 6)
+	selection_actions.add_theme_constant_override("v_separation", 6)
+	controls.add_child(selection_actions)
+	for action in ["Mine","Place"]:
+		var area_button := Button.new()
+		area_button.text = action + " Area"
+		area_button.custom_minimum_size = Vector2(110,48)
+		Frontier.decorate(area_button,"mine" if action == "Mine" else "place","FrontierPrimary")
+		area_button.pressed.connect(select_action.bind(action))
+		selection_actions.add_child(area_button)
+	area_material_selector = OptionButton.new()
+	area_material_selector.custom_minimum_size = Vector2(120,48)
+	area_material_selector.add_item("Dirt",World.Block.DIRT)
+	area_material_selector.add_item("Wood",World.Block.OAK_PLANK)
+	area_material_selector.add_item("Stone",World.Block.STONE)
+	area_material_selector.get_popup().theme = frontier_theme
+	selection_actions.add_child(area_material_selector)
 	var quick_bar := HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
@@ -406,7 +429,7 @@ func _ready() -> void:
 	selection_clear_button.pressed.connect(_clear_selection_action)
 	depth_controls = HBoxContainer.new()
 	depth_controls.add_theme_constant_override("separation", 4)
-	quick_bar.add_child(depth_controls)
+	selection_actions.add_child(depth_controls)
 	for step in [-1,1]:
 		var depth_button := Button.new()
 		depth_button.text = "-" if step < 0 else "+"
@@ -417,11 +440,29 @@ func _ready() -> void:
 		depth_button.pressed.connect(adjust_depth.bind(step))
 		if step < 0:
 			depth_label = Label.new()
-			depth_label.text = "Depth: %d" % dig_depth
-			depth_label.custom_minimum_size = Vector2(76,48)
+			depth_label.text = "Mine depth: %d" % dig_depth
+			depth_label.custom_minimum_size = Vector2(115,48)
 			depth_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			depth_controls.add_child(depth_label)
+	place_height_controls = HBoxContainer.new()
+	place_height_controls.add_theme_constant_override("separation",4)
+	selection_actions.add_child(place_height_controls)
+	for step in [-1,1]:
+		var height_button := Button.new()
+		height_button.text = "-" if step < 0 else "+"
+		height_button.custom_minimum_size = Vector2(48,48)
+		height_button.tooltip_text = "Decrease build height" if step < 0 else "Increase build height"
+		Frontier.decorate(height_button,"minus" if step < 0 else "plus","FrontierUtility")
+		place_height_controls.add_child(height_button)
+		height_button.pressed.connect(adjust_place_height.bind(step))
+		if step < 0:
+			place_height_label = Label.new()
+			place_height_label.custom_minimum_size = Vector2(105,48)
+			place_height_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			place_height_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			place_height_label.text = "Height: %d" % place_height
+			place_height_controls.add_child(place_height_label)
 	for direction in [-1,1]:
 		var zoom_button := Button.new()
 		zoom_button.text = "Zoom +" if direction < 0 else "Zoom -"
@@ -1051,8 +1092,15 @@ func _mesh_world_snapshot() -> World:
 func adjust_depth(direction: int) -> void:
 	dig_depth = clampi(dig_depth+direction,1,colony.dig.MAX_DEPTH)
 	if depth_label != null:
-		depth_label.text = "Depth: %d" % dig_depth
+		depth_label.text = "Mine depth: %d" % dig_depth
 	if selection_stage != 0:
+		_selection_status()
+
+func adjust_place_height(direction: int) -> void:
+	place_height = clampi(place_height+direction,1,colony.dig.MAX_DEPTH)
+	if place_height_label != null: place_height_label.text = "Height: %d" % place_height
+	if selection_stage != 0:
+		update_selection_preview()
 		_selection_status()
 
 func clear_selection() -> void:
@@ -1073,7 +1121,7 @@ func _selection_status() -> void:
 	elif selection_stage == 1 and not select_drag_active:
 		status.text = "Select: tap the second corner"
 	else:
-		status.text = "Selected: %d/%d columns | Depth %d | Press Mine" % [selection_count(),colony.dig.MAX_COLUMNS,dig_depth]
+		status.text = "Selected: %d/%d columns | Mine depth %d | Height %d | Place starts at Y %d" % [selection_count(),colony.dig.MAX_COLUMNS,dig_depth,place_height,selection_first.y+1]
 
 func selection_count() -> int:
 	if selection_stage == 0:
@@ -1091,10 +1139,12 @@ func update_selection_preview() -> void:
 	var z0 := mini(selection_first.z,selection_last.z)
 	var z1 := maxi(selection_first.z,selection_last.z)
 	var mesh := selection_preview.mesh as BoxMesh
-	mesh.size = Vector3(float(x1-x0+1),0.055,float(z1-z0+1))
-	selection_preview.position = Vector3(float(x0+x1+1)*0.5,float(maxi(selection_first.y,selection_last.y))+1.08,float(z0+z1+1)*0.5)
+	var preview_height := float(place_height) if selection_stage == 2 else 0.055
+	mesh.size = Vector3(float(x1-x0+1),preview_height,float(z1-z0+1))
+	var center_y := float(selection_first.y)+1.0+preview_height*0.5 if selection_stage == 2 else float(selection_first.y)+1.08
+	selection_preview.position = Vector3(float(x0+x1+1)*0.5,center_y,float(z0+z1+1)*0.5)
 	var paint := selection_preview.material_override as StandardMaterial3D
-	paint.albedo_color = Color(1.0,0.42,0.1,0.4) if selection_count()>colony.dig.MAX_COLUMNS else Color(0.2,0.72,1.0,0.35)
+	paint.albedo_color = Color(1.0,0.42,0.1,0.4) if selection_count()>colony.dig.MAX_COLUMNS else Color(0.2,0.72,1.0,0.18)
 
 func _record_selection(p: Vector3i) -> void:
 	if selection_stage != 1:
@@ -1133,6 +1183,40 @@ func _mine_selected() -> void:
 	if int(result["columns"]) > 0 or not result["trees"].is_empty():
 		clear_selection()
 		action_mode = "Select"
+
+func _place_selected() -> void:
+	if world == null or area_material_selector == null or selection_stage != 2: return
+	var columns := selection_count()
+	var desired := columns * place_height
+	var available := BuilderJobs.MAX_ORDERS - colony.builder.orders.size()
+	if columns > colony.dig.MAX_COLUMNS or desired > available:
+		status.text = "Cannot queue %d blocks: %d build slots available. Reduce area or height." % [desired,available]
+		return
+	var block := area_material_selector.get_selected_id()
+	var base_y := selection_first.y + 1
+	var queued := 0
+	var markers: Array[Vector3i] = []
+	var skipped := 0
+	for z in range(mini(selection_first.z,selection_last.z),maxi(selection_first.z,selection_last.z)+1):
+		for x in range(mini(selection_first.x,selection_last.x),maxi(selection_first.x,selection_last.x)+1):
+			var base := Vector3i(x,base_y,z)
+			if not colony.builder.designate(base,block):
+				skipped += place_height
+				continue
+			queued += 1
+			markers.append(base)
+			for level in range(1,place_height):
+				var target := base + Vector3i.UP*level
+				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN):
+					skipped += place_height-level
+					break
+				queued += 1
+				markers.append(target)
+	if queued > 0:
+		show_build_markers(markers)
+		clear_selection()
+		action_mode = "Select"
+	status.text = "Queued %d blocks at Y %d–%d; skipped %d blocked or unsupported cells. Builder and materials required." % [queued,base_y,base_y+place_height-1,skipped]
 
 func _cancel_area() -> void:
 	if selection_stage == 0:
@@ -1193,8 +1277,11 @@ func _show_place_status() -> void:
 func _update_action_buttons() -> void:
 	if hud_mode_label != null:
 		hud_mode_label.text = "Mode: Camera pivot" if camera_control_enabled else "Mode: " + action_mode
-	if depth_controls != null:
-		depth_controls.visible = not camera_control_enabled and (action_mode in ["Mine","Select"] or selection_stage > 0)
+	var area_ready := not camera_control_enabled and selection_stage == 2
+	if selection_actions != null: selection_actions.visible = area_ready
+	if depth_controls != null: depth_controls.visible = area_ready
+	if place_height_controls != null: place_height_controls.visible = area_ready
+	if area_material_selector != null: area_material_selector.visible = area_ready
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
@@ -1235,6 +1322,14 @@ func select_action(action: String) -> void:
 					if camera_switch != null:
 						camera_switch.set_pressed_no_signal(false)
 				_mine_selected()
+				_update_action_buttons()
+				return
+		"Place":
+			if selection_stage == 1:
+				status.text = "Select: tap the second corner before pressing Place"
+				return
+			if selection_stage == 2:
+				_place_selected()
 				_update_action_buttons()
 				return
 		"Cancel":

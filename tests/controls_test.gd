@@ -8,6 +8,7 @@ const Resources = preload("res://colony/resource_types.gd")
 class TestView extends "res://world/world_view.gd":
 	var area_mined := false
 	var work_taps := 0
+	var area_placed := false
 	var pan_count := 0
 	func pan_camera(_movement: Vector2) -> void:
 		pan_count += 1
@@ -15,10 +16,20 @@ class TestView extends "res://world/world_view.gd":
 		return {"position": Vector3(screen.x, 1.0, screen.y), "normal": Vector3.UP}
 	func _mine_selected() -> void:
 		area_mined = true
+	func _place_selected() -> void:
+		area_placed = true
 	func pick_block(_screen: Vector2) -> void:
 		work_taps += 1
 
+class FlatWorld extends "res://world/voxel_world.gd":
+	func _init() -> void: super(42)
+	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
+
+class AreaView extends "res://world/world_view.gd":
+	func show_build_markers(_positions: Array) -> void: pass
+
 func _initialize() -> void:
+	_check_area_placement()
 	_check_frontier_theme()
 	_check_management_catalog()
 	_check_debug_sandbox()
@@ -136,13 +147,22 @@ func _initialize() -> void:
 	view.depth_controls = HBoxContainer.new()
 	view.selection_clear_button = Button.new()
 	view.place_material_selector = OptionButton.new()
+	view.area_material_selector = OptionButton.new()
+	view.place_height_controls = HBoxContainer.new()
+	view.selection_actions = HBoxContainer.new()
 	view.select_action("Pan")
 	_check(not view.camera_control_enabled and view.hud_mode_label.text == "Mode: Pan", "Pan exits pivot mode and labels active mode")
 	_check(not view.depth_controls.visible and not view.selection_clear_button.visible and not view.place_material_selector.visible, "Pan hides contextual work controls")
 	view.select_action("Select")
-	_check(view.depth_controls.visible and view.hud_mode_label.text == "Mode: Select", "Select shows depth")
+	_check(not view.selection_actions.visible and not view.depth_controls.visible and view.hud_mode_label.text == "Mode: Select", "Select awaits a complete area")
 	view._record_selection(Vector3i(1, 0, 1))
-	_check(view.selection_clear_button.visible, "First corner exposes clear-preview action")
+	_check(view.selection_clear_button.visible and not view.selection_actions.visible, "First corner exposes clear only")
+	view._record_selection(Vector3i(2, 0, 2))
+	_check(view.selection_actions.visible and view.depth_controls.visible and view.place_height_controls.visible and view.area_material_selector.visible, "Complete area exposes work actions and both height controls")
+	view.adjust_place_height(1)
+	_check(view.place_height == 2 and view.status.text.contains("Height 2"), "Place height updates and is explained")
+	view.select_action("Place")
+	_check(view.area_placed, "Place applies the selected area")
 	view.select_action("Select")
 	_check(not view.selection_clear_button.visible and not view.depth_controls.visible, "Select OFF hides contextual controls")
 	view._on_camera_control_toggled(true)
@@ -165,6 +185,9 @@ func _initialize() -> void:
 	_check(view.work_taps == water_taps+1,"Water tap submits one work action")
 	view.hud_mode_label.free()
 	view.depth_controls.free()
+	view.selection_actions.free()
+	view.place_height_controls.free()
+	view.area_material_selector.free()
 	view.selection_clear_button.free()
 	view.place_material_selector.free()
 	view.status.free()
@@ -284,3 +307,31 @@ func _check_alerts() -> void:
 	_check(Alerts.current(colony).is_empty(),"Recovered conditions clear alerts")
 	colony.logistics.set_filter(Resources.WOOD)
 	_check(Alerts.current(colony).size() == 1,"Supply filter warning")
+
+func _check_area_placement() -> void:
+	var view := AreaView.new()
+	var world := FlatWorld.new()
+	for x in range(3,5):
+		for z in range(2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	view.world = world
+	view.colony.initialize(Vector3i(0,50,0))
+	view.colony.terrain = world
+	view.colony.builder.terrain = world
+	view.status = Label.new()
+	view.area_material_selector = OptionButton.new()
+	view.area_material_selector.add_item("Dirt",World.Block.DIRT)
+	view.selection_first = Vector3i(3,49,0)
+	view.selection_last = Vector3i(4,49,1)
+	view.selection_stage = 2
+	view.place_height = 2
+	view._place_selected()
+	_check(view.colony.builder.orders.size() == 8 and view.colony.builder.prerequisites.size() == 4, "Selected 2x2 area queues two supported layers")
+	_check(view.selection_stage == 0 and view.status.text.contains("Queued 8"), "Area placement reports result and clears selection")
+	view.selection_first = Vector3i(0,49,0)
+	view.selection_last = Vector3i(8,49,8)
+	view.selection_stage = 2
+	view._place_selected()
+	_check(view.colony.builder.orders.size() == 8 and view.selection_stage == 2, "Oversized placement is rejected without changing existing orders")
+	view.area_material_selector.free()
+	view.status.free()
+	view.free()
