@@ -252,6 +252,7 @@ func reserve(c: Colonist) -> bool:
   # Advance the next search even when the current candidate is unreachable.
   var next_cursor := (index + 1) % keys.size()
   var p: Vector3i = key
+  if not c.allows_work_at(p): continue
   if int(designations[p]) != 0:
    continue
   if not respects_excavation_floor(p):
