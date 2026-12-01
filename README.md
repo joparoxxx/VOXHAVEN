@@ -8,9 +8,11 @@ Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android*
 
 ## Frontier UI V1
 
+**Mobile HUD revision:** Colony, Stock, Select, Build and Menu are the main buttons. Select two corners, choose Mine or Place, adjust only that action’s settings, then Confirm. Cancel preview returns to normal without cancelling queued work. One-finger pan, two-finger orbit and pinch work independently of selection. Optional pivot, settings, stats and save are in Menu. Tap to inspect; double-tap a worker for their profile. [Controls guide](docs/SELECTION_CONTROLS.md). New device layout/touch QA NOT RUN.
+
 Owner-approved 172-region original UI atlas now skins the work toolbar, menus, camera, worker/job, depth, zoom, save and new-world confirmation. The shared theme is in `assets/ui/frontier/`; future-screen assets do not imply playable features. Existing controls and simulation are retained. Pinned Godot CI PASS on `24d5eca`; Android layout/performance verification NOT RUN.
 
-Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Latest pinned Godot CI PASS; Android layout/performance remain unverified.
+Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbeing bars, occupation icons, scrollable content and close/navigation controls. HUD shows gameplay totals by default; **Menu → Performance stats** reveals performance counters. Needs bars show actual stored values (higher hunger/thirst means greater need). Source changes and test coverage pushed; Latest pinned Godot CI PASS; Android layout/performance remain unverified.
 
 ## Editable colonist names
 
@@ -18,7 +20,7 @@ New colonists receive three distinct names from an original 120-name offline poo
 
 ## Developer sandbox (debug builds only)
 
-Tap **Debug → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
+Tap **Menu → Debug sandbox → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
 
 ## Mining floor clearance
 
@@ -34,7 +36,7 @@ Builders now claim one stored dirt per active placement job; competing workers c
 
 ## Stockpile capacity and filters
 
-Tools → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and broader blueprint delivery remain pending.
+Menu → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and broader blueprint delivery remain pending.
 
 ## Wooden voxel foundation
 
@@ -42,7 +44,7 @@ OAK_PLANK (terrain ID 11) is persisted separately from Wood item 100. The existi
 
 ## Colony management and construction
 
-The redesigned Frontier HUD separates the summary from contextual work controls. Colony opens a 17-section management modal with real inventory, population, jobs, storage and needs summaries; unavailable gameplay actions are marked Planned. Wood placement uses two-tap confirmation, site/access feedback, queued order inspection, Hauler delivery and persistent Builder progress. The 4×4 house with 62 components (124 Wood), door, bed and staircase passed full Godot CI on `9596540`. Android QA remains open. See [Colony management](docs/UI_COLONY_MANAGEMENT.md) and [Frontier HUD](docs/UI_FRONTIER_HUD.md).
+The redesigned Frontier HUD separates the summary from contextual work controls. Menu → Colony management opens a 17-section management modal with real inventory, population, jobs, storage and needs summaries; unavailable gameplay actions are marked Planned. Wood placement uses two-tap confirmation, site/access feedback, queued order inspection, Hauler delivery and persistent Builder progress. The 4×4 house with 62 components (124 Wood), door, bed and staircase passed full Godot CI on `9596540`. Android QA remains open. See [Colony management](docs/UI_COLONY_MANAGEMENT.md) and [Frontier HUD](docs/UI_FRONTIER_HUD.md).
 
 ## Current development branch
 
@@ -153,7 +155,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.
 - **Camera:** one-finger drag pans and two-finger drag rotates in either Camera mode. Pinch changes zoom. Camera ON reserves taps for setting the pivot; OFF permits work-tool taps. Fixed rotate/follow buttons remain removed.
 - **Camera tools:** Tools → Center Colony moves the camera pivot to the living colonists without following them. Tools → Camera Speed cycles 0.5×, 1× and 1.5× for orbit and pan and saves the setting separately from the world. Tools → Reset Camera returns to the starting view. Interrupted gestures are cleared when the app loses focus or pauses.
-- **Modes:** Pan is the default. Mine and Select turn Camera OFF automatically; the active work button is highlighted. Tap Select to enable it, tap two visible block corners, then press Mine. Tap Select again to disable it, discard only the preview and return to Pan. Desktop mouse drag selection remains available. After the first corner, Mine waits for the second corner.
+- **Modes:** Pan is the default. Mine and Select turn Camera OFF automatically; the active work button is highlighted. Tap Select, tap two visible block corners, choose Mine or Place, adjust depth or height/material, then Confirm. Tap Select again to disable it, discard only the preview and return to Pan. Desktop mouse drag selection remains available. After the first corner, Mine waits for the second corner.
 - **Clear Selection** removes only the current area preview, leaving submitted work orders intact. The status shows selection size, depth and the 64-column limit. After a two-finger gesture, drag the remaining finger to pan; releasing it cannot issue a work order.
 - **Colonists:** open **Profile** to browse colonists, inspect needs/activity and assign Miner, Timber, Builder or Hauler; use the simulation-speed button to pause or accelerate time.
 
@@ -184,13 +186,13 @@ VOXHAVEN now includes **Water** as block ID 10 (appended after Gold, preserving 
 
 ## Compact tools and single Mine workflow
 
-The Android Frontier HUD separates the top colony summary (population, storage, drops, work queues, optional Stats/Debug) from the bottom action toolbar. Pan, Mine, Select, Place, Tools, Profile, Camera ON/OFF and Save are directly accessible; active mode is named. Excavation depth appears only for work selection, Clear Preview appears for a pending selection and never cancels existing orders, and material choice appears in Place mode. Secondary actions remain in Tools. The edge-docked panels and wrapping rows are intended to preserve the central world view; physical Android layout QA is pending.
+The Android Frontier HUD separates the top resource/time summary from the bottom Colony, Stock, Select, Build and Menu toolbar. The selection toolbar replaces the main toolbar after two corners; depth appears only for Mine, and height/material only for Place. Confirm submits; Cancel preview returns to normal without cancelling queued orders. Secondary actions are in Menu. The edge-docked panels and wrapping rows are intended to preserve the central world view; physical Android layout QA is pending.
 
 - **Mine** is the only resource work order: tap exposed terrain to excavate the block or the chosen depth (1–8). Tap the ground supporting a standing Cube World tree to designate **woodcutting instead**. Tap again to cancel that one order.
 - Mining job searches rotate through pending targets so unreachable jobs do not permanently hide later reachable ones. Cancelling a reserved mining job stops its assigned route, and temporarily worker-blocked saved orders remain pending until safe. Tapping an existing excavation column again cancels that column's excavation request.
 - Colonists briefly yield when another worker blocks their route, then try a bounded alternate path around living workers. In a head-on encounter one yields while the other detours. If no route exists, the reservation is released and the order remains pending for a later retry.
 - Hauling searches rotate through pending drops, and different resource types sharing a drop location are kept separate. When the bounded drop registry is full, mining waits instead of destroying a block without preserving its resource.
-- **Select** uses two ground taps or one-finger drag to outline up to 64 columns. Press **Mine** to automatically designate mining on suitable columns and chopping on standing trees in the area. Blocks under **living colonists or standing trees** are never mined. Once a tree is cut or a colonist moves away, the block can be designated again. Any already-queued job rechecks protection before mining.
+- **Select** uses two ground taps (or desktop mouse drag) to outline up to 64 columns. Choose **Mine**, set depth, then Confirm to automatically designate mining on suitable columns and chopping on standing trees in the area. Blocks under **living colonists or standing trees** are never mined. Once a tree is cut or a colonist moves away, the block can be designated again. Any already-queued job rechecks protection before mining.
 - Selection is a preview while the colony continues working. Mine adds new columns; columns already in the queue retain their existing depth. Assigned jobs can finish when a new higher area is added; new assignments prefer higher blocks. Clear Selection removes only the preview.
 - The three in-game colonists start as **Miner, Timber (Woodcutter), Hauler**. Open **Profile**, browse with the arrows and choose a job, including Builder. Timber retains the `Woodcutter` save ID. Miner searches nearby for reachable copper, silver and gold; Timber searches nearby for trees; Builder digs marked non-ore terrain and places queued dirt; Hauler delivers drops. Search and placement are bounded prototypes, not global resource discovery or full construction. A role change releases its reservation and preserves carried resources. Each worker is limited to one active job at a time.
 - Worker roles, excavation requests, felling history, mine/chop orders, stockpile and terrain remain locally saveable. Old saves without a worker-roles field get the default roles.
