@@ -31,8 +31,12 @@ static func single(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, p: 
 		if mining.designations.has(p):
 			mining.cancel(p)
 			return {"job":"cancel_mine","message":"Block mining cancelled"}
+		if not world.furniture.has(p):
+			if world.block_at(p) in [World.Block.AIR,World.Block.WATER] or mining.is_protected(p):
+				return {"job":"none","message":"Cannot mine this block"}
+			dig.authorize_bottom(Vector2i(p.x,p.z),p.y)
 		if mining.designate(p):
-			return {"job":"mine","message":"Block marked for mining"}
+			return {"job":"mine","message":"Block marked for mining: 1 layer"}
 		return {"job":"none","message":"Cannot mine this block"}
 	var count := dig.request_area(p,p,depth)
 	if count > 0:
