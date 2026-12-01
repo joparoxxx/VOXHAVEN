@@ -176,7 +176,7 @@ VOXHAVEN now includes **Water** as block ID 10 (appended after Gold, preserving 
 
 ## Compact tools and single Mine workflow
 
-The Android toolbar keeps **Mine**, **Select**, **Tools**, **Profile**, a **Camera ON/OFF switch**, and **Save** together, with smaller controls for depth, zoom and simulation speed. Secondary actions (**Pan, Place, Stockpile, Inspect, Cancel**) live in the Tools menu; camera reset lives in Tools → Reset Camera. Independent Dig/Chop/Chop Area buttons have been removed.
+The Android Frontier HUD separates the top colony summary (population, storage, drops, work queues, optional Stats/Debug) from the bottom action toolbar. Pan, Mine, Select, Place, Tools, Profile, Camera ON/OFF and Save are directly accessible; active mode is named. Excavation depth appears only for work selection, Clear Preview appears for a pending selection and never cancels existing orders, and material choice appears in Place mode. Secondary actions remain in Tools. The edge-docked panels and wrapping rows are intended to preserve the central world view; physical Android layout QA is pending.
 
 - **Mine** is the only resource work order: tap exposed terrain to excavate the block or the chosen depth (1–8). Tap the ground supporting a standing Cube World tree to designate **woodcutting instead**. Tap again to cancel that one order.
 - Mining job searches rotate through pending targets so unreachable jobs do not permanently hide later reachable ones. Cancelling a reserved mining job stops its assigned route, and temporarily worker-blocked saved orders remain pending until safe. Tapping an existing excavation column again cancels that column's excavation request.
