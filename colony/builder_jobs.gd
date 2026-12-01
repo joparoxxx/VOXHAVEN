@@ -117,7 +117,7 @@ func _stand_occupied(p: Vector3i, worker_id: int) -> bool:
 		if c.id != worker_id and c.health > 0.0 and c.position == p: return true
 	return false
 
-func placement_issue(p: Vector3i, block: int) -> String:
+func placement_issue(p: Vector3i, block: int, wait_for_clearance: bool = false) -> String:
 	if not is_direct_job(block) and not is_wood_job(block): return "unsupported material"
 	if orders.has(p): return "already queued"
 	if orders.size() >= MAX_ORDERS: return "build queue is full"
@@ -138,7 +138,7 @@ func placement_issue(p: Vector3i, block: int) -> String:
 	if terrain.block_at(p) != World.Block.AIR: return "space is not empty"
 	if not _solid_support(p,block): return "solid support required"
 	if woodcut != null and woodcut.tree_exists(p): return "tree occupies this cell"
-	if _occupied(p): return "colonist occupies this cell"
+	if _occupied(p) and not wait_for_clearance: return "colonist occupies this cell"
 	return ""
 
 # Only called on an explicit preview tap. Never treats a bounded search miss
@@ -177,7 +177,7 @@ func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
 	if not _prerequisites_met(p): return "Waiting for supporting block"
 	if not _valid_site(p): return "Blocked: site or support changed"
-	if _job_occupied(p,int(orders[p])): return "Blocked: colonist occupies site"
+	if _job_occupied(p,int(orders[p])): return "Waiting for colonist to clear site"
 	if reservations.has(p): return "Builder assigned"
 	if logistics == null: return "Waiting for logistics"
 	if is_wood_job(int(orders[p])):
@@ -189,14 +189,14 @@ func order_status(p: Vector3i) -> String:
 	if logistics.available_units(item) < 1: return "Waiting for 1 %s in stockpile" % Resources.display_name(item)
 	return "Waiting for Builder or accessible route"
 
-func designate(p: Vector3i, block: int) -> bool:
-	if not placement_issue(p,block).is_empty(): return false
+func designate(p: Vector3i, block: int, wait_for_clearance: bool = false) -> bool:
+	if not placement_issue(p,block,wait_for_clearance).is_empty(): return false
 	orders[p] = block
 	return true
 
 # Queue an upper block only over an already queued, vertically adjacent block.
 # It remains pending until that support physically exists.
-func designate_above(p: Vector3i, block: int, support: Vector3i) -> bool:
+func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_clearance: bool = false) -> bool:
 	if terrain == null or support != p + Vector3i.DOWN or not orders.has(support): return false
 	if block not in [World.Block.DIRT,World.Block.STONE,World.Block.OAK_PLANK]: return false
 	if orders.has(p) or orders.size() >= MAX_ORDERS or p.y <= 0 or p.y >= World.HEIGHT-2: return false
@@ -204,7 +204,7 @@ func designate_above(p: Vector3i, block: int, support: Vector3i) -> bool:
 	for other in orders:
 		if p in job_footprint(other,int(orders[other])): return false
 	if terrain.furniture_cells.has(p) or terrain.block_at(p) != World.Block.AIR: return false
-	if _occupied(p) or (woodcut != null and woodcut.tree_exists(p)): return false
+	if (_occupied(p) and not wait_for_clearance) or (woodcut != null and woodcut.tree_exists(p)): return false
 	orders[p] = block
 	prerequisites[p] = [support]
 	return true
@@ -273,6 +273,11 @@ func has_assignment(worker: int) -> bool:
 func reserve(c) -> bool:
 	if terrain == null or logistics == null or assignments.has(c.id) or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
 	var keys := orders.keys()
+	# Prefer a stable work stand outside the remaining blueprint footprint.
+	# Only fall back to a temporary stand if no safe alternative is reachable.
+	var pending_cells := {}
+	for cell in keys:
+		for footprint_cell in job_footprint(cell,int(orders[cell])): pending_cells[footprint_cell] = true
 	var checked := 0
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
@@ -281,21 +286,35 @@ func reserve(c) -> bool:
 		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(stock_item(block)) >= 1
 		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
 			continue
+		var footprint := job_footprint(p,block)
+		var best_stand := Vector3i.ZERO
+		var best_route: Array[Vector3i] = []
+		var best_score := 1000000
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
 				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id) or stand in job_footprint(p,block) or stand+Vector3i.UP in job_footprint(p,block): continue
+				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id) or stand in footprint or stand+Vector3i.UP in footprint: continue
+				if work_positions.values().has(stand): continue
+				var unsafe := pending_cells.has(stand) or pending_cells.has(stand+Vector3i.UP)
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
-				if is_direct_job(block) and not logistics.reserve_stock(c.id,stock_item(block),1): continue
-				reservations[p] = c.id
-				assignments[c.id] = p
-				work_positions[c.id] = stand
-				c.work_progress = float(wood_progress.get(p,0.0)) if is_wood_job(block) else 0.0
-				c.route = route
-				c.actions.clear()
-				scan_cursor = (scan_cursor+checked)%keys.size()
-				return true
+				var score := route.size() + (1000 if unsafe else 0)
+				if score < best_score:
+					best_score = score
+					best_stand = stand
+					best_route = route
+				if best_score == 0: break
+			if best_score == 0: break
+		if best_score == 1000000: continue
+		if is_direct_job(block) and not logistics.reserve_stock(c.id,stock_item(block),1): continue
+		reservations[p] = c.id
+		assignments[c.id] = p
+		work_positions[c.id] = best_stand
+		c.work_progress = float(wood_progress.get(p,0.0)) if is_wood_job(block) else 0.0
+		c.route = best_route
+		c.actions.clear()
+		scan_cursor = (scan_cursor+checked)%keys.size()
+		return true
 	if not keys.is_empty(): scan_cursor = (scan_cursor+checked)%keys.size()
 	return false
 
