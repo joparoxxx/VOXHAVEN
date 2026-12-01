@@ -75,7 +75,7 @@ func reserve(c: Colonist, logistics) -> bool:
 	for worker in workers:
 		if worker.id != c.id and worker.health > 0.0: occupied[worker.position] = true
 	for p in sites:
-		if claims.has(p) or occupied.has(p) or not valid_site(p): continue
+		if not c.allows_work_at(p) or claims.has(p) or occupied.has(p) or not valid_site(p): continue
 		var route := Nav.route(terrain,c.position,p,occupied)
 		if c.position != p and route.is_empty(): continue
 		claims[p] = c.id
