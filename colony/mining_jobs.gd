@@ -10,6 +10,9 @@ const MINER_BREAK_STAMINA_COST := 4.0
 const MAX_JOBS := 256
 const MAX_DROPS := 512
 const MAX_JOB_SCAN := 6
+const MINING_REACH := 4
+const SHAFT_REACH := 8
+const MAX_STAND_SEARCH := 192
 const ADJACENT := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
 
 signal mined(position: Vector3i, block: int)
@@ -156,11 +159,88 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
 func has_assignment(worker: int) -> bool:
  return assignments.has(worker)
 
+# Extended reach is only for player-authorized work, never automatic ore
+# discovery. A deep target requires an open shaft and an open rim approach.
+func _planned(p: Vector3i) -> bool:
+ var key := Vector2i(p.x,p.z)
+ if not excavation_columns.has(key): return false
+ var bounds: Dictionary = excavation_columns[key]
+ return p.y >= int(bounds["bottom"]) and p.y <= int(bounds["top"])
+
+func _stable_stand(stand: Vector3i) -> bool:
+ var key := Vector2i(stand.x,stand.z)
+ if excavation_columns.has(key) and stand.y > int(excavation_columns[key]["bottom"]): return false
+ return not Nav.threatened(stand,clearance_targets)
+
+func _open_corridor(from_point: Vector3,to_point: Vector3,target: Vector3i) -> bool:
+ var samples := maxi(1,ceili(from_point.distance_to(to_point)*4.0))
+ for i in range(1,samples+1):
+  var cell := Vector3i(from_point.lerp(to_point,float(i)/float(samples)).floor())
+  if cell == target: continue
+  if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
+ return true
+
+func can_reach_target(stand: Vector3i,p: Vector3i) -> bool:
+ if terrain == null: return false
+ var delta := stand-p
+ var horizontal := absi(delta.x)+absi(delta.z)
+ if horizontal == 1 and delta.y >= -1 and delta.y <= 2: return true
+ if terrain.furniture.has(p) or horizontal < 1 or horizontal > MINING_REACH: return false
+ var key := Vector2i(p.x,p.z)
+ if not manual_bottoms.has(key) or not respects_excavation_floor(p): return false
+ var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
+ if absi(delta.y) <= MINING_REACH and _open_corridor(origin,Vector3(p)+Vector3.ONE*0.5,p): return true
+ if not _planned(p) or delta.y < 1 or delta.y > SHAFT_REACH or not _stable_stand(stand): return false
+ for y in range(p.y+1,stand.y+2):
+  var cell := Vector3i(p.x,y,p.z)
+  if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
+ return _open_corridor(origin,Vector3(p.x,stand.y,p.z)+Vector3(0.5,1.4,0.5),p)
+
+func _blocked_stands(c: Colonist) -> Dictionary:
+ var blocked := {}
+ for other in workers:
+  if other != c and other.health > 0.0: blocked[other.position] = true
+ for id in work_positions:
+  if int(id) != c.id: blocked[work_positions[id]] = true
+ return blocked
+
+# Search walkable cells, not every possible target/stand pair. A bounded
+# search prefers a stable rim and can work without entering a deep pit.
+func _extended_stand(c: Colonist,p: Vector3i,blocked: Dictionary) -> Dictionary:
+ if not manual_bottoms.has(Vector2i(p.x,p.z)): return {}
+ var open: Array[Vector3i] = [c.position]
+ var costs := {c.position:0}
+ var parent := {}
+ for iteration in MAX_STAND_SEARCH:
+  if open.is_empty(): break
+  open.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+   return int(costs[a])+maxi(0,Nav.heuristic(a,p)-MINING_REACH) < int(costs[b])+maxi(0,Nav.heuristic(b,p)-MINING_REACH))
+  var cell: Vector3i = open.pop_front()
+  if not blocked.has(cell) and _stable_stand(cell) and can_reach_target(cell,p):
+   var route: Array[Vector3i] = []
+   var cursor := cell
+   while cursor != c.position:
+    route.push_front(cursor)
+    cursor = parent[cursor]
+   return {"stand":cell,"route":route}
+  for direction in ADJACENT:
+   for dy in [0,1,-1]:
+    var next: Vector3i = cell+direction+Vector3i.UP*dy
+    if blocked.has(next) or not Nav.can_step(terrain,cell,next): continue
+    var cost := int(costs[cell])+1
+    if cost >= int(costs.get(next,1000000)): continue
+    if not costs.has(next) and costs.size() >= MAX_STAND_SEARCH: continue
+    costs[next] = cost
+    parent[next] = cell
+    if not open.has(next): open.append(next)
+ return {}
+
 func reserve(c: Colonist) -> bool:
  if terrain == null or assignments.has(c.id) or not Nav.standable(terrain, c.position):
   return false
  var inspected := 0
  var keys := designations.keys()
+ var blocked := _blocked_stands(c)
  for offset in keys.size():
   if inspected >= MAX_JOB_SCAN:
    break
@@ -190,12 +270,18 @@ func reserve(c: Colonist) -> bool:
   var route: Array[Vector3i] = []
   var found := false
   var shortest := 1000000
+  if not blocked.has(c.position) and _stable_stand(c.position) and can_reach_target(c.position,p):
+   chosen = c.position
+   found = true
+   shortest = 0
   for direction in ADJACENT:
    for height_offset in [2, 1, 0, -1]:
     var stand: Vector3i = p + direction + Vector3i.UP * height_offset
-    if not Nav.standable(terrain, stand):
+    if shortest == 0: break
+    if blocked.has(stand) or not Nav.standable(terrain, stand):
      continue
-    var candidate: Array[Vector3i] = Nav.route(terrain, c.position, stand)
+    if _planned(p) and not _stable_stand(stand): continue
+    var candidate: Array[Vector3i] = Nav.route(terrain, c.position, stand,blocked)
     if stand != c.position and candidate.is_empty():
      continue
     # Do not select another marked floor if a safe standing cell is reachable.
@@ -210,6 +296,14 @@ func reserve(c: Colonist) -> bool:
      break
    if shortest == 0:
     break
+  if shortest > 0 and manual_bottoms.has(Vector2i(p.x,p.z)):
+   var extended := _extended_stand(c,p,blocked)
+   if not extended.is_empty():
+    var alternative: Array[Vector3i] = extended["route"]
+    if not found or alternative.size() < shortest:
+     chosen = extended["stand"]
+     route = alternative
+     found = true
   if found:
    designations[p] = c.id
    assignments[c.id] = p
@@ -260,18 +354,21 @@ func complete(c: Colonist) -> bool:
   return false
  # Last-moment guard: an occupant may have walked onto the block
  # after this mining job was reserved or while the mining animation ran.
- if is_protected(p):
+ if is_protected(p) or not can_reach_target(c.position,p) or (_planned(p) and not _stable_stand(c.position)):
   release(c.id)
   return false
  var item_id: int = Resources.WOOD if block == World.Block.OAK_PLANK else block
  var amount := 2 if block == World.Block.OAK_PLANK else 1
- if drop_cell(p,item_id) == null:
+ var delta := c.position-p
+ var remote := absi(delta.x)+absi(delta.z) != 1 or delta.y < -1 or delta.y > 2
+ var drop_origin := c.position if remote else p
+ if drop_cell(drop_origin,item_id) == null:
   release(c.id)
   return false
  if not terrain.set_block(p, World.Block.AIR):
   release(c.id)
   return false
- add_drop(p,item_id,amount)
+ add_drop(drop_origin,item_id,amount)
  cancel(p)
  c.stamina = maxf(0.0, c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
  c.activity = "Mining"
