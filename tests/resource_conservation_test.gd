@@ -24,6 +24,10 @@ func _initialize() -> void:
 	var target := Vector3i(1,49,0)
 	colony.mining.drops[target] = {"block":World.Block.GOLD,"count":2}
 	colony.mining.designate(target)
+	# Isolate the one-worker conservation fixture; initialize spawns all three
+	# at the same cell until WorldView assigns distinct positions.
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
 	var miner = colony.colonists[0]
 	_check(colony.mining.reserve(miner),"mining job reserved")
 	_check(colony.mining.complete(miner),"mine succeeds with another item at drop cell")
