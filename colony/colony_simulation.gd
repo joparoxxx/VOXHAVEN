@@ -89,6 +89,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	builder.logistics = logistics
 	logistics.builder_ref = weakref(builder)
 	builder.woodcut = woodcut
+	builder.mining = mining
 	dig.mining = mining
 	colonists.clear()
 	elapsed = 0.0
