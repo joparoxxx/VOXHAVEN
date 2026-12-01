@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — bounded remote block placement
+- Owner-requested terrain building reach: maximum horizontal Manhattan distance 4 blocks and vertical offset 4 blocks, from a safe stand outside the target footprint. Existing adjacent work remains available; extended reach checks an open sampled voxel corridor, disallows directly overhead placement and revalidates at completion. Builder and Hauler share one bounded 256-cell work-stand search, with Builders preferring clear stands; furniture retains adjacent access. Support, occupancy, material claims and delivery requirements remain enforced. New regression covers stationary four-block placement, out-of-range, obstructed reach after reservation, and raised supported targets. This is a provisional reach value, not unlimited remote placement. No new Godot run for these incremental commits; physical Android NOT RUN. Prior run 46643815165 does not cover this change.
+- Source commits 6df27fe, 949ced4, 7edf216; regression 39facce. P0 mining/building gate remains active.
+
 ## 2026-12-01 — owner-directed P0 focus
 - Pause unrelated feature expansion; mining and terrain block placement are the active acceptance gate. See owner priority override in GAME_MASTER_PLAN.md and AGENTS.md. Existing gameplay remains intact.
 - Verified run 46643815165 was in progress, asset import underway; no new validation started. After result: address any failures, then dependency cancellation/blocked feedback, deep excavation access, multi-worker stress and device QA. APK only on request.
