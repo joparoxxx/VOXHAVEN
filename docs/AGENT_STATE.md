@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 idle build-site clearance — pending CI
+## 2026-12-01 first house shell — pending CI
+- Base `e9c35e3` passed pinned Godot 4.5.1 run 46566114654. Place offers a 4x4 wood house shell with a two-high open doorway, floor, walls, flat roof and removable exterior block staircase. The 60 component orders cost 120 Wood and use existing Hauler/Builder delivery, persistence and cancellation. Preview is batched; build markers share one MultiMesh. No new GLB or save version.
+- The shell intentionally has no functional door or bed; it is not a completed inhabitable house. Added focused tests for atomic validation, capacity, preview, save/reload, real worker construction and navigation through the doorway and onto the roof. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Pinned CI pending; physical Android touch and performance NOT RUN.
+- Next: verify exact-revision CI and fix failures; then complete functional door/bed and house acceptance. No files or APK downloaded.
+
+## 2026-12-01 idle build-site clearance — CI PASS
 - Base `a14f50b` passed pinned Godot 4.5.1 run 46564671223. Idle colonists blocking pending construction feet/head cells take one bounded safe step away; active jobs and carried materials are not interrupted. If no safe escape exists, the order remains queued and the search retries with a cooldown.
-- Added regression cases for two blocked sites and an isolated worker. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Exact-revision pinned CI pending; Android performance and device NOT RUN.
-- Next: check exact-revision CI, resolve failures, then implement and validate the first inhabitable house slice. No files or APK downloaded.
+- Added regression cases for two blocked sites and an isolated worker. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned Godot 4.5.1 run 46566114654 PASS on `e9c35e3`; Android performance and device NOT RUN.
+- Next: validate the first house shell; then implement a functional door, a bed and the remaining house acceptance. No files or APK downloaded.
 
 ## 2026-12-01 construction access and anchored wood — CI PASS
 - Base `0c427ea`. Place preview now performs bounded Builder access checks on explicit taps and warns when roles or routes are unavailable; a bounded search miss does not prohibit queuing. Wood can attach to a solid horizontal neighbor to support anchored roof blocks; Dirt retains support-below rules. Supports are rechecked before delivery and completion; no automatic collapse mechanic.

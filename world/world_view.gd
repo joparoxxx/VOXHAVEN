@@ -12,6 +12,8 @@ const ResourceTypes = preload("res://colony/resource_types.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
+const HouseShell = preload("res://colony/house_shell.gd")
+const HOUSE_SHELL := 1001
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const ColonyManagement = preload("res://world/colony_management.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings"]
@@ -54,8 +56,11 @@ var storage_expand: Button
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
 var build_markers: Dictionary = {}
+var build_marker_batch: MultiMeshInstance3D
 var build_preview: MeshInstance3D
 var build_preview_material: StandardMaterial3D
+var house_preview: MultiMeshInstance3D
+var house_preview_material: StandardMaterial3D
 var build_preview_active := false
 var build_preview_position := Vector3i.ZERO
 var build_preview_block := World.Block.DIRT
@@ -189,8 +194,7 @@ func _ready() -> void:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
 			show_woodcut_marker(p)
-		for p in colony.builder.orders:
-			show_build_marker(p)
+		show_build_markers(colony.builder.orders.keys())
 	stockpile_view = StockpileView.new()
 	add_child(stockpile_view)
 	refresh_stockpile()
@@ -298,6 +302,7 @@ func _ready() -> void:
 	place_material_selector = OptionButton.new()
 	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
 	place_material_selector.add_item("Wood (2)",World.Block.OAK_PLANK)
+	place_material_selector.add_item("House shell (120)",HOUSE_SHELL)
 	place_material_selector.custom_minimum_size = Vector2(136,48)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	place_material_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
@@ -1031,7 +1036,9 @@ func _on_place_material_selected(index: int) -> void:
 
 func _show_place_status() -> void:
 	if status == null: return
-	if place_material == World.Block.OAK_PLANK:
+	if place_material == HOUSE_SHELL:
+		status.text = "House shell: 120 Wood. Tap to preview; tap again to queue. Open doorway; bed and door not included."
+	elif place_material == World.Block.OAK_PLANK:
 		status.text = "Place Wood: tap to preview, tap again to queue. 2 Wood needed; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
 	else:
 		status.text = "Place Dirt: tap to preview, tap again to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
@@ -1084,7 +1091,7 @@ func select_action(action: String) -> void:
 				_update_action_buttons()
 				return
 		"Cancel":
-			if build_preview != null and build_preview.visible:
+			if (build_preview != null and build_preview.visible) or (house_preview != null and house_preview.visible):
 				clear_build_preview()
 				status.text = "Build preview cleared; existing orders kept"
 				return
@@ -1148,34 +1155,37 @@ func pick_block(screen: Vector2) -> void:
 				if colony.builder.cancel(candidate): remove_build_marker(candidate)
 			status.text = "Cancelled %d dig columns; mining %s, tree %s" % [count,str(mined),str(chopped)]
 		"Place":
-			if colony.builder.cancel(p):
-				clear_build_preview()
-				remove_build_marker(p)
-				status.text = "Build order cancelled"
+			if place_material == HOUSE_SHELL:
+				_place_house_shell(p)
 			else:
-				var issue: String = colony.builder.placement_issue(p,place_material)
-				if not issue.is_empty():
-					show_build_preview(p,place_material,false)
-					status.text = "Cannot build: " + issue
-				elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
-					var access: Dictionary = colony.builder.preview_access(p,place_material)
-					show_build_preview(p,place_material,true,bool(access["warning"]))
-					var item := ResourceTypes.WOOD if place_material == World.Block.OAK_PLANK else World.Block.DIRT
-					var cost := 2 if place_material == World.Block.OAK_PLANK else 1
-					var available: int = colony.logistics.available_units(item)
-					var supply := "waiting for materials" if available < cost else "materials available"
-					var material_name := "Wood" if place_material == World.Block.OAK_PLANK else "Dirt"
-					status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
-				elif colony.builder.designate(p,place_material):
+				if colony.builder.cancel(p):
 					clear_build_preview()
-					show_build_marker(p)
-					if place_material == World.Block.OAK_PLANK:
-						status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
-					else:
-						status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
+					remove_build_marker(p)
+					status.text = "Build order cancelled"
 				else:
-					clear_build_preview()
-					status.text = "Cannot build here; conditions changed"
+					var issue: String = colony.builder.placement_issue(p,place_material)
+					if not issue.is_empty():
+						show_build_preview(p,place_material,false)
+						status.text = "Cannot build: " + issue
+					elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
+						var access: Dictionary = colony.builder.preview_access(p,place_material)
+						show_build_preview(p,place_material,true,bool(access["warning"]))
+						var item := ResourceTypes.WOOD if place_material == World.Block.OAK_PLANK else World.Block.DIRT
+						var cost := 2 if place_material == World.Block.OAK_PLANK else 1
+						var available: int = colony.logistics.available_units(item)
+						var supply := "waiting for materials" if available < cost else "materials available"
+						var material_name := "Wood" if place_material == World.Block.OAK_PLANK else "Dirt"
+						status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
+					elif colony.builder.designate(p,place_material):
+						clear_build_preview()
+						show_build_marker(p)
+						if place_material == World.Block.OAK_PLANK:
+							status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
+						else:
+							status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
+					else:
+						clear_build_preview()
+						status.text = "Cannot build here; conditions changed"
 		"Place Water":
 			if edit_block(p,World.Block.WATER):
 				status.text = "Still water placed"
@@ -1213,11 +1223,57 @@ func _workers_can_reach(p: Vector3i) -> bool:
 			return true
 	return false
 
+func _place_house_shell(origin: Vector3i) -> void:
+	var problem := HouseShell.issue(colony.builder,origin)
+	var positions := HouseShell.cells(origin)
+	if not problem.is_empty():
+		show_house_preview(origin,positions,false,true)
+		status.text = "Cannot place house shell: " + problem
+	elif not build_preview_active or build_preview_position != origin or build_preview_block != HOUSE_SHELL:
+		var access: Dictionary = colony.builder.preview_access(origin,World.Block.OAK_PLANK)
+		show_house_preview(origin,positions,true,bool(access["warning"]))
+		var available: int = colony.logistics.available_units(ResourceTypes.WOOD)
+		status.text = "House shell: tap again to queue 60 blocks (120 Wood; %d available). Open doorway; no bed or door. %s" % [available,str(access["message"])]
+	elif HouseShell.queue(colony.builder,origin):
+		clear_build_preview()
+		show_build_markers(positions)
+		status.text = "House shell queued: 120 Wood, Hauler and Builder needed. Use area Cancel to remove pending blocks."
+	else:
+		clear_build_preview()
+		status.text = "Cannot place house shell; conditions changed"
+
+func show_house_preview(origin: Vector3i, positions: Array[Vector3i], valid: bool, warning: bool) -> void:
+	if build_preview != null: build_preview.visible = false
+	if house_preview == null:
+		house_preview = MultiMeshInstance3D.new()
+		var cube := BoxMesh.new()
+		cube.size = Vector3.ONE * 0.95
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = cube
+		house_preview.multimesh = multi
+		house_preview_material = StandardMaterial3D.new()
+		house_preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		house_preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		house_preview_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		house_preview.material_override = house_preview_material
+		add_child(house_preview)
+	house_preview.multimesh.instance_count = positions.size()
+	for i in positions.size():
+		house_preview.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(positions[i])+Vector3.ONE*0.5))
+	house_preview_material.albedo_color = (Color(1.0,0.75,0.15,0.42) if warning else Color(0.2,0.9,0.5,0.38)) if valid else Color(1.0,0.25,0.2,0.38)
+	house_preview.visible = true
+	build_preview_position = origin
+	build_preview_block = HOUSE_SHELL
+	build_preview_active = valid
+
 func clear_build_preview() -> void:
 	build_preview_active = false
 	if build_preview != null: build_preview.visible = false
+	if house_preview != null: house_preview.visible = false
 
 func show_build_preview(p: Vector3i, block: int, valid: bool, warning: bool = false) -> void:
+	if house_preview != null: house_preview.visible = false
 	if build_preview == null:
 		build_preview = MeshInstance3D.new()
 		var cube := BoxMesh.new()
@@ -1238,24 +1294,38 @@ func show_build_preview(p: Vector3i, block: int, valid: bool, warning: bool = fa
 
 func show_build_marker(p: Vector3i) -> void:
 	if build_markers.has(p): return
-	var marker := MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE * 0.95
-	marker.mesh = cube
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.2,0.8,1.0,0.35)
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	marker.material_override = paint
-	marker.position = Vector3(p)+Vector3.ONE*0.5
-	add_child(marker)
-	build_markers[p] = marker
+	build_markers[p] = true
+	_sync_build_markers()
+
+func show_build_markers(positions: Array) -> void:
+	for p in positions: build_markers[p] = true
+	_sync_build_markers()
 
 func remove_build_marker(p: Vector3i) -> void:
-	if build_markers.has(p):
-		build_markers[p].queue_free()
-		build_markers.erase(p)
+	if build_markers.erase(p): _sync_build_markers()
+
+func _sync_build_markers() -> void:
+	if build_marker_batch == null:
+		if build_markers.is_empty(): return
+		build_marker_batch = MultiMeshInstance3D.new()
+		var cube := BoxMesh.new()
+		cube.size = Vector3.ONE * 0.95
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = cube
+		build_marker_batch.multimesh = multi
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color(0.2,0.8,1.0,0.35)
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		build_marker_batch.material_override = paint
+		add_child(build_marker_batch)
+	build_marker_batch.multimesh.instance_count = build_markers.size()
+	var index := 0
+	for p in build_markers:
+		build_marker_batch.multimesh.set_instance_transform(index,Transform3D(Basis.IDENTITY,Vector3(p)+Vector3.ONE*0.5))
+		index += 1
 
 func _on_block_built(p: Vector3i, block: int) -> void:
 	remove_build_marker(p)
