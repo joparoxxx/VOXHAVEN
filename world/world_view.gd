@@ -58,6 +58,11 @@ var place_material_selector: OptionButton
 var area_material_selector: OptionButton
 var selection_actions: HFlowContainer
 var main_bar: HFlowContainer
+var layer_y := World.HEIGHT-1
+var layer_full_focus_y := 0.0
+var layer_dialog: AcceptDialog
+var layer_slider: HSlider
+var layer_label: Label
 var area_intent := ""
 var area_shape: int = TerrainPlan.Shape.AREA
 var area_mine_mode: int = TerrainPlan.MineMode.EXCAVATE
@@ -399,6 +404,7 @@ func _ready() -> void:
 	tools.get_popup().add_item("Set camera pivot",101)
 	tools.get_popup().add_item("Colony management",102)
 	tools.get_popup().add_item("Performance stats",103)
+	tools.get_popup().add_item("Underground layer view",105)
 	if Developer.available(): tools.get_popup().add_item("Debug sandbox",104)
 	tools.get_popup().id_pressed.connect(_on_hud_menu_selected)
 	place_material_selector = OptionButton.new()
@@ -491,6 +497,9 @@ func _ready() -> void:
 	area_material_selector.add_item("Wood",World.Block.OAK_PLANK)
 	area_material_selector.add_item("Stone",World.Block.STONE)
 	area_material_selector.get_popup().theme = frontier_theme
+	area_material_selector.item_selected.connect(func(_index: int):
+		update_selection_preview()
+		_selection_status())
 	selection_actions.add_child(area_material_selector)
 	quick_bar = HFlowContainer.new()
 	controls.add_child(quick_bar)
@@ -614,7 +623,78 @@ func _on_hud_menu_selected(id: int) -> void:
 		103: _management_command("stats")
 		104:
 			if debug_dialog != null: _open_debug_dialog()
+		105: _open_layer_dialog()
 		_: _on_tool_selected(id)
+
+func _open_layer_dialog() -> void:
+	_reset_touch_gesture()
+	if layer_dialog == null:
+		layer_dialog = AcceptDialog.new()
+		layer_dialog.title = "Underground layer view"
+		layer_dialog.ok_button_text = "Apply"
+		var rows := VBoxContainer.new()
+		rows.custom_minimum_size = Vector2(300,112)
+		layer_label = Label.new()
+		rows.add_child(layer_label)
+		layer_slider = HSlider.new()
+		layer_slider.min_value = 0
+		layer_slider.max_value = World.HEIGHT-1
+		layer_slider.step = 1
+		layer_slider.custom_minimum_size.y = 44
+		rows.add_child(layer_slider)
+		var hint := Label.new()
+		hint.text = "Only the view is clipped; terrain and workers are unchanged."
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rows.add_child(hint)
+		var all := Button.new()
+		all.text = "Show all layers"
+		all.pressed.connect(func(): layer_slider.value = World.HEIGHT-1)
+		rows.add_child(all)
+		layer_dialog.add_child(rows)
+		layer_slider.value_changed.connect(_layer_slider_changed)
+		layer_dialog.confirmed.connect(func(): set_layer_view(int(layer_slider.value)))
+		add_child(layer_dialog)
+	layer_slider.value = layer_y
+	_layer_slider_changed(float(layer_y))
+	layer_dialog.popup_centered(Vector2i(420,220))
+
+func _layer_slider_changed(value: float) -> void:
+	if layer_label != null:
+		layer_label.text = "Full terrain" if int(value) == World.HEIGHT-1 else "Visible through Y %d" % int(value)
+
+func set_layer_view(value: int) -> void:
+	var next := clampi(value,0,World.HEIGHT-1)
+	if next == layer_y: return
+	if layer_y == World.HEIGHT-1: layer_full_focus_y = focus.y
+	layer_y = next
+	focus.y = layer_full_focus_y if layer_y == World.HEIGHT-1 else float(layer_y+1)
+	_reset_touch_gesture()
+	select_action("Pan")
+	revision += 1
+	pending.clear()
+	for node in chunks.values():
+		remove_child(node)
+		node.queue_free()
+	chunks.clear()
+	center_chunk = Vector2i(999999,999999)
+	camera_dirty = true
+	chunk_check_dirty = true
+	_sync_build_markers()
+	_refresh_layer_objects()
+	if status != null: status.text = "Full terrain view restored" if layer_y == World.HEIGHT-1 else "Layer Y %d — Select, then Mine Layer" % layer_y
+
+func _refresh_layer_objects() -> void:
+	var full := layer_y == World.HEIGHT-1
+	for p in designation_markers:
+		designation_markers[p].visible = full or p.y <= layer_y
+	for p in furniture_nodes:
+		var body: StaticBody3D = furniture_nodes[p]
+		body.visible = full or p.y <= layer_y
+		body.collision_layer = 1 if body.visible else 0
+	for markers in [woodcut_markers,farm_markers,water_markers]:
+		for node in markers.values(): node.visible = full
+	for node in [stockpile_view,workshop_marker,beacon_marker]:
+		if is_instance_valid(node): node.visible = full
 
 func _request_cancel_area_orders() -> void:
 	if area_cancel_dialog != null and selection_stage == 2 and not camera_control_enabled:
@@ -712,6 +792,9 @@ func _mine_plan() -> Dictionary:
 
 func _choose_area_intent(intent: String) -> void:
 	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
+	if intent == "Mine" and area_intent != "Mine" and layer_y < World.HEIGHT-1 and area_mine_mode == TerrainPlan.MineMode.EXCAVATE:
+		area_mine_mode = TerrainPlan.MineMode.LAYER
+		if area_mine_selector != null: area_mine_selector.select(area_mine_mode)
 	area_intent = intent
 	_apply_required_shape()
 
@@ -1712,6 +1795,7 @@ func _inspect_wildlife(screen: Vector2, hit: Dictionary) -> bool:
 	for key in wildlife.animals:
 		if not wildlife_views.has(key) or not chunks.has(key): continue
 		var view: Node3D = wildlife_views[key]
+		if not view.visible: continue
 		var distance := WildlifeView.inspect_distance(origin,direction,view.global_position+Vector3(0,0.37,0))
 		if distance >= 0.0 and distance < best:
 			best = distance
@@ -2004,9 +2088,12 @@ func _sync_build_markers() -> void:
 		paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		build_marker_batch.material_override = paint
 		add_child(build_marker_batch)
-	build_marker_batch.multimesh.instance_count = build_markers.size()
-	var index := 0
+	var visible_positions: Array[Vector3i] = []
 	for p in build_markers:
+		if p.y <= layer_y: visible_positions.append(p)
+	build_marker_batch.multimesh.instance_count = visible_positions.size()
+	var index := 0
+	for p in visible_positions:
 		build_marker_batch.multimesh.set_instance_transform(index,Transform3D(Basis.IDENTITY,Vector3(p)+Vector3.ONE*0.5))
 		index += 1
 
@@ -2312,6 +2399,7 @@ func _sync_wildlife_views(seconds: float) -> void:
 			add_child(view)
 			wildlife_views[key] = view
 		wildlife_views[key].sync(wildlife.animals[key],seconds)
+		wildlife_views[key].visible = layer_y == World.HEIGHT-1
 
 func _process(_delta: float) -> void:
 	# Gesture events are batched here, not applied separately at touch rate.
@@ -2338,6 +2426,7 @@ func _process(_delta: float) -> void:
 		hud_elapsed = 0.0
 		wildlife.sync_chunks(chunks.keys(),center_chunk,colony.colonists,_wildlife_exclusions())
 		update_info()
+		_refresh_layer_objects()
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
@@ -2346,7 +2435,7 @@ func _process(_delta: float) -> void:
 	for colonist in colony.colonists:
 		if colonist_views.has(colonist.id):
 			var view = colonist_views[colonist.id]
-			view.visible = chunks.has(world.chunk_of(colonist.position)) and colonist.health > 0.0
+			view.visible = chunks.has(world.chunk_of(colonist.position)) and colonist.health > 0.0 and (layer_y == World.HEIGHT-1 or colonist.position.y <= layer_y+1)
 			view.sync_state(colonist,_delta*simulation_speed,_delta)
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
@@ -2358,8 +2447,8 @@ func _process(_delta: float) -> void:
 		active_key = pending.pop_front()
 		active_revision = revision
 		var snapshot := _mesh_world_snapshot()
-		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas)) != OK:
-			var generated := Mesher.generate(snapshot,active_key,atlas)
+		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas,layer_y)) != OK:
+			var generated := Mesher.generate(snapshot,active_key,atlas,layer_y)
 			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated),Mesher.upload_relief(generated))
 	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
 		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
@@ -2403,7 +2492,7 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, r
 		relief_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		relief_node.visible = zoom <= 20.0
 		node.add_child(relief_node) # Never create physics or navigation from relief.
-	Decor.populate(world,key,node,colony.woodcut.harvested)
+	if layer_y == World.HEIGHT-1: Decor.populate(world,key,node,colony.woodcut.harvested)
 	chunks[key] = node
 
 func edit_block(p: Vector3i, block: int) -> bool:
