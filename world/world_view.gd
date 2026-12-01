@@ -56,6 +56,11 @@ var place_material: int = World.Block.DIRT
 var place_material_selector: OptionButton
 var area_material_selector: OptionButton
 var selection_actions: HFlowContainer
+var main_bar: HFlowContainer
+var area_intent := ""
+var area_confirm: Button
+var area_mode_buttons: Dictionary = {}
+var exit_tool_button: Button
 var place_height_controls: HBoxContainer
 var place_height_label: Label
 var place_height := 1
@@ -336,8 +341,10 @@ func _ready() -> void:
 	hud_mode_label.add_theme_font_size_override("font_size", 16)
 	hud_mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(hud_mode_label)
-	var main_bar := HFlowContainer.new()
+	main_bar = HFlowContainer.new()
 	controls.add_child(main_bar)
+	_add_hud_button(main_bar,"Colony","colonist",_open_colonist_profile)
+	_add_hud_button(main_bar,"Stock","stockpile",_open_management_section.bind("Inventory"))
 	for label in ["Select"]:
 		var button := Button.new()
 		button.text = label
@@ -349,9 +356,10 @@ func _ready() -> void:
 		var tool_icon: String = {"Pan":"pan","Mine":"mine","Select":"select","Place":"place"}[label]
 		Frontier.decorate(button, tool_icon, "FrontierTool")
 		button.pressed.connect(select_action.bind(label))
+	_add_hud_button(main_bar,"Build","build",_start_build_tool)
 	var tools := MenuButton.new()
 	tools_menu = tools
-	tools.text = "Tools"
+	tools.text = "Menu"
 	tools.custom_minimum_size = Vector2(76,44)
 	main_bar.add_child(tools)
 	Frontier.decorate(tools, "menu")
@@ -360,7 +368,13 @@ func _ready() -> void:
 	for i in TOOL_OPTIONS.size():
 		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
 	_update_camera_speed_label()
-	tools.get_popup().id_pressed.connect(_on_tool_selected)
+	tools.get_popup().add_separator()
+	tools.get_popup().add_item("Save world",100)
+	tools.get_popup().add_item("Set camera pivot",101)
+	tools.get_popup().add_item("Colony management",102)
+	tools.get_popup().add_item("Performance stats",103)
+	if Developer.available(): tools.get_popup().add_item("Debug sandbox",104)
+	tools.get_popup().id_pressed.connect(_on_hud_menu_selected)
 	place_material_selector = OptionButton.new()
 	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
 	place_material_selector.add_item("Wood (2 Wood / 4 Planks)",World.Block.OAK_PLANK)
@@ -378,13 +392,14 @@ func _ready() -> void:
 	place_material_selector.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
 	place_material_selector.get_popup().theme = frontier_theme
 	place_material_selector.visible = false
-	main_bar.add_child(place_material_selector)
+	controls.add_child(place_material_selector)
 	place_material_selector.item_selected.connect(_on_place_material_selected)
 	worker_button = Button.new()
 	worker_button.custom_minimum_size = Vector2(78,44)
 	main_bar.add_child(worker_button)
 	Frontier.decorate(worker_button, "colonist")
 	worker_button.pressed.connect(_open_colonist_profile)
+	worker_button.hide()
 	# One switch replaces fixed 45-degree rotate buttons; touch gestures
 	# always provide full orbital rotation, pitch, pan and pinch zoom.
 	camera_switch = Button.new()
@@ -394,12 +409,17 @@ func _ready() -> void:
 	main_bar.add_child(camera_switch)
 	Frontier.decorate(camera_switch, "camera", "FrontierCamera")
 	camera_switch.toggled.connect(_on_camera_control_toggled)
+	camera_switch.hide()
 	var save_button := Button.new()
 	save_button.text = "Save"
 	save_button.custom_minimum_size = Vector2(65,44)
 	main_bar.add_child(save_button)
 	Frontier.decorate(save_button, "save")
 	save_button.pressed.connect(select_action.bind("Save"))
+	save_button.hide()
+	manage_button.hide()
+	diagnostics_button.hide()
+	if debug_badge != null: debug_badge.hide()
 	selection_actions = HFlowContainer.new()
 	selection_actions.add_theme_constant_override("h_separation", 6)
 	selection_actions.add_theme_constant_override("v_separation", 6)
@@ -409,7 +429,9 @@ func _ready() -> void:
 		area_button.text = action + " Area"
 		area_button.custom_minimum_size = Vector2(110,48)
 		Frontier.decorate(area_button,"mine" if action == "Mine" else "place","FrontierPrimary")
-		area_button.pressed.connect(select_action.bind(action))
+		area_button.toggle_mode = true
+		area_mode_buttons[action] = area_button
+		area_button.pressed.connect(_choose_area_intent.bind(action))
 		selection_actions.add_child(area_button)
 	area_material_selector = OptionButton.new()
 	area_material_selector.custom_minimum_size = Vector2(120,48)
@@ -421,7 +443,7 @@ func _ready() -> void:
 	var quick_bar := HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
-	selection_clear_button.text = "Clear Preview"
+	selection_clear_button.text = "Cancel preview"
 	selection_clear_button.custom_minimum_size = Vector2(132,48)
 	selection_clear_button.tooltip_text = "Clear preview only; keep existing work orders"
 	quick_bar.add_child(selection_clear_button)
@@ -429,7 +451,7 @@ func _ready() -> void:
 	selection_clear_button.pressed.connect(_clear_selection_action)
 	depth_controls = HBoxContainer.new()
 	depth_controls.add_theme_constant_override("separation", 4)
-	selection_actions.add_child(depth_controls)
+	controls.add_child(depth_controls)
 	for step in [-1,1]:
 		var depth_button := Button.new()
 		depth_button.text = "-" if step < 0 else "+"
@@ -463,6 +485,8 @@ func _ready() -> void:
 			place_height_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			place_height_label.text = "Height: %d" % place_height
 			place_height_controls.add_child(place_height_label)
+	area_confirm = _add_hud_button(selection_actions,"Confirm","checklist",_confirm_area_intent)
+	exit_tool_button = _add_hud_button(quick_bar,"Back","back",select_action.bind("Pan"))
 	for direction in [-1,1]:
 		var zoom_button := Button.new()
 		zoom_button.text = "Zoom +" if direction < 0 else "Zoom -"
@@ -470,14 +494,15 @@ func _ready() -> void:
 		quick_bar.add_child(zoom_button)
 		Frontier.decorate(zoom_button, "zoom_in" if direction < 0 else "zoom_out", "FrontierUtility")
 		zoom_button.pressed.connect(step_zoom.bind(direction))
+		zoom_button.hide()
 	speed_button = Button.new()
 	speed_button.text = "1x"
 	speed_button.custom_minimum_size = Vector2(55,40)
-	quick_bar.add_child(speed_button)
+	time_row.add_child(speed_button)
 	Frontier.decorate(speed_button, "fast_forward", "FrontierUtility")
 	speed_button.pressed.connect(test_control.bind("1x"))
 	status = Label.new()
-	status.text = "Pan: drag one finger | Two fingers: rotate or pinch | Select: tap two corners"
+	status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var status_panel := PanelContainer.new()
 	status_panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset", Vector4(10,6,10,6)))
@@ -502,6 +527,50 @@ func _ready() -> void:
 	_refresh_worker_buttons()
 	_update_action_buttons()
 	update_info()
+
+func _add_hud_button(parent: Control, caption: String, icon_id: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(78,48)
+	parent.add_child(button)
+	Frontier.decorate(button,icon_id)
+	button.pressed.connect(callback)
+	return button
+
+func _open_management_section(section: String) -> void:
+	if colony_management == null: return
+	for index in ColonyManagement.SECTIONS.size():
+		if ColonyManagement.SECTIONS[index][0] == section:
+			colony_management.show_section(index)
+			break
+	_open_management()
+
+func _start_build_tool() -> void:
+	clear_selection()
+	select_action("Place")
+
+func _on_hud_menu_selected(id: int) -> void:
+	match id:
+		100: select_action("Save")
+		101:
+			clear_selection()
+			select_action("Pan")
+			_on_camera_control_toggled(true)
+			if camera_switch != null: camera_switch.set_pressed_no_signal(true)
+		102: _open_management_section("Overview")
+		103: _management_command("stats")
+		104: _open_debug_dialog()
+		_: _on_tool_selected(id)
+
+func _choose_area_intent(intent: String) -> void:
+	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
+	area_intent = intent
+	update_selection_preview()
+	_selection_status()
+
+func _confirm_area_intent() -> void:
+	if selection_stage != 2 or camera_control_enabled or area_intent not in ["Mine","Place"]: return
+	select_action(area_intent)
 
 func _open_alerts() -> void:
 	if colony_management == null: return
@@ -1051,7 +1120,7 @@ func update_info() -> void:
 		_refresh_storage_dialog()
 	_refresh_management()
 	if info == null: return
-	info.text = ("DEBUG (not saved) | " if debug_active else "") + "Colonists %d  •  Stock %d/%d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.colonists.size(),colony.logistics.stored_units(),colony.logistics.capacity,colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
+	info.text = ("DEBUG | " if debug_active else "") + "Pop %d  •  Wood %d  •  Stone %d  •  Food %d  •  Water %d" % [colony.colonists.size(),colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(World.Block.STONE),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER)]
 	if diagnostics == null or not diagnostics.visible:
 		return
 	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]
@@ -1094,6 +1163,7 @@ func adjust_depth(direction: int) -> void:
 	if depth_label != null:
 		depth_label.text = "Mine depth: %d" % dig_depth
 	if selection_stage != 0:
+		update_selection_preview()
 		_selection_status()
 
 func adjust_place_height(direction: int) -> void:
@@ -1105,6 +1175,7 @@ func adjust_place_height(direction: int) -> void:
 
 func clear_selection() -> void:
 	selection_stage = 0
+	area_intent = ""
 	if selection_preview != null:
 		selection_preview.visible = false
 	_update_action_buttons()
@@ -1122,6 +1193,11 @@ func _selection_status() -> void:
 		status.text = "Select: tap the second corner"
 	else:
 		status.text = "Selected: %d/%d columns | Mine depth %d | Height %d | Place starts at Y %d" % [selection_count(),colony.dig.MAX_COLUMNS,dig_depth,place_height,selection_first.y+1]
+		if area_confirm != null:
+			match area_intent:
+				"Mine": status.text = "%d columns • Depth %d • Confirm to queue excavation" % [selection_count(),dig_depth]
+				"Place": status.text = "%d blocks • Height %d • Confirm to queue construction" % [selection_count()*place_height,place_height]
+				_: status.text = "%d columns selected • Choose Mine or Place" % selection_count()
 
 func selection_count() -> int:
 	if selection_stage == 0:
@@ -1139,15 +1215,18 @@ func update_selection_preview() -> void:
 	var z0 := mini(selection_first.z,selection_last.z)
 	var z1 := maxi(selection_first.z,selection_last.z)
 	var mesh := selection_preview.mesh as BoxMesh
-	var preview_height := float(place_height) if selection_stage == 2 else 0.055
+	var preview_height := float(place_height) if selection_stage == 2 and area_intent == "Place" else (float(dig_depth) if selection_stage == 2 and area_intent == "Mine" else 0.055)
 	mesh.size = Vector3(float(x1-x0+1),preview_height,float(z1-z0+1))
-	var center_y := float(selection_first.y)+1.0+preview_height*0.5 if selection_stage == 2 else float(selection_first.y)+1.08
+	var center_y := float(selection_first.y)+1.0+preview_height*0.5
+	if area_intent == "Mine" and selection_stage == 2: center_y = float(selection_first.y)+1.0-preview_height*0.5
 	selection_preview.position = Vector3(float(x0+x1+1)*0.5,center_y,float(z0+z1+1)*0.5)
 	var paint := selection_preview.material_override as StandardMaterial3D
-	paint.albedo_color = Color(1.0,0.42,0.1,0.4) if selection_count()>colony.dig.MAX_COLUMNS else Color(0.2,0.72,1.0,0.18)
+	paint.albedo_color = Color(0.9,0.22,0.2,0.35) if area_intent == "Mine" else (Color(0.2,0.72,1.0,0.25) if area_intent == "Place" else Color(0.95,0.76,0.22,0.4))
+	if selection_count()>colony.dig.MAX_COLUMNS: paint.albedo_color = Color(1.0,0.42,0.1,0.4)
 
 func _record_selection(p: Vector3i) -> void:
 	if selection_stage != 1:
+		area_intent = ""
 		selection_first = p
 		selection_last = p
 		selection_stage = 1
@@ -1182,7 +1261,7 @@ func _mine_selected() -> void:
 	status.text = str(result["message"])
 	if int(result["columns"]) > 0 or not result["trees"].is_empty():
 		clear_selection()
-		action_mode = "Select"
+		action_mode = "Pan"
 
 func _place_selected() -> void:
 	if world == null or area_material_selector == null or selection_stage != 2: return
@@ -1215,7 +1294,7 @@ func _place_selected() -> void:
 	if queued > 0:
 		show_build_markers(markers)
 		clear_selection()
-		action_mode = "Select"
+		action_mode = "Pan"
 	status.text = "Queued %d blocks at Y %d–%d; skipped %d blocked or unsupported cells. Builder and materials required." % [queued,base_y,base_y+place_height-1,skipped]
 
 func _cancel_area() -> void:
@@ -1279,9 +1358,16 @@ func _update_action_buttons() -> void:
 		hud_mode_label.text = "Mode: Camera pivot" if camera_control_enabled else "Mode: " + action_mode
 	var area_ready := not camera_control_enabled and selection_stage == 2
 	if selection_actions != null: selection_actions.visible = area_ready
-	if depth_controls != null: depth_controls.visible = area_ready
-	if place_height_controls != null: place_height_controls.visible = area_ready
-	if area_material_selector != null: area_material_selector.visible = area_ready
+	if main_bar != null: main_bar.visible = not area_ready
+	if depth_controls != null: depth_controls.visible = area_ready and (area_confirm == null or area_intent == "Mine") or (action_mode == "Mine" and not camera_control_enabled)
+	if place_height_controls != null: place_height_controls.visible = area_ready and (area_confirm == null or area_intent == "Place")
+	if area_material_selector != null: area_material_selector.visible = area_ready and (area_confirm == null or area_intent == "Place")
+	if area_confirm != null:
+		area_confirm.visible = area_ready and not area_intent.is_empty()
+		area_confirm.disabled = selection_count() > colony.dig.MAX_COLUMNS
+	for intent in area_mode_buttons:
+		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
+	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan")
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
@@ -1341,6 +1427,7 @@ func select_action(action: String) -> void:
 				_cancel_area()
 				return
 	if action != "Place": clear_build_preview()
+	if action != "Select": clear_selection()
 	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
@@ -1350,8 +1437,8 @@ func select_action(action: String) -> void:
 	_update_action_buttons()
 	match action:
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
-		"Select": status.text = "Select ON: tap two corners, then Mine; tap Select again to turn off"
-		"Pan": status.text = "Pan: drag to move the camera"
+		"Select": status.text = "Tap first and second corners; then choose Mine or Place"
+		"Pan": status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
 		"Place": _show_place_status()
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
