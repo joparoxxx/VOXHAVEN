@@ -350,7 +350,7 @@ func _ready() -> void:
 	tools.get_popup().id_pressed.connect(_on_tool_selected)
 	place_material_selector = OptionButton.new()
 	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
-	place_material_selector.add_item("Wood (2)",World.Block.OAK_PLANK)
+	place_material_selector.add_item("Wood (2 Wood / 4 Planks)",World.Block.OAK_PLANK)
 	place_material_selector.add_item("Door (2)",BuilderJobs.DOOR_JOB)
 	place_material_selector.add_item("Bed (2)",BuilderJobs.BED_JOB)
 	place_material_selector.add_item("House (124)",HOUSE_SHELL)
@@ -543,7 +543,7 @@ func _refresh_management() -> void:
 		"Production":
 			result = "Stockpile workshop | Builder with mallet\n1 Wood → 2 Planks | 2 simulation seconds\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable Wood: %d | Stored Planks: %d | Total Planks: %d\n%s" % [colony.craft.queued,"ON" if colony.craft.repeat else "OFF",logistics.available_units(ResourceTypes.WOOD),int(logistics.inventory.get(ResourceTypes.PLANKS,0)),logistics.supply_units(ResourceTypes.PLANKS),colony.craft.issue()]
 		"Construction":
-			result = "Queued sites: %d\nAvailable Dirt: %d | Available Wood: %d" % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD)]
+			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS)]
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":
@@ -1163,9 +1163,9 @@ func _show_place_status() -> void:
 	if place_material == HOUSE_SHELL:
 		status.text = "House: 124 Wood. Tap to preview; tap again to queue. Includes an openable door, bed and block stairs."
 	elif place_material in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
-		status.text = "Place %s: tap to preview, tap again to queue. 2 Wood needed; %d available." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD)]
+		status.text = "Place %s: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	elif place_material == World.Block.OAK_PLANK:
-		status.text = "Place Wood: tap to preview, tap again to queue. 2 Wood needed; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
+		status.text = "Place Wood: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks. Hauler + Builder." % [colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	else:
 		status.text = "Place Dirt: tap to preview, tap again to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
 
@@ -1379,7 +1379,7 @@ func pick_block(screen: Vector2) -> void:
 						clear_build_preview()
 						show_build_marker(p)
 						if colony.builder.is_wood_job(place_material):
-							status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
+							status.text = "Wood component queued: 2 Wood or 4 Planks; Hauler + Builder."
 						else:
 							status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
 					else:
@@ -1433,11 +1433,11 @@ func _place_house_shell(origin: Vector3i) -> void:
 		var access: Dictionary = colony.builder.preview_access(origin,World.Block.OAK_PLANK)
 		show_house_preview(origin,preview_positions,true,bool(access["warning"]))
 		var available: int = colony.logistics.available_units(ResourceTypes.WOOD)
-		status.text = "House: tap again to queue 62 components (124 Wood; %d available), including door and bed. %s" % [available,str(access["message"])]
+		status.text = "House: 62 components, 124 Wood or 248 Planks (mix allowed by component). Stock: %d Wood / %d Planks. %s" % [available,colony.logistics.available_units(ResourceTypes.PLANKS),str(access["message"])]
 	elif HouseShell.queue(colony.builder,origin):
 		clear_build_preview()
 		show_build_markers(positions)
-		status.text = "House queued: 124 Wood, Hauler and Builder needed. Use area Cancel to remove pending components."
+		status.text = "House queued: 2 Wood or 4 Planks per component. Hauler + Builder. Use area Cancel for pending orders."
 	else:
 		clear_build_preview()
 		status.text = "Cannot place house shell; conditions changed"

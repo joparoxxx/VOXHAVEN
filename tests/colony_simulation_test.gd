@@ -74,7 +74,11 @@ func _initialize() -> void:
 		printerr("FAIL: plank crafting, reservations, delivery or persistence")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, observation and crafting passed")
+	if not _plank_build_test():
+		printerr("FAIL: crafted plank construction, delivery or refund")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, observation, crafting and plank construction passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -523,4 +527,55 @@ func _craft_test() -> bool:
 	restored.restore_worker_needs({"1":{"resting":true,"stamina":20.0}})
 	ok = ok and restored.colonists[0].resting
 	DirAccess.remove_absolute(path)
+	return ok
+
+func _plank_build_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,9):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[0].position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.advance(Colony.STEP)
+	colony.logistics.inventory[Resources.WOOD] = 4
+	var first := Vector3i(5,50,0)
+	var second := Vector3i(5,50,2)
+	var ok: bool = colony.craft.enqueue() and colony.craft.enqueue()
+	for tick in range(200):
+		colony.advance(Colony.STEP)
+		if colony.logistics.inventory.get(Resources.PLANKS,0) == 4: break
+	ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 2 and colony.logistics.inventory.get(Resources.PLANKS,0) == 4
+	ok = ok and colony.builder.designate(first,World.Block.OAK_PLANK)
+	# Isolate delivery from placement to verify exact material persistence.
+	colony.set_role(1,"Miner")
+	for tick in range(120):
+		colony.advance(Colony.STEP)
+		if colony.builder.delivered_wood.has(first): break
+	ok = ok and colony.builder.delivered_material.get(first,0) == Resources.PLANKS and colony.logistics.inventory.get(Resources.PLANKS,0) == 0
+	var path := "user://voxhaven-plank-build-test.json"
+	ok = ok and Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],colony.builder.snapshot())
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.terrain = world
+	restored.builder.terrain = world
+	restored.logistics.restore(Save.restore_logistics(path))
+	restored.builder.restore(Save.restore_build_orders(path))
+	ok = ok and restored.builder.delivered_material.get(first,0) == Resources.PLANKS
+	ok = ok and restored.builder.cancel(first) and restored.logistics.inventory.get(Resources.PLANKS,0) == 4 and restored.logistics.inventory.get(Resources.WOOD,0) == 2
+	DirAccess.remove_absolute(path)
+	colony.set_role(1,"Builder")
+	for tick in range(160):
+		colony.advance(Colony.STEP)
+		if world.block_at(first) == World.Block.OAK_PLANK: break
+	ok = ok and world.block_at(first) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 2 and not colony.builder.delivered_material.has(first)
+	ok = ok and colony.builder.designate(second,World.Block.OAK_PLANK)
+	for tick in range(160):
+		colony.advance(Colony.STEP)
+		if world.block_at(second) == World.Block.OAK_PLANK: break
+	ok = ok and world.block_at(second) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
 	return ok

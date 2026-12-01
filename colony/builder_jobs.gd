@@ -4,6 +4,7 @@ const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const WOOD_COST := 2
+const PLANK_COST := 4
 const DOOR_JOB := 1002
 const BED_JOB := 1003
 const MAX_ORDERS := 64
@@ -17,7 +18,8 @@ var logistics
 var woodcut
 var workers: Array = []
 var orders: Dictionary = {} # position -> block
-var delivered_wood: Dictionary = {} # position -> Wood already delivered
+var delivered_wood: Dictionary = {} # position -> legacy wood-equivalent units
+var delivered_material: Dictionary = {} # position -> actual delivered item ID; defaults to Wood
 var wood_progress: Dictionary = {} # position -> completed simulated seconds
 var prerequisites: Dictionary = {} # position -> supporting cells for staged blueprints
 var reservations: Dictionary = {} # position -> worker id
@@ -29,8 +31,9 @@ func reset(refund_delivered: bool = true) -> void:
 	if refund_delivered and not delivered_wood.is_empty() and logistics == null: return
 	if refund_delivered:
 		for p in delivered_wood:
-			_refund_wood(int(delivered_wood[p]))
+			_refund_material(p)
 	delivered_wood.clear()
+	delivered_material.clear()
 	wood_progress.clear()
 	prerequisites.clear()
 	if logistics != null:
@@ -46,6 +49,11 @@ func reset(refund_delivered: bool = true) -> void:
 
 func is_wood_job(block: int) -> bool:
 	return block in [World.Block.OAK_PLANK,DOOR_JOB,BED_JOB]
+
+# Both materials have equal raw-wood value: 1 Wood -> 2 Planks.
+# Preserve the original 2-Wood demolition return and old blueprint economy.
+func material_cost(item: int) -> int:
+	return PLANK_COST if item == Resources.PLANKS else WOOD_COST
 
 func job_footprint(p: Vector3i, block: int) -> Array[Vector3i]:
 	var cells: Array[Vector3i] = [p]
@@ -165,9 +173,9 @@ func order_status(p: Vector3i) -> String:
 	if reservations.has(p): return "Builder assigned"
 	if logistics == null: return "Waiting for logistics"
 	if is_wood_job(int(orders[p])):
-		if delivered_wood.has(p): return "Wood delivered; waiting for Builder or accessible route"
-		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver Wood"
-		if logistics.available_units(Resources.WOOD) < WOOD_COST: return "Waiting for 2 Wood in stockpile"
+		if delivered_wood.has(p): return "%s delivered; waiting for Builder or accessible route" % Resources.display_name(int(delivered_material.get(p,Resources.WOOD)))
+		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver building materials"
+		if logistics.available_units(Resources.WOOD) < WOOD_COST and logistics.available_units(Resources.PLANKS) < PLANK_COST: return "Waiting for 2 Wood or 4 Planks in stockpile"
 		return "Waiting for Hauler or accessible route"
 	if logistics.available_units(World.Block.DIRT) < 1: return "Waiting for 1 Dirt in stockpile"
 	return "Waiting for Builder or accessible route"
@@ -184,9 +192,13 @@ func accept_wood_delivery(c, p: Vector3i) -> bool:
 	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _job_occupied(p,int(orders[p])): return false
 	if absi(c.position.x-p.x)+absi(c.position.z-p.z) > 1 or absi(c.position.y-p.y) > 1: return false
 	var item: Dictionary = logistics.carried.get(c.id,{})
-	if int(item.get("block",-1)) != Resources.WOOD or int(item.get("count",0)) < WOOD_COST: return false
+	var material := int(item.get("block",-1))
+	if material not in [Resources.WOOD,Resources.PLANKS]: return false
+	var cost := material_cost(material)
+	if int(item.get("count",0)) < cost: return false
 	delivered_wood[p] = WOOD_COST
-	var remaining := int(item["count"])-WOOD_COST
+	delivered_material[p] = material
+	var remaining := int(item["count"])-cost
 	if remaining == 0:
 		logistics.carried.erase(c.id)
 		logistics.delivery_claims.erase(c.id)
@@ -195,18 +207,24 @@ func accept_wood_delivery(c, p: Vector3i) -> bool:
 		logistics.carried[c.id] = item
 	return true
 
-func _refund_wood(count: int) -> void:
+func _refund_material(p: Vector3i) -> void:
+	if not delivered_wood.has(p): return
+	var material := int(delivered_material.get(p,Resources.WOOD))
+	_refund_item(material,material_cost(material))
+
+func _refund_item(item: int, count: int) -> void:
 	if logistics != null and count > 0:
 		# Existing stock may exceed capacity; retaining it is safer than deleting it.
-		logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+count
+		logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
 
 func cancel(p: Vector3i) -> bool:
 	if not orders.has(p) or (delivered_wood.has(p) and logistics == null): return false
 	if reservations.has(p): release(int(reservations[p]))
 	if logistics != null: logistics.cancel_blueprint(p)
 	if delivered_wood.has(p):
-		_refund_wood(int(delivered_wood[p]))
+		_refund_material(p)
 		delivered_wood.erase(p)
+		delivered_material.erase(p)
 	wood_progress.erase(p)
 	prerequisites.erase(p)
 	orders.erase(p)
@@ -289,6 +307,7 @@ func complete(c) -> bool:
 			release(c.id)
 			return false
 		delivered_wood.erase(p)
+		delivered_material.erase(p)
 	else:
 		if not logistics.consume_stock(c.id,block,1):
 			release(c.id)
@@ -309,6 +328,8 @@ func snapshot() -> Dictionary:
 		if is_wood_job(int(orders[p])):
 			row.append(int(delivered_wood.get(p,0)))
 			row.append(clampi(roundi(float(wood_progress.get(p,0.0))*4.0),0,5))
+			# Keep legacy six-field rows for raw Wood and pending orders.
+			if delivered_material.get(p,Resources.WOOD) == Resources.PLANKS: row.append(Resources.PLANKS)
 		rows.append(row)
 	var gates: Array = []
 	for p in prerequisites:
@@ -324,7 +345,7 @@ func restore(data: Dictionary) -> void:
 	if not rows is Array: return
 	for row in rows:
 		if orders.size() >= MAX_ORDERS: break
-		if not row is Array or row.size() not in [4,5,6]: continue
+		if not row is Array or row.size() not in [4,5,6,7]: continue
 		var valid := true
 		for value in row:
 			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
@@ -333,15 +354,19 @@ func restore(data: Dictionary) -> void:
 		# Temporary loss of support or a tree must not erase a saved order.
 		var block := int(row[3])
 		var delivered := int(row[4]) if row.size() >= 5 else 0
-		var progress_ticks := int(row[5]) if row.size() == 6 else 0
+		var progress_ticks := int(row[5]) if row.size() >= 6 else 0
+		var material := int(row[6]) if row.size() == 7 else Resources.WOOD
+		if material not in [Resources.WOOD,Resources.PLANKS] or (row.size() == 7 and (delivered != WOOD_COST or not is_wood_job(block))): continue
 		if (block != World.Block.DIRT and not is_wood_job(block)) or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
 		if (block == World.Block.DIRT and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
 		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
 			orders[p] = block
-			if delivered > 0: delivered_wood[p] = delivered
+			if delivered > 0:
+				delivered_wood[p] = delivered
+				delivered_material[p] = material
 			if progress_ticks > 0: wood_progress[p] = float(progress_ticks)*0.25
 		elif delivered > 0 and not orders.has(p):
-			_refund_wood(delivered)
+			_refund_item(material,material_cost(material))
 	var gates = data.get("prerequisites",[])
 	if not gates is Array: return
 	for row in gates:

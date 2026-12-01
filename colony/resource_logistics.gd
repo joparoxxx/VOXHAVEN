@@ -261,7 +261,10 @@ func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[
 func reserve_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
  if builder == null or terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
- var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(available_units(Resources.WOOD))/float(builder.WOOD_COST)))
+ # Prefer processed stock, but use raw Wood if a complete plank recipe is unavailable.
+ var material := Resources.PLANKS if available_units(Resources.PLANKS) >= builder.PLANK_COST else Resources.WOOD
+ var cost: int = builder.material_cost(material)
+ var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(available_units(material))/float(cost)))
  if limit <= 0: return false
  var keys: Array = builder.orders.keys()
  var checked := 0
@@ -279,13 +282,13 @@ func reserve_blueprint(c: Colonist) -> bool:
   chosen.append(p)
   if chosen.size() >= limit: break
  if not keys.is_empty(): blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
- if chosen.is_empty() or not reserve_stock(c.id,Resources.WOOD,builder.WOOD_COST*chosen.size()): return false
+ if chosen.is_empty() or not reserve_stock(c.id,material,cost*chosen.size()): return false
  for p in chosen: blueprint_reservations[p] = c.id
  blueprint_assignments[c.id] = chosen[0]
  blueprint_queues[c.id] = chosen
  c.route = depot_path
  c.actions.clear()
- c.activity = "Getting wood for building"
+ c.activity = "Getting wood for building" if material == Resources.WOOD else "Getting planks for building"
  return true
 func _progress_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
@@ -298,11 +301,16 @@ func _progress_blueprint(c: Colonist) -> bool:
    c.route = _depot_route(c.position,c.id)
    if c.route.is_empty(): release(c.id,c.position)
    return not c.route.is_empty()
-  var count: int = builder.WOOD_COST * blueprint_queues.get(c.id,[]).size()
-  if count <= 0 or not consume_stock(c.id,Resources.WOOD,count):
+  var claim: Dictionary = stock_claims.get(c.id,{})
+  var material := int(claim.get("block",0))
+  if material not in [Resources.WOOD,Resources.PLANKS]:
    release(c.id,c.position)
    return false
-  carried[c.id] = {"block":Resources.WOOD,"count":count}
+  var count: int = builder.material_cost(material) * blueprint_queues.get(c.id,[]).size()
+  if count <= 0 or not consume_stock(c.id,material,count):
+   release(c.id,c.position)
+   return false
+  carried[c.id] = {"block":material,"count":count}
  if builder.accept_wood_delivery(c,p):
   blueprint_reservations.erase(p)
   var pending: Array = blueprint_queues.get(c.id,[])

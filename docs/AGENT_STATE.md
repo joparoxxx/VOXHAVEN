@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — crafting CI PASS; crafted plank construction source pending
+- Full pinned Godot [run 46605442529](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46605442529) PASS on `2cf8b84`, including strict save boolean validation, wildlife observation, crafting and earlier regression.
+- 5.1 construction consumer: Hauler prefers four Planks per wood component when enough stock, otherwise original two Wood. Each batch homogeneous, up to existing two nearby sites; no split item recipe. Delivery records actual item plus legacy equivalent units. Cancels/reset/invalid saved site refund exact type; completed jobs consume once. Optional seventh build row field for Planks, legacy raw Wood rows unchanged. Existing demolition yields two Wood, equal value of four Planks, preventing profitable build/demolish loops. Doors, beds and house retain same geometry and old raw stock compatibility.
+- UI shows both recipe alternatives. New test exercises actual crafting, Hauler delivery, reload/cancel exact refund, Builder placement and raw fallback. Major CI pending. No new terrain IDs or GLBs; no APK/downloads. Dedicated workshop, stone/metal processing, more malformed/mid-transit cases and physical Android QA remain open. Next verify then add dedicated workstation.
+
 ## 2026-12-01 — crafting CI failure and save boolean validation fix
 - [Godot validation 46603740771](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46603740771) FAIL on `dc26986` at Colony simulation and AI tests. Crafting assertions reached the success print, but malformed repeat string triggered SCRIPT ERROR at craft_jobs.gd:118 (String compared with bool); CI correctly rejected the log.
 - Explicitly validate boolean type before applying restored repeat and worker resting flags. Added regression for null/numeric/array/dictionary repeat, invalid queued count, malformed resting and valid resting. Keep malformed-input test and CI error gate intact.
