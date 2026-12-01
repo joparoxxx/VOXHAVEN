@@ -241,22 +241,14 @@ func cancel_blueprint(site: Vector3i) -> void:
 
 func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[Vector3i]:
  var builder = builder_ref.get_ref() if builder_ref != null else null
- var footprint: Array[Vector3i] = []
- if builder != null and builder.orders.has(site): footprint = builder.job_footprint(site,int(builder.orders[site]))
- var best: Array[Vector3i] = []
- var best_length := 1000000
- for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
-  for dy in [0,1,-1]:
-   var stand: Vector3i = site + direction + Vector3i.UP * dy
-   if not Nav.standable(terrain,stand) or _occupied(stand,worker_id) or stand in footprint or stand+Vector3i.UP in footprint: continue
-   if stand == start:
-    var same: Array[Vector3i] = [start]
-    return same
-   var path: Array[Vector3i] = Nav.route(terrain,start,stand)
-   if not path.is_empty() and path.size() < best_length:
-    best = path
-    best_length = path.size()
- return best
+ var empty: Array[Vector3i] = []
+ if builder == null or not builder.orders.has(site): return empty
+ var work: Dictionary = builder.work_route(start,site,int(builder.orders[site]),worker_id,false)
+ if work.is_empty(): return empty
+ var route: Array[Vector3i] = work["route"]
+ # Existing callers distinguish already-in-range from no route with [start].
+ if route.is_empty(): route.append(start)
+ return route
 
 func reserve_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
