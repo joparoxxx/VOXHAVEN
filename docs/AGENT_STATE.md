@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — follow-up validation repair
+- Run 46759955947 on 502c05b PASS for prior house shell (62/62), wood delivery, wood ledger, mining depth and safety refinement, controls, camera, colony simulation/AI and movement/path avoidance; FAILED at mining_support_camera_test. Later tests did not execute due to fail-fast (including resource conservation).
+- Commit 4b25397 updates obsolete protected-mining fixture: rejected direct mining preserves occupied floor, explicit area plan waits for clearance, worker leaves safely before either layer breaks, cancel retains depth protection and a fresh explicit order may reauthorize the block. Distinct worker positions avoid overlapping fixture spawns. No production safety rule removed. Commit 16f9afe collects all gameplay regression failures while retaining nonzero CI exit; no skipped tests or weakened assertions. Combined rerun required; Android NOT RUN.
+
 ## 2026-12-02 — failed validation repair
 - Godot run 46650595101: mining refinement, dig depth, water, voxel and mesh tests passed; house shell failed at 60/62 (door/bed pending, 4 Wood remaining). Android export preflight run 46759142546 failed resource conservation mining reservation. No APK produced by that failed run.
 - Work-route planning now permits transit through temporarily occupied cells, still rejects occupied/reserved final stands and retains runtime collision/yield guards. Added occupied entrance regression (434f167). Single-worker conservation fixture now disables the two co-spawned idle workers (8fac011); resource assertions unchanged. Source repair 731f2e8. Combined CI required; device NOT RUN.
