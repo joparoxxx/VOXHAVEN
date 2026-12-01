@@ -65,7 +65,58 @@ func _check_eight_layer_pit() -> bool:
  if not ok: printerr("Eight-layer excavation diagnostic: completed=",completed," resources=",resources," columns=",colony.dig.columns)
  return ok
 
+# A one-layer command must stop even if a Miner discovers ore immediately
+# beneath it. Exercise the real break, stale order and save/reload guards.
+func _check_one_layer_limit() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-2,3):
+  for z in range(-2,3):
+   for y in range(46,50):
+    world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ var top := Vector3i(0,49,0)
+ var below := top+Vector3i.DOWN
+ world.set_block(below,World.Block.COPPER)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ colony.colonists[1].health = 0.0
+ colony.colonists[2].health = 0.0
+ var worker = colony.colonists[0]
+ worker.job_role = "Builder"
+ var ok := colony.mining.designate(below)
+ ok = ok and colony.dig.request_area(top,top,1) == 1
+ ok = ok and not colony.mining.designations.has(below)
+ if not colony.mining.reserve(worker): return false
+ for step in worker.route: worker.position = step
+ worker.route.clear()
+ if not colony.mining.complete(worker): return false
+ ok = ok and world.block_at(top) == World.Block.AIR and world.block_at(below) == World.Block.COPPER
+ ok = ok and colony.dig.columns.is_empty() and not colony.mining.designate(below)
+ # A stale job that somehow bypasses designation must still not be broken.
+ colony.mining.designations[below] = worker.id
+ colony.mining.assignments[worker.id] = below
+ colony.mining.work_positions[worker.id] = worker.position
+ ok = ok and not colony.mining.complete(worker) and not colony.mining.designations.has(below)
+ worker.job_role = "Miner"
+ for attempt in range(20):
+  colony.discovery.find_ore(worker,world,colony.mining)
+ ok = ok and not colony.mining.designations.has(below) and world.block_at(below) == World.Block.COPPER
+ var clone := Colony.new()
+ clone.initialize(worker.position)
+ clone.terrain = world
+ clone.mining.terrain = world
+ clone.dig.terrain = world
+ clone.mining.restore_jobs([below])
+ clone.dig.restore(colony.dig.snapshot())
+ ok = ok and not clone.mining.designations.has(below) and not clone.mining.designate(below)
+ ok = ok and clone.dig.request_area(below,below,1) == 1 and clone.mining.designations.has(below)
+ if not ok: printerr("One-layer depth guard failed")
+ return ok
+
 func _initialize() -> void:
+ var one_layer_ok := _check_one_layer_limit()
  var deep_ok := _check_eight_layer_pit()
  var world := World.new(912)
  for x in range(1,5):
@@ -139,7 +190,7 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok
+ ok = ok and deep_ok and one_layer_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
