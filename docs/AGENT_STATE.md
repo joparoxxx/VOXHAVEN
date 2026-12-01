@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 staircase idle-blocker recovery — pending CI
+- Confirmed Godot 4.5.1 [run 46578721258](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46578721258) FAIL on `371031f` in World persistence / house shell, not compilation. Progress improved from 43 to 45 of 62; Hauler at (1,52,0) yielding to idle Builder at (2,53,0), stock empty with 34 Wood in three drops. Later colony tests skipped.
+- Runtime `7952432` adds bounded idle-worker clearance when no alternate occupied-cell route exists: only unassigned stationary workers move, use the existing 96-cell safe-step search, exclude the approaching worker's destination and wait up to two simulated seconds before taking new work. Existing no-refuge timeout and resource release remain unchanged.
+- Test `91286ff` adds a single-access stair landing with an idle blocker, requiring the blocker to step aside and approaching worker to reach the destination without overlap. Original house test, 62 components, 4,000 steps, and resource accounting are unchanged.
+- New push-triggered validation must pass before advancing. Local Godot, Android APK, physical device NOT RUN; no files or APK downloaded.
+
 ## 2026-12-01 narrow staircase passage handoff — pending CI
 - Base branch head `3cfb060`; prior full Godot CI FAIL on runtime `31e5f7f` (run 46576309969, house stalled at 43/62). Confirmed the failure in the validation job log.
 - Runtime commit `d6cdf82`: head-on workers negotiate a single detour (higher worker ID first, other side as fallback), reset the counterpart's timeout, and stop at a refuge before resuming the original destination. Refuge retry interval is 0.5 simulated seconds, with a bounded 4-second recovery timeout and existing conservation-aware job release. Existing stationary blocker timeout remains unchanged. No teleportation, save-format change or new assets.
