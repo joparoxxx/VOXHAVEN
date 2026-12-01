@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — stone processing CI PASS; construction consumer pending
+- Full Godot [46613611350](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46613611350) PASS on `e5ab606`, including stone processing, typed transit recovery, workshop and previous construction regressions.
+- 5.1: Stone placement consumes one Dressed Stone via existing direct-stock Builder reservation/placement/refund path (as with Dirt), not raw Stone. Hauler brings processed output to stockpile first. Uses existing terrain ID 3 and texture; ordinary solid support, preview and cancellation, optional saved order with existing four-field row. Demolition yields one raw Stone (1:1 recipe, no profitable loop). No distinct dressed block texture or new GLB.
+- Place selector and Construction command, status/inspect/material stock UI, integration regression for no raw-stock bypass, processing/hauling/build, exact reservation cancellation and save/reload. Major CI pending. Provisional 1:1 placement and existing stone appearance. Next verify, then metal processing and meaningful consumer. No APK/downloads; Android QA NOT RUN.
+
 ## 2026-12-01 — full workshop CI PASS; stone processing source pending
 - [Full Godot validation 46611777274](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46611777274) PASS on `f9724c6`, including House Shell, raw Wood transactions, Plank construction, dedicated workshop, transit recovery and previous regressions.
 - 5.1: append recipe ID 2 DRESS_STONE and item ID 104 Dressed Stone; provisional 1 Stone -> 1 Dressed Stone in 3 simulated seconds, Builder with mallet, Hauler delivery and output pickup via existing optional workshop. One selected recipe per station; enqueue another only after current queue/repeat/worker/buffer/transit are clear; cancel refunds exact input. Repeat target 12 applies to selected output. Snapshot recipe ID defaults to Saw Planks on old saves; restore typed input refund and reject invalid recipe IDs. Inventory/filter and Production UI include Dressed Stone; tests cover delivery, isolation, reload transit, exact refund and switch.

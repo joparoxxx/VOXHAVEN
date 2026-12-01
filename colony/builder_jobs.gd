@@ -55,6 +55,14 @@ func is_wood_job(block: int) -> bool:
 func material_cost(item: int) -> int:
 	return PLANK_COST if item == Resources.PLANKS else WOOD_COST
 
+# Direct-stock jobs use the existing Dirt reservation/placement transaction.
+# Stone terrain uses a processed item, not raw stone or a new terrain ID.
+func stock_item(block: int) -> int:
+	return Resources.DRESSED_STONE if block == World.Block.STONE else block
+
+func is_direct_job(block: int) -> bool:
+	return block in [World.Block.DIRT,World.Block.STONE]
+
 func job_footprint(p: Vector3i, block: int) -> Array[Vector3i]:
 	var cells: Array[Vector3i] = [p]
 	if block == DOOR_JOB: cells.append(p+Vector3i.UP)
@@ -110,7 +118,7 @@ func _stand_occupied(p: Vector3i, worker_id: int) -> bool:
 	return false
 
 func placement_issue(p: Vector3i, block: int) -> String:
-	if block != World.Block.DIRT and not is_wood_job(block): return "unsupported material"
+	if not is_direct_job(block) and not is_wood_job(block): return "unsupported material"
 	if orders.has(p): return "already queued"
 	if orders.size() >= MAX_ORDERS: return "build queue is full"
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
@@ -177,7 +185,8 @@ func order_status(p: Vector3i) -> String:
 		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver building materials"
 		if logistics.available_units(Resources.WOOD) < WOOD_COST and logistics.available_units(Resources.PLANKS) < PLANK_COST: return "Waiting for 2 Wood or 4 Planks in stockpile"
 		return "Waiting for Hauler or accessible route"
-	if logistics.available_units(World.Block.DIRT) < 1: return "Waiting for 1 Dirt in stockpile"
+	var item := stock_item(int(orders[p]))
+	if logistics.available_units(item) < 1: return "Waiting for 1 %s in stockpile" % Resources.display_name(item)
 	return "Waiting for Builder or accessible route"
 
 func designate(p: Vector3i, block: int) -> bool:
@@ -254,7 +263,7 @@ func reserve(c) -> bool:
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
 		var block := int(orders[p])
-		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(block) >= 1
+		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(stock_item(block)) >= 1
 		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
 			continue
 		for direction in OFFSETS:
@@ -263,7 +272,7 @@ func reserve(c) -> bool:
 				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id) or stand in job_footprint(p,block) or stand+Vector3i.UP in job_footprint(p,block): continue
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
-				if block == World.Block.DIRT and not logistics.reserve_stock(c.id,block,1): continue
+				if is_direct_job(block) and not logistics.reserve_stock(c.id,stock_item(block),1): continue
 				reservations[p] = c.id
 				assignments[c.id] = p
 				work_positions[c.id] = stand
@@ -309,11 +318,12 @@ func complete(c) -> bool:
 		delivered_wood.erase(p)
 		delivered_material.erase(p)
 	else:
-		if not logistics.consume_stock(c.id,block,1):
+		var item := stock_item(block)
+		if not logistics.consume_stock(c.id,item,1):
 			release(c.id)
 			return false
 		if not terrain.set_block(p,block):
-			logistics.inventory[block] = int(logistics.inventory.get(block,0))+1
+			logistics.inventory[item] = int(logistics.inventory.get(item,0))+1
 			release(c.id)
 			return false
 	logistics.apply_build_drop_clearance(drop_moves)
@@ -357,8 +367,8 @@ func restore(data: Dictionary) -> void:
 		var progress_ticks := int(row[5]) if row.size() >= 6 else 0
 		var material := int(row[6]) if row.size() == 7 else Resources.WOOD
 		if material not in [Resources.WOOD,Resources.PLANKS] or (row.size() == 7 and (delivered != WOOD_COST or not is_wood_job(block))): continue
-		if (block != World.Block.DIRT and not is_wood_job(block)) or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
-		if (block == World.Block.DIRT and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
+		if (not is_direct_job(block) and not is_wood_job(block)) or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
+		if (is_direct_job(block) and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
 		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
 			orders[p] = block
 			if delivered > 0:

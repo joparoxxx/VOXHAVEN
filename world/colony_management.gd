@@ -42,7 +42,8 @@ const PAGES := {
 		["Containers & shelves","Dedicated furniture storage.","slot_empty",""]],
 	"Construction": [
 		["Dirt block","Queue one Dirt per block; Builder required.","dirt","build_dirt"],
-		["Wood block","Queue two Wood; Hauler delivery and Builder required.","wood","build_wood"],
+		["Wood block","Queue two Wood or four Planks; Hauler delivery and Builder required.","wood","build_wood"],
+		["Stone block","Queue one Dressed Stone; Builder places existing Stone terrain.","dirt","build_stone"],
 		["Walls / floors / roofs","Multi-material building catalog.","house",""],
 		["Doors / stairs / ramps","Access and connectivity tools.","build",""],
 		["Furniture & utilities","Beds, tables, workstations and lighting.","rest",""],

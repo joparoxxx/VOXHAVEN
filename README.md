@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `f9724c6`; stone processing pending CI.
+Audit: 2026-12-01; last full CI PASS `e5ab606`; stone construction pending CI.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -85,11 +85,11 @@ Audit: 2026-12-01; last full CI PASS `f9724c6`; stone processing pending CI.
 | 4.8 | Day/night cycle | Clock/schedule CI PASS 484c5d1; alerts pending combined CI; device QA open |
 | 4.9 | Animals and wildlife | Wildlife and observation automated baseline PASS 2cf8b84; device QA open |
 
-**Current position:** 5.1 stone processing. Plank construction and dedicated workshop full CI PASS. Stone recipe and typed input recovery source pending.
+**Current position:** 5.1 stone construction. Stone processing full CI PASS; Dressed Stone consumer source pending.
 
 **Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Clock CI PASS c849675; schedule source pending validation.
 
-**Next actions:** Verify stone processing and recipe isolation, then Dressed Stone construction consumer and metal chain. Preserve 16×16 chunks, old saves and physical QA gates.
+**Next actions:** Verify Dressed Stone placement, reservations and old saves, then metal processing. Preserve 16×16 chunks and physical QA gates.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 

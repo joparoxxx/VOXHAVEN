@@ -356,6 +356,7 @@ func _ready() -> void:
 	place_material_selector.add_item("Door (2)",BuilderJobs.DOOR_JOB)
 	place_material_selector.add_item("Bed (2)",BuilderJobs.BED_JOB)
 	place_material_selector.add_item("House (124)",HOUSE_SHELL)
+	place_material_selector.add_item("Stone (1 Dressed Stone)",World.Block.STONE)
 	place_material_selector.custom_minimum_size = Vector2(136,48)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	place_material_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
@@ -497,8 +498,8 @@ func _management_command(command: String) -> void:
 		"cancel": select_action("Cancel")
 		"clear": _clear_selection_action()
 		"stockpile": select_action("Stockpile")
-		"build_dirt", "build_wood":
-			var block := World.Block.DIRT if command == "build_dirt" else World.Block.OAK_PLANK
+		"build_dirt", "build_wood", "build_stone":
+			var block := World.Block.DIRT if command == "build_dirt" else (World.Block.STONE if command == "build_stone" else World.Block.OAK_PLANK)
 			var index := place_material_selector.get_item_index(block)
 			if index >= 0:
 				place_material_selector.select(index)
@@ -550,7 +551,7 @@ func _refresh_management() -> void:
 			var output := int(recipe["output"])
 			result = "%s | Builder with mallet\n%s\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable %s: %d | Stored %s: %d | Total output: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered %s: %d" % [str(colony.craft.station),colony.craft.input_name(),colony.craft.buffered],colony.craft.recipe_label(),colony.craft.queued,"ON" if colony.craft.repeat else "OFF",colony.craft.input_name(),logistics.available_units(input),colony.craft.output_name(),int(logistics.inventory.get(output,0)),logistics.supply_units(output),colony.craft.issue()]
 		"Construction":
-			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS)]
+			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks.\nDressed Stone: %d | 1 per Stone block." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS),logistics.available_units(ResourceTypes.DRESSED_STONE)]
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":
@@ -1174,6 +1175,8 @@ func _show_place_status() -> void:
 		status.text = "Place %s: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	elif place_material == World.Block.OAK_PLANK:
 		status.text = "Place Wood: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks. Hauler + Builder." % [colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
+	elif place_material == World.Block.STONE:
+		status.text = "Place Stone: tap to preview, tap again to queue. 1 Dressed Stone needed; %d available." % colony.logistics.available_units(ResourceTypes.DRESSED_STONE)
 	else:
 		status.text = "Place Dirt: tap to preview, tap again to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
 
@@ -1347,7 +1350,7 @@ func pick_block(screen: Vector2) -> void:
 				site = p+Vector3i.UP
 			if colony.builder.orders.has(site):
 				var job := int(colony.builder.orders[site])
-				var block_name := "Door" if job == BuilderJobs.DOOR_JOB else ("Bed" if job == BuilderJobs.BED_JOB else ("Wood" if job == World.Block.OAK_PLANK else "Dirt"))
+				var block_name := "Door" if job == BuilderJobs.DOOR_JOB else ("Bed" if job == BuilderJobs.BED_JOB else ("Wood" if job == World.Block.OAK_PLANK else ResourceTypes.display_name(job)))
 				status.text = "%s order at %s: %s" % [block_name,str(site),colony.builder.order_status(site)]
 			else:
 				var block := world.block_at(p)
@@ -1393,17 +1396,19 @@ func pick_block(screen: Vector2) -> void:
 					elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
 						var access: Dictionary = colony.builder.preview_access(p,place_material)
 						show_build_preview(p,place_material,true,bool(access["warning"]))
-						var item := ResourceTypes.WOOD if colony.builder.is_wood_job(place_material) else World.Block.DIRT
+						var item: int = ResourceTypes.WOOD if colony.builder.is_wood_job(place_material) else colony.builder.stock_item(place_material)
 						var cost := 2 if colony.builder.is_wood_job(place_material) else 1
 						var available: int = colony.logistics.available_units(item)
 						var supply := "waiting for materials" if available < cost else "materials available"
-						var material_name := "Wood" if colony.builder.is_wood_job(place_material) else "Dirt"
+						var material_name := ResourceTypes.display_name(item)
 						status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
 					elif colony.builder.designate(p,place_material):
 						clear_build_preview()
 						show_build_marker(p)
 						if colony.builder.is_wood_job(place_material):
 							status.text = "Wood component queued: 2 Wood or 4 Planks; Hauler + Builder."
+						elif place_material == World.Block.STONE:
+							status.text = "Stone queued: needs Builder and 1 Dressed Stone (%d available)" % colony.logistics.available_units(ResourceTypes.DRESSED_STONE)
 						else:
 							status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
 					else:
@@ -1641,7 +1646,7 @@ func _on_block_built(p: Vector3i, block: int) -> void:
 		return
 	queue_chunk_rebuild(p)
 	refresh_stockpile()
-	if status != null and selection_stage == 0: status.text = "Builder placed a %s block" % ("wood" if block == World.Block.OAK_PLANK else "dirt")
+	if status != null and selection_stage == 0: status.text = "Builder placed a %s block" % ("wood" if block == World.Block.OAK_PLANK else ResourceTypes.display_name(block).to_lower())
 
 func show_mining_marker(p: Vector3i) -> void:
 	if designation_markers.has(p):

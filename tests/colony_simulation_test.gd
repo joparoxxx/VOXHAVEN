@@ -87,7 +87,11 @@ func _initialize() -> void:
 		printerr("FAIL: stone processing, recipe isolation or typed transit refund")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, crafting, plank construction, workshop and stone processing passed")
+	if not _stone_build_test():
+		printerr("FAIL: dressed stone construction, claims or persistence")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, crafting, workshop and construction chains passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -669,3 +673,45 @@ func _stone_processing_test() -> bool:
 	ok = ok and colony.logistics.inventory.get(World.Block.STONE,0) == 2 and colony.logistics.inventory.get(Resources.WOOD,0) == 5
 	ok = ok and colony.craft.enqueue_recipe(Recipes.SAW_PLANKS) and colony.craft.recipe_id == Recipes.SAW_PLANKS
 	return ok
+
+func _stone_build_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,10):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[0].position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.advance(Colony.STEP)
+	var target := Vector3i(5,50,-2)
+	colony.logistics.inventory[World.Block.STONE] = 2
+	if not colony.builder.designate(target,World.Block.STONE): return false
+	for tick in range(20): colony.advance(Colony.STEP)
+	if world.block_at(target) != World.Block.AIR or colony.logistics.available_units(World.Block.STONE) != 2: return false
+	if not colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	for tick in range(320):
+		colony.advance(Colony.STEP)
+		if world.block_at(target) == World.Block.STONE: break
+	if world.block_at(target) != World.Block.STONE or colony.logistics.supply_units(Resources.DRESSED_STONE) != 0 or colony.logistics.available_units(World.Block.STONE) != 1: return false
+	var second := Vector3i(6,50,2)
+	if not colony.builder.designate(second,World.Block.STONE): return false
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 1
+	for tick in range(60):
+		colony.advance(Colony.STEP)
+		if colony.builder.has_assignment(1): break
+	if not colony.builder.has_assignment(1) or colony.logistics.reserved_units(Resources.DRESSED_STONE) != 1: return false
+	var path := "user://voxhaven-stone-build-test.json"
+	if not Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],colony.builder.snapshot()): return false
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.builder.terrain = world
+	copy.logistics.restore(Save.restore_logistics(path))
+	copy.builder.restore(Save.restore_build_orders(path))
+	DirAccess.remove_absolute(path)
+	if copy.builder.orders.get(second,0) != World.Block.STONE or copy.logistics.available_units(Resources.DRESSED_STONE) != 1: return false
+	if not colony.builder.cancel(second) or colony.logistics.available_units(Resources.DRESSED_STONE) != 1: return false
+	return world.block_at(second) == World.Block.AIR and not colony.builder.has_assignment(1)
