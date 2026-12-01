@@ -27,6 +27,8 @@ func find_ore(c, world, mining) -> Variant:
 		var index := (cursor+n) % total
 		var x: int = c.position.x + index % width - RADIUS
 		var z: int = c.position.z + int(index / width) - RADIUS
+		# Manual excavation owns the column until its requested depth is done.
+		if mining.excavation_columns.has(Vector2i(x,z)): continue
 		for dy in range(-VERTICAL_RADIUS,VERTICAL_RADIUS+1):
 			var p := Vector3i(x,c.position.y+dy,z)
 			if world.block_at(p) not in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]:
