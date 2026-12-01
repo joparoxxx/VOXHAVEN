@@ -3,6 +3,7 @@ const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
 const Nav = preload("res://colony/navigation.gd")
+const Resources = preload("res://colony/resource_types.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
@@ -66,7 +67,10 @@ func _initialize() -> void:
 	var area_ok := _occupied_area_fill()
 	var jump_ok := _jump_clearance()
 	var reach_ok := _remote_block_placement()
-	ok = ok and area_ok and jump_ok and reach_ok
+	var escape_ok := _escape_before_closure()
+	var cancel_ok := _dependent_cancellation()
+	var conflict_ok := _mining_build_conflict()
+	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -299,3 +303,90 @@ func _remote_block_placement() -> bool:
 	if not colony.builder.reserve(worker) or not worker.route.is_empty(): return false
 	if not colony.builder.complete(worker): return false
 	return worker.position == start and world.block_at(high) == World.Block.DIRT and colony.builder.orders.is_empty() and colony.logistics.stock_claims.is_empty()
+
+# A two-high enclosure with a roof and one open doorway. Refuse to seal
+# its last opening while another worker is inside, then evacuate and finish.
+func _escape_before_closure() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,7):
+		for z in range(-5,7):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	for x in range(3):
+		for z in range(3):
+			world.set_block(Vector3i(x,52,z),World.Block.STONE)
+			if (x in [0,2] or z in [0,2]) and not (x == 1 and z == 0):
+				for y in [50,51]: world.set_block(Vector3i(x,y,z),World.Block.STONE)
+	var site := Vector3i(1,50,0)
+	var inside := Vector3i(1,50,1)
+	if not bool(Nav.local_escape(world,inside,site,{site:true}).get("sealed",false)): return false
+	if bool(Nav.local_escape(world,inside,site).get("sealed",true)): return false
+	var colony := Colony.new()
+	colony.initialize(Vector3i(1,50,-3))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[1].position = inside
+	colony.colonists[2].health = 0.0
+	var worker = colony.colonists[0]
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(site,World.Block.DIRT) or not colony.builder.reserve(worker) or not worker.route.is_empty(): return false
+	if colony.builder.complete(worker): return false
+	if not colony.builder.escape_requests.has(2) or colony.logistics.available_units(World.Block.DIRT) != 1: return false
+	for tick in range(200):
+		colony.advance(Colony.STEP)
+		if colony.builder.orders.is_empty(): break
+	var ok := world.block_at(site) == World.Block.DIRT and colony.builder.orders.is_empty() and colony.colonists[1].position != inside and Nav.standable(world,colony.colonists[1].position)
+	if not ok: printerr("FAIL: safe closure: pending=",colony.builder.orders," evacuations=",colony.builder.escape_requests)
+	return ok
+
+func _dependent_cancellation() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,6):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var base := Vector3i(3,50,0)
+	var middle := base+Vector3i.UP
+	var top := middle+Vector3i.UP
+	var unrelated := Vector3i(4,50,1)
+	var jobs = colony.builder
+	var stock = colony.logistics
+	if not jobs.designate(base,World.Block.DIRT) or not jobs.designate_above(middle,World.Block.OAK_PLANK,base) or not jobs.designate_above(top,World.Block.DIRT,middle) or not jobs.designate(unrelated,World.Block.DIRT): return false
+	jobs.delivered_wood[middle] = 2
+	stock.inventory[World.Block.DIRT] = 1
+	if not jobs.reserve(colony.colonists[0]): return false
+	if not jobs.cancel(base): return false
+	var ok: bool = not jobs.orders.has(base) and not jobs.orders.has(middle) and not jobs.orders.has(top) and jobs.orders.has(unrelated) and jobs.prerequisites.is_empty()
+	ok = ok and stock.available_units(World.Block.DIRT) == 1 and stock.available_units(Resources.WOOD) == 2 and stock.stock_claims.is_empty()
+	if not ok: printerr("FAIL: dependent cancellation/refund")
+	return ok
+
+func _mining_build_conflict() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,6):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.mining.terrain = world
+	colony.dig.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var p := Vector3i(3,50,0)
+	var floor_cell := p+Vector3i.DOWN
+	if not colony.builder.designate(p,World.Block.DIRT): return false
+	if colony.dig.request_area(floor_cell,floor_cell,1) != 1: return false
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	var ok: bool = "conflicting mining" in colony.builder.order_status(p) and not colony.builder.reserve(colony.colonists[0])
+	ok = ok and colony.builder.orders.has(p) and colony.dig.cancel_area(floor_cell,floor_cell) == 1
+	ok = ok and colony.builder.reserve(colony.colonists[0])
+	if not ok: printerr("FAIL: mining/build support conflict")
+	return ok
