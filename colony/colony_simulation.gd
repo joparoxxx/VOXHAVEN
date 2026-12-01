@@ -263,6 +263,7 @@ func advance(delta: float) -> void:
 		# One bounded snapshot shared by all workers in this fixed step.
 		var build_targets: Dictionary = {}
 		for p in builder.orders:
+			if builder.paused_orders.has(p): continue
 			for cell in builder.job_footprint(p,int(builder.orders[p])): build_targets[cell] = true
 		for colonist in colonists:
 			colonist.tick(STEP,recovery_enabled)
@@ -293,6 +294,7 @@ func _mining_clearance_targets() -> Dictionary:
 	var targets: Dictionary = dig.clearance_targets.duplicate()
 	# Avoid entering a future excavation floor, not just this tick's active layer.
 	for key in dig.columns:
+		if dig.paused_columns.has(key): continue
 		var bottom := int(dig.columns[key]["bottom"])
 		targets[key] = mini(int(targets.get(key,bottom)),bottom)
 	for p in mining.designations:
