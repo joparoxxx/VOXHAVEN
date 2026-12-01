@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — owner-requested focused gameplay testing
+- Dedicated `tests/colonist_v2_gameplay_test.gd` checks move/repath, zone save/load, ranked mining, builder claim release and cargo guard independently of the original movement regression. `tests/run_gameplay.sh` groups colonist-v2 (6), terrain (7), economy (7), all (23); each case retains its log and aggregate failure status. All script paths verified present; runtime not yet verified.
+- `.github/workflows/gameplay-functions.yml` provides focused workflow with manual suite input and one initial push trigger, imports pinned Godot 4.5.1 and retains reports/logs, no APK/export or asset-lab smoke tests. First run triggered at 3edb01d. Full Godot suite includes new V2 test; full new-head validation NOT RUN. No production secrets used.
+
 ## 2026-12-02 — Colonist Development V2, first AI/control milestone
 - Verified baseline 7eeab39: Godot validation 46761899183 PASS, Android APK build 46763363511 PASS. Physical Android QA remains NOT RUN.
 - Owner approved sequential colonist V2 development. First source batch: profile Move to/Stop move, validated destination and path before releasing ordinary work, delivery protection, manual movement transient and safety interrupts retained; one bounded repath on invalid waypoint, automatic target-facing during work; live status reasons. No new AI service or API keys.
