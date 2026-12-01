@@ -31,6 +31,7 @@ var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
 var scan_cursor := 0
+var escape_requests: Dictionary = {} # worker id -> closing block
 
 func reset(refund_delivered: bool = true) -> void:
 	if refund_delivered and not delivered_wood.is_empty() and logistics == null: return
@@ -50,6 +51,7 @@ func reset(refund_delivered: bool = true) -> void:
 	reservations.clear()
 	assignments.clear()
 	work_positions.clear()
+	escape_requests.clear()
 	scan_cursor = 0
 
 func is_wood_job(block: int) -> bool:
@@ -284,6 +286,7 @@ func order_status(p: Vector3i) -> String:
 	if not _prerequisites_met(p): return "Waiting for supporting block"
 	if not _valid_site(p): return "Blocked: site or support changed"
 	if _job_occupied(p,int(orders[p])): return "Waiting for colonist to clear site"
+	if escape_requests.values().has(p): return "Waiting for safe exit clearance"
 	if reservations.has(p): return "Builder assigned"
 	if logistics == null: return "Waiting for logistics"
 	if is_wood_job(int(orders[p])):
@@ -377,6 +380,8 @@ func _remove_order(p: Vector3i) -> void:
 	wood_progress.erase(p)
 	prerequisites.erase(p)
 	orders.erase(p)
+	for worker_id in escape_requests.keys():
+		if escape_requests[worker_id] == p: escape_requests.erase(worker_id)
 	cancelled.emit(p)
 
 func release(worker: int) -> void:
@@ -422,6 +427,26 @@ func reserve(c) -> bool:
 	if not keys.is_empty(): scan_cursor = (scan_cursor+checked)%keys.size()
 	return false
 
+# Before a terrain placement closes an opening, prove nearby workers
+# can still leave. Existing isolated workers are not a reason to reject
+# unrelated work. Workers may jump onto the newly placed block.
+func _would_close_exit(p: Vector3i,block: int) -> bool:
+	if block in [DOOR_JOB,BED_JOB]: return false
+	var filled := {p:true}
+	var blocked := false
+	for worker in workers:
+		if worker.health <= 0.0: continue
+		var cell: Vector3i = worker.position
+		if Nav.heuristic(cell,p) >= 4 or absi(cell.y-p.y) > 3: continue
+		if not Nav.standable(terrain,cell): continue
+		var after := Nav.local_escape(terrain,cell,p,filled)
+		if not bool(after.get("sealed",false)): continue
+		var before := Nav.local_escape(terrain,cell,p)
+		if bool(before.get("sealed",false)) or not before.has("step"): continue
+		escape_requests[worker.id] = p
+		blocked = true
+	return blocked
+
 func complete(c) -> bool:
 	if not assignments.has(c.id) or terrain == null or logistics == null: return false
 	if not c.can_work("build"):
@@ -434,6 +459,9 @@ func complete(c) -> bool:
 		return false
 	var block := int(orders[p])
 	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block) or not can_reach_site(c.position,p,block):
+		release(c.id)
+		return false
+	if _would_close_exit(p,block):
 		release(c.id)
 		return false
 	# A completed wall must not bury a cancelled delivery or mined resource.
