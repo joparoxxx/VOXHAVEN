@@ -61,9 +61,9 @@ func _run() -> void:
 	world.set_block(p+Vector3i.UP+Vector3i.RIGHT,World.Block.STONE)
 	world.set_block(p+Vector3i.UP+Vector3i.BACK,World.Block.STONE)
 	var corner_ao := Mesher.face_ao(world,world.generate_chunk(Vector2i.ZERO),Vector3i.ZERO,p,Vector3i.UP,63)
-	check(empty_ao.min() == 1.0 and corner_ao.min() < 0.8,"AO darkens occupied corner")
+	check(minimum_ao(empty_ao) == 1.0 and minimum_ao(corner_ao) < 0.8,"AO darkens occupied corner")
 	var cut_ao := Mesher.face_ao(world,world.generate_chunk(Vector2i.ZERO),Vector3i.ZERO,p,Vector3i.UP,60)
-	check(cut_ao.min() == 1.0,"AO excludes hidden cutaway layers")
+	check(minimum_ao(cut_ao) == 1.0,"AO excludes hidden cutaway layers")
 	var lookup := Atlas.build_lookup()
 	var arrays := Mesher.generate(world,Vector2i.ZERO,lookup)
 	var again := Mesher.generate(world,Vector2i.ZERO,lookup)
@@ -140,3 +140,8 @@ func capture(name: String) -> void:
 			colors[screenshot.get_pixel(x,y)] = true
 	check(colors.size() > 16,"nonblank rendered image "+name)
 	check(screenshot.save_png(OUT+name) == OK,"saved "+name)
+
+func minimum_ao(values: PackedFloat32Array) -> float:
+	var result := 1.0
+	for value in values: result = minf(result,value)
+	return result
