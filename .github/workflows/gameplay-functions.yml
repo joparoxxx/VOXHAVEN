@@ -39,6 +39,7 @@ jobs:
           key: godot-import-4.5.1-${{ runner.os }}-${{ hashFiles('assets/**', '**/*.import', 'project.godot') }}
       - name: Install pinned Godot
         run: |
+          set -euo pipefail
           mkdir -p "$HOME/.cache/voxhaven/godot"
           binary="$HOME/.cache/voxhaven/godot/godot"
           if [ ! -x "$binary" ]; then
@@ -61,9 +62,10 @@ jobs:
           echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
       - name: Import assets
         run: |
-          set -o pipefail
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee import.log
-          if grep -E 'SCRIPT ERROR:|ERROR:' import.log; then exit 1; fi
+          set -euo pipefail
+          mkdir -p gameplay-test-logs
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee gameplay-test-logs/import.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' gameplay-test-logs/import.log; then exit 1; fi
       - name: Run gameplay functions
         env:
           GAMEPLAY_SUITE: ${{ inputs.suite || 'colonist-v2' }}
