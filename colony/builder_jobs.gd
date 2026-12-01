@@ -467,6 +467,7 @@ func reserve(c) -> bool:
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
+		if not c.allows_work_at(p): continue
 		var block := int(orders[p])
 		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(stock_item(block)) >= 1
 		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
