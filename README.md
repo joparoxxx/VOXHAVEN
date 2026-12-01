@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Dirt/Wood construction, tracked delivery and the colony management interface are implemented prototypes. Audit 2026-12-01: source `3330a25`, latest runtime `2d605ad`. [Latest Godot validation 46573765507](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46573765507) FAIL: house integration test stalls at 43/62 components; Hauler and Builder both yield on narrow staircase, 32 Wood remains. Furniture unit test passes but subsequent suite steps are not verified for this revision. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification passed. APK includes wooden construction, redesigned HUD and colony management shell, but predates subsequent preview/house/furniture changes. Physical device, newest-runtime APK: NOT RUN.
+> **Development preview — not a finished game.** Dirt/Wood construction, tracked delivery and the colony management interface are implemented prototypes. Audit 2026-12-01: source `0be57c5`, latest runtime `31e5f7f`. [Latest Godot validation 46576309969](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46576309969): focused mining refinement and excavation depth PASS, full CI FAIL in World persistence test group because the house integration stalls at 43/62 components (Hauler and Builder both yielding on narrow stairs, 32 Wood remains). Later colony regression group skipped. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including the 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit. APK predates construction preview, house/furniture and Builder pace changes. Latest-runtime APK and physical Android QA: NOT RUN.
 
 ## Frontier UI V1
 
@@ -23,6 +23,10 @@ Tap **Debug → Start sandbox** to checkpoint the normal world and enable tempor
 ## Mining floor clearance
 
 Workers automatically step away from queued mining blocks beneath them, including a temporarily occupied next excavation layer that has not yet become an active designation. A bounded safe-floor search avoids occupied cells and other mining/woodcut work positions; mining prefers safe stands. Reservations are released through the existing managers, not cancelled. If no safe walkable exit exists, the block remains protected and the order stays pending. No teleporting or mining underneath living workers or trees. Regression coverage and pinned CI PASS; physical Android verification pending.
+
+## Builder mining cadence
+
+Builder non-ore breaking now takes 0.5 simulated seconds instead of 0.75, costs 1 stamina instead of 4, and clears the idle-search cooldown after successful breaks. Failed searches remain throttled; Miner timing/cost and existing protection rules unchanged. Focused low-stamina two-block regression (at most six 0.25s ticks between nearby completions) PASS on 31e5f7f; actual Android responsiveness NOT RUN.
 
 ## Construction material claims
 
@@ -66,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01, source `3330a25`; runtime `2d605ad`; last full CI PASS `b675fd4`.
+Audit: 2026-12-01, source `0be57c5`; runtime `31e5f7f`; last full CI PASS `b675fd4`.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -83,7 +87,7 @@ Audit: 2026-12-01, source `3330a25`; runtime `2d605ad`; last full CI PASS `b675f
 
 **Current position:** 4B-04 house integration, blocked by narrow staircase pathfinding. Wood construction and colony management UI shell already implemented. Multiple storage zones, broader ledger, device QA remain open.
 
-**Validation gates:** Audit 2026-12-01: source `3330a25`, latest runtime `2d605ad`. [Latest Godot validation 46573765507](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46573765507) FAIL: house integration test stalls at 43/62 components; Hauler and Builder both yield on narrow staircase, 32 Wood remains. Furniture unit test passes but subsequent suite steps are not verified for this revision. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification passed. APK includes wooden construction, redesigned HUD and colony management shell, but predates subsequent preview/house/furniture changes. Physical device, newest-runtime APK: NOT RUN.
+**Validation gates:** Audit 2026-12-01: source `0be57c5`, latest runtime `31e5f7f`. [Latest Godot validation 46576309969](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46576309969): focused mining refinement and excavation depth PASS, full CI FAIL in World persistence test group because the house integration stalls at 43/62 components (Hauler and Builder both yielding on narrow stairs, 32 Wood remains). Later colony regression group skipped. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including the 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit. APK predates construction preview, house/furniture and Builder pace changes. Latest-runtime APK and physical Android QA: NOT RUN.
 
 **Next actions:** Resolve the narrow staircase deadlock: inspect both workers' routes, yield timers and reservations; implement a deterministic passage handoff without teleportation, resource loss, or weakening the 4,000-step test. Verify 62 components, door/bed persistence, entrance/roof access and full pinned CI, then Android QA when requested. Preserve version-1 saves, 16×16 chunks and current streaming policy.
 

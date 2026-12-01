@@ -39,7 +39,7 @@ This is separate from BL1–BL5 gameplay expansion. Completion here means the de
 | BL-R7 architecture and props | Complete (automated visual scope) | 160 architecture + 150 props; library-only except stockpile crate |
 | BL-R8 mobile optimization | Implemented / device gate open | 380 → 270 tree nodes in deterministic test; shared atlas, 19 lazy templates, HUD counters; no measured Android FPS gain |
 | BL-R9 integration audit | Complete (automated visual scope) | Godot CI 46332779065, c208616; manifest and runtime audit |
-| BL-R10 Android QA | Prior APK PASS / latest runtime FAIL / device gate open | dd55236 APK 46551120058 PASS; b675fd4 last full Godot PASS; 2d605ad house integration FAIL; device NOT RUN |
+| BL-R10 Android QA | Prior APK PASS / latest runtime FAIL / device gate open | dd55236 APK 46551120058 PASS; b675fd4 last full Godot PASS; 31e5f7f house integration FAIL; focused mining PASS; device NOT RUN |
 
 **QA artifact:** Latest [dd55236 debug APK artifact](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification PASS. Predates newer house and furniture changes. Earlier APKs are historical baselines. Latest house CI fails, so do not claim it is exported or device-tested.
 
