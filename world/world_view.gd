@@ -76,6 +76,7 @@ var area_cell_edits: Dictionary = {}
 var selection_cells_preview: MultiMeshInstance3D
 var area_confirm: Button
 var area_cancel_orders_button: Button
+var area_work_menu: MenuButton
 var area_cancel_dialog: ConfirmationDialog
 var area_mode_buttons: Dictionary = {}
 var exit_tool_button: Button
@@ -511,6 +512,13 @@ func _ready() -> void:
 	Frontier.decorate(selection_clear_button, "clear_selection", "FrontierUtility")
 	selection_clear_button.pressed.connect(_cancel_hud_preview)
 	area_cancel_orders_button = _add_hud_button(quick_bar,"Cancel orders…","cancel_order",_request_cancel_area_orders)
+	area_work_menu = MenuButton.new()
+	area_work_menu.text = "Work orders"
+	area_work_menu.custom_minimum_size.y = 48
+	for label in ["Pause selected","Resume selected","Prefer selected","Normal priority"]:
+		area_work_menu.get_popup().add_item(label)
+	area_work_menu.get_popup().id_pressed.connect(_on_area_work_command)
+	quick_bar.add_child(area_work_menu)
 	depth_controls = HBoxContainer.new()
 	depth_controls.add_theme_constant_override("separation", 4)
 	controls.add_child(depth_controls)
@@ -695,6 +703,15 @@ func _refresh_layer_objects() -> void:
 		for node in markers.values(): node.visible = full
 	for node in [stockpile_view,workshop_marker,beacon_marker]:
 		if is_instance_valid(node): node.visible = full
+
+func _on_area_work_command(id: int) -> void:
+	if selection_stage != 2 or camera_control_enabled or selection_count() < 1 or selection_count() > colony.dig.MAX_COLUMNS: return
+	var modes := ["pause","resume","high","normal"]
+	if id < 0 or id >= modes.size(): return
+	var keys := _selection_columns()
+	var mines: int = colony.dig.set_column_state(keys,modes[id])
+	var builds: int = colony.builder.set_order_state(keys,modes[id])
+	status.text = "%s: %d excavation columns and %d build orders" % [modes[id].capitalize(),mines,builds]
 
 func _request_cancel_area_orders() -> void:
 	if area_cancel_dialog != null and selection_stage == 2 and not camera_control_enabled:
@@ -890,7 +907,13 @@ func _refresh_management() -> void:
 				lines.append("%s  |  %s  |  %s" % [worker.display_name, role, worker.activity])
 			result = "\n".join(lines) if not lines.is_empty() else "No colonists."
 		"Work orders":
-			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
+			var waiting := PackedStringArray()
+			var counts := {}
+			for p in colony.builder.orders:
+				var reason: String = colony.builder.order_status(p)
+				counts[reason] = int(counts.get(reason,0))+1
+			for reason in counts: waiting.append("%d × %s" % [int(counts[reason]),reason])
+			result = "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
 			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
@@ -1694,6 +1717,7 @@ func _update_action_buttons() -> void:
 	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
 	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or action_mode != "Pan"
 	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready
+	if area_work_menu != null: area_work_menu.visible = area_ready
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
