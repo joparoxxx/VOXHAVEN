@@ -25,7 +25,7 @@ func reset() -> void:
  owned.clear()
  clearance_targets.clear()
 
-func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
+func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: bool = false) -> int:
  if terrain == null or mining == null or depth < 1 or depth > MAX_DEPTH:
   return 0
  var min_x := mini(first.x,last.x)
@@ -47,9 +47,12 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
  for z in range(min_z,max_z+1):
   for x in range(min_x,max_x+1):
    var key := Vector2i(x,z)
-   # Re-selecting an active column must not alter its original depth.
+   # Ordinary overlapping orders retain depth. A new explicit confirmation
+   # with a different depth replaces the pending plan from the current surface.
    if columns.has(key):
-    continue
+    var existing: Dictionary = columns[key]
+    if not revise_depth or int(existing["top"])-int(existing["bottom"])+1 == depth:
+     continue
    # Actual solid surface, including placed blocks and previous excavation.
    var surface := actual_surface(terrain,x,z)
    var top := Vector3i(x,surface,z)
@@ -57,6 +60,8 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
     continue
    # Living workers are temporary blockers, not a reason to discard depth.
    var floor_y := maxi(1,surface-depth+1)
+   if columns.has(key):
+    cancel_area(top,top)
    columns[key] = {"top":surface,"bottom":floor_y}
    authorize_bottom(key,floor_y)
    planned += 1
@@ -164,6 +169,7 @@ func cancel_area(first: Vector3i,last: Vector3i) -> int:
    if owned.has(p):
     mining.cancel(p)
     owned.erase(p)
+    unqueued.emit(p)
    active.erase(key)
   columns.erase(key)
   clearance_targets.erase(key)
