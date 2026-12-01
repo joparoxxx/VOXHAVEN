@@ -23,7 +23,9 @@ var harvested_trees: Dictionary = {} # Shared live set of already-felled trees
 var workers: Array[Colonist] = [] # Live colonist positions; owned by colony simulation
 var designations: Dictionary = {} # Vector3i -> worker id (0 = available)
 var assignments: Dictionary = {} # worker id -> Vector3i
-var work_positions: Dictionary = {} # worker id -> safe adjacent standing cell
+var work_positions: Dictionary = {} # worker id -> safe work stand
+var build_stands: Dictionary = {} # live construction reservations
+var chop_stands: Dictionary = {} # live woodcut reservations
 var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
 var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
@@ -200,8 +202,9 @@ func _blocked_stands(c: Colonist) -> Dictionary:
  var blocked := {}
  for other in workers:
   if other != c and other.health > 0.0: blocked[other.position] = true
- for id in work_positions:
-  if int(id) != c.id: blocked[work_positions[id]] = true
+ for stands in [work_positions,build_stands,chop_stands]:
+  for id in stands:
+   if int(id) != c.id: blocked[stands[id]] = true
  return blocked
 
 # Search walkable cells, not every possible target/stand pair. A bounded
@@ -274,36 +277,28 @@ func reserve(c: Colonist) -> bool:
    chosen = c.position
    found = true
    shortest = 0
-  for direction in ADJACENT:
-   for height_offset in [2, 1, 0, -1]:
-    var stand: Vector3i = p + direction + Vector3i.UP * height_offset
-    if shortest == 0: break
-    if blocked.has(stand) or not Nav.standable(terrain, stand):
-     continue
-    if _planned(p) and not _stable_stand(stand): continue
-    var candidate: Array[Vector3i] = Nav.route(terrain, c.position, stand,blocked)
-    if stand != c.position and candidate.is_empty():
-     continue
-    # Do not select another marked floor if a safe standing cell is reachable.
-    # A marked stand remains a fallback when no safe work position exists.
-    var score := candidate.size() + (1000 if Nav.threatened(stand,clearance_targets) else 0)
-    if score < shortest:
-     chosen = stand
-     route = candidate
-     shortest = score
-     found = true
-    if shortest == 0:
-     break
-   if shortest == 0:
-    break
-  if shortest > 0 and manual_bottoms.has(Vector2i(p.x,p.z)):
+  if shortest > 0 and manual_bottoms.has(Vector2i(p.x,p.z)) and not terrain.furniture.has(p):
+   # One bounded multi-goal search for manual excavation; no 16 separate A* calls.
    var extended := _extended_stand(c,p,blocked)
    if not extended.is_empty():
-    var alternative: Array[Vector3i] = extended["route"]
-    if not found or alternative.size() < shortest:
-     chosen = extended["stand"]
-     route = alternative
-     found = true
+    chosen = extended["stand"]
+    route = extended["route"]
+    found = true
+  elif shortest > 0:
+   for direction in ADJACENT:
+    for height_offset in [2,1,0,-1]:
+     var stand: Vector3i = p+direction+Vector3i.UP*height_offset
+     if blocked.has(stand) or not Nav.standable(terrain,stand): continue
+     var candidate: Array[Vector3i] = Nav.route(terrain,c.position,stand,blocked)
+     if stand != c.position and candidate.is_empty(): continue
+     var score := candidate.size()+(1000 if Nav.threatened(stand,clearance_targets) else 0)
+     if score < shortest:
+      chosen = stand
+      route = candidate
+      shortest = score
+      found = true
+     if shortest == 0: break
+    if shortest == 0: break
   if found:
    designations[p] = c.id
    assignments[c.id] = p
@@ -361,7 +356,8 @@ func complete(c: Colonist) -> bool:
  var amount := 2 if block == World.Block.OAK_PLANK else 1
  var delta := c.position-p
  var remote := absi(delta.x)+absi(delta.z) != 1 or delta.y < -1 or delta.y > 2
- var drop_origin := c.position if remote else p
+ var deep_plan := _planned(p) and int(excavation_columns[Vector2i(p.x,p.z)]["top"])-int(excavation_columns[Vector2i(p.x,p.z)]["bottom"]) > 0
+ var drop_origin := c.position if remote or deep_plan else p
  if drop_cell(drop_origin,item_id) == null:
   release(c.id)
   return false
