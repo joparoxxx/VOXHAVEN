@@ -336,10 +336,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	c.work_progress = 0.0
 	c.path_wait = 0.0
 	_next_job_search.erase(c.id)
-	c.position = step
-	c.stamina = maxf(0.0,c.stamina-2.0*STEP)
-	c.activity = "Walking"
-	c.remember(c.position)
+	_move_clearance_step(c,step)
 	return true
 
 # An idle worker can otherwise stand in the final pending build cell forever.
@@ -360,11 +357,15 @@ func _clear_build_site(c: Colonist, targets: Dictionary) -> bool:
 		_build_clearance_retry[c.id] = {"position":c.position,"revision":terrain.edit_revision,"until":elapsed+1.0}
 		return false
 	_build_clearance_retry.erase(c.id)
+	_move_clearance_step(c,step)
+	return true
+
+func _move_clearance_step(c: Colonist, step: Vector3i) -> void:
+	var rising := step.y > c.position.y
 	c.position = step
 	c.stamina = maxf(0.0,c.stamina-2.0*STEP)
-	c.activity = "Walking"
+	c.activity = "Jumping" if rising else "Walking"
 	c.remember(c.position)
-	return true
 
 func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
@@ -386,7 +387,7 @@ func execute(c: Colonist) -> void:
 	if c.route.is_empty() and _wait_after_idle_yield(c): return
 	if not c.route.is_empty():
 		var p: Vector3i = c.route[0]
-		if not Nav.standable(terrain,p):
+		if not Nav.can_step(terrain,c.position,p):
 			mining.release(c.id)
 			woodcut.release(c.id)
 			builder.release(c.id)
@@ -435,6 +436,7 @@ func execute(c: Colonist) -> void:
 				return
 		c.path_wait = 0.0
 		c.work_progress = 0.0
+		var rising := p.y > c.position.y
 		c.position=c.route.pop_front()
 		c.stamina=maxf(0.0,c.stamina-2.0*STEP)
 		if logistics.carried.has(c.id):
@@ -453,6 +455,7 @@ func execute(c: Colonist) -> void:
 			c.activity="Carrying workshop " + craft.input_name() if craft.in_transit else "Walking to workshop"
 		else:
 			c.activity="Walking"
+		if rising and not logistics.carried.has(c.id): c.activity = "Jumping"
 		c.remember(c.position)
 		return
 	if logistics.has_job(c.id):
