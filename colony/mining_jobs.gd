@@ -10,6 +10,9 @@ const MINER_BREAK_STAMINA_COST := 4.0
 const MAX_JOBS := 256
 const MAX_DROPS := 512
 const MAX_JOB_SCAN := 6
+# Bounded abstraction for designated shafts: workers extract from a safe rim.
+const SHAFT_DEPTH := 8
+const SHAFT_RIM_RADIUS := 4
 const ADJACENT := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
 
 signal mined(position: Vector3i, block: int)
@@ -25,6 +28,7 @@ var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
 var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
 var clearance_targets: Dictionary = {}
+var excavation_columns: Dictionary = {} # live planner bounds; not persisted separately
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
  if not Resources.is_valid(item_id):
@@ -59,6 +63,7 @@ func reset() -> void:
  drops.clear()
  scan_cursor = 0
  clearance_targets.clear()
+ excavation_columns = {}
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -139,6 +144,54 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
 func has_assignment(worker: int) -> bool:
  return assignments.has(worker)
 
+func _planned_target(p: Vector3i) -> bool:
+ var key := Vector2i(p.x,p.z)
+ if not excavation_columns.has(key): return false
+ var bounds: Dictionary = excavation_columns[key]
+ return p.y <= int(bounds["top"]) and p.y >= int(bounds["bottom"])
+
+func _stable_shaft_stand(stand: Vector3i) -> bool:
+ var key := Vector2i(stand.x,stand.z)
+ return not excavation_columns.has(key) or stand.y <= int(excavation_columns[key]["bottom"])
+
+# An open vertical shaft and a clear horizontal approach at rim height are
+# required. Never work through solid cover, water or protected floors.
+func _shaft_reach(p: Vector3i, stand: Vector3i) -> bool:
+ if not _planned_target(p) or not _stable_shaft_stand(stand): return false
+ var delta := stand-p
+ var distance := absi(delta.x)+absi(delta.z)
+ if distance < 1 or distance > SHAFT_RIM_RADIUS or (delta.x != 0 and delta.z != 0) or delta.y < 1 or delta.y > SHAFT_DEPTH: return false
+ var direction := Vector3i(signi(delta.x),0,signi(delta.z))
+ for y in range(p.y+1,stand.y+1):
+  if terrain.block_at(Vector3i(p.x,y,p.z)) != World.Block.AIR: return false
+ for step in range(1,distance):
+  var cell := Vector3i(p.x,stand.y,p.z)+direction*step
+  if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
+ return true
+
+func _shaft_stand(c: Colonist,p: Vector3i) -> Dictionary:
+ var best := {}
+ var shortest := 1000000
+ for direction in ADJACENT:
+  for distance in range(1,SHAFT_RIM_RADIUS+1):
+   for dy in range(1,SHAFT_DEPTH+1):
+    var stand: Vector3i = p+direction*distance+Vector3i.UP*dy
+    if not _stable_shaft_stand(stand) or not Nav.standable(terrain,stand) or not _shaft_reach(p,stand): continue
+    if Nav.threatened(stand,clearance_targets): continue
+    var occupied := false
+    for worker in workers:
+     if worker != c and worker.health > 0.0 and worker.position == stand:
+      occupied = true
+      break
+    if occupied or (work_positions.values().has(stand) and stand != c.position): continue
+    var path: Array[Vector3i] = Nav.route(terrain,c.position,stand)
+    if stand != c.position and path.is_empty(): continue
+    if path.size() < shortest:
+     shortest = path.size()
+     best = {"stand":stand,"route":path}
+    if shortest == 0: return best
+ return best
+
 func reserve(c: Colonist) -> bool:
  if terrain == null or assignments.has(c.id) or not Nav.standable(terrain, c.position):
   return false
@@ -180,7 +233,8 @@ func reserve(c: Colonist) -> bool:
      continue
     # Do not select another marked floor if a safe standing cell is reachable.
     # A marked stand remains a fallback when no safe work position exists.
-    var score := candidate.size() + (1000 if Nav.threatened(stand,clearance_targets) else 0)
+    var unsafe := Nav.threatened(stand,clearance_targets) or (_planned_target(p) and not _stable_shaft_stand(stand))
+    var score := candidate.size() + (1000 if unsafe else 0)
     if score < shortest:
      chosen = stand
      route = candidate
@@ -190,6 +244,14 @@ func reserve(c: Colonist) -> bool:
      break
    if shortest == 0:
     break
+  # A deep flat pit can have no adjacent reachable stand. Prefer its safe
+  # rim over entering a floor scheduled for later removal.
+  if _planned_target(p) and (not found or shortest >= 1000):
+   var rim := _shaft_stand(c,p)
+   if not rim.is_empty():
+    chosen = rim["stand"]
+    route = rim["route"]
+    found = true
   if found:
    designations[p] = c.id
    assignments[c.id] = p
@@ -232,6 +294,11 @@ func complete(c: Colonist) -> bool:
   furniture_removed.emit(p)
   return true
  var block := terrain.block_at(p)
+ var offset := c.position-p
+ var local_stand := absi(offset.x)+absi(offset.z) == 1 and offset.y >= -1 and offset.y <= 2
+ if not local_stand and not _shaft_reach(p,c.position):
+  release(c.id)
+  return false
  if block in [World.Block.AIR,World.Block.WATER]:
   cancel(p)
   return false
@@ -242,13 +309,14 @@ func complete(c: Colonist) -> bool:
   return false
  var item_id: int = Resources.WOOD if block == World.Block.OAK_PLANK else block
  var amount := 2 if block == World.Block.OAK_PLANK else 1
- if drop_cell(p,item_id) == null:
+ var delivery_cell := c.position if _planned_target(p) and _stable_shaft_stand(c.position) else p
+ if drop_cell(delivery_cell,item_id) == null:
   release(c.id)
   return false
  if not terrain.set_block(p, World.Block.AIR):
   release(c.id)
   return false
- add_drop(p,item_id,amount)
+ add_drop(delivery_cell,item_id,amount)
  cancel(p)
  c.stamina = maxf(0.0, c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
  c.activity = "Mining"
