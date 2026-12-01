@@ -66,10 +66,10 @@ const PAGES := {
 		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
 		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
-		["Workstations","Select workshops and processing stations.","crafting",""],
-		["Recipes & crafting","Inputs, outputs and craft queue.","checklist",""],
-		["Production limits","Repeat orders and keep-in-stock targets.","inventory",""],
-		["Supply chains","Input shortage and output destination controls.","haul",""]],
+		["Queue planks","1 Wood → 2 Planks; Builder processes at stockpile, Hauler collects output.","crafting","craft_planks"],
+		["Toggle repeat to stock target","Produce up to 12 total Planks including drops and cargo.","inventory","craft_repeat"],
+		["Cancel crafting","Clear queued batches and release unconsumed input reservations.","checklist","craft_cancel"],
+		["Supply chains","Dedicated stations and construction use of Planks are planned.","haul",""]],
 	"Equipment": [
 		["Tools & weapons","Equipment catalog; weapon systems are not approved gameplay.","equipment",""],
 		["Clothing & armor","Outfit and protection slots.","slot_empty",""],

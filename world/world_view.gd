@@ -221,6 +221,7 @@ func _ready() -> void:
 		colony.clock.restore(Save.restore_clock_ticks(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
 		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
+		colony.craft.restore(Save.restore_craft(SAVE_PATH))
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
@@ -474,6 +475,14 @@ func _management_command(command: String) -> void:
 		"profile": _open_colonist_profile()
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
+		"craft_planks":
+			status.text = "Plank order queued" if colony.craft.enqueue() else "Craft queue full"
+		"craft_repeat":
+			colony.craft.repeat = not colony.craft.repeat
+			status.text = "Plank repeat enabled" if colony.craft.repeat else "Plank repeat disabled"
+		"craft_cancel":
+			colony.craft.cancel()
+			status.text = "Craft queue cancelled; inputs released"
 		"farm": select_action("Farm")
 		"collect_water": select_action("Collect Water")
 		"save": select_action("Save")
@@ -526,11 +535,13 @@ func _refresh_management() -> void:
 			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
-			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
+			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS]:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
 			result = "Stored: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
+		"Production":
+			result = "Stockpile workshop | Builder with mallet\n1 Wood → 2 Planks | 2 simulation seconds\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable Wood: %d | Stored Planks: %d | Total Planks: %d\n%s" % [colony.craft.queued,"ON" if colony.craft.repeat else "OFF",logistics.available_units(ResourceTypes.WOOD),int(logistics.inventory.get(ResourceTypes.PLANKS,0)),logistics.supply_units(ResourceTypes.PLANKS),colony.craft.issue()]
 		"Construction":
 			result = "Queued sites: %d\nAvailable Dirt: %d | Available Wood: %d" % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD)]
 		"Zones":
@@ -610,7 +621,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter = OptionButton.new()
 	storage_filter.custom_minimum_size.y = 48
 	storage_filter.add_item("All resources",0)
-	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
+	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS]:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
 	body.add_child(storage_filter)
 	storage_filter.item_selected.connect(_set_storage_filter)
@@ -993,7 +1004,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks)
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return

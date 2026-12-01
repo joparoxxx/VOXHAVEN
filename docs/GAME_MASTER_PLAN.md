@@ -46,13 +46,13 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.9 / 4W-02. Clock and scheduling full CI PASS `484c5d1`; compact HUD alerts source `e131aba` skipped minor CI. Original passive meadow hare pending combined CI; observation source pending batched CI. Physical QA remains open.
+**Current position:** Phase 5.1 initial production. Passive wildlife and HUD full CI PASS `9a12ed0`; observation skipped minor CI. Plank recipe, queue, stockpile processing, hauling and persistence source pending combined CI. Dedicated stations and plank construction use remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46599992675](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46599992675) PASS on `484c5d1`, including schedule and survival. Alerts and wildlife pending combined CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46601867021](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46601867021) PASS on `9a12ed0`, including wildlife and HUD alerts. Observation and crafting source pending combined CI.
 
-- Latest established full Godot CI PASS on 484c5d1. Validate combined HUD alerts and passive wildlife, then peaceful observation. No hostile wildlife or permanent loss.
+- Latest established full Godot CI PASS on 9a12ed0. Verify crafting and observation; next complete plank construction consumption and dedicated station. Physical Phase 4 gates remain open.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -146,8 +146,8 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
 | 4.7 / 4N | Automated baseline and sustained balance CI PASS d747fd0 | Medical care, crop/sleep visuals, procedural and physical QA |
-| 4.8 / 4D | Clock and schedule CI PASS 484c5d1; compact alerts source pending combined CI | Physical readability, editable shifts, event history |
-| 4.9 / 4W | Passive meadow hare and peaceful observation source pending CI | Visual/device QA and design-gated husbandry |
+| 4.8 / 4D | Clock, schedule and HUD alerts CI PASS 9a12ed0 | Physical readability, editable shifts, event history |
+| 4.9 / 4W | Passive wildlife CI PASS 9a12ed0; observation pending combined CI | Visual/device QA and design-gated husbandry |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
 
 Evidence: `world/world_view.gd`, `world/world_save.gd`, `colony/colony_simulation.gd`, `navigation.gd`, `work_orders.gd`, `dig_planner.gd`, `mining_jobs.gd`, `resource_logistics.gd`, `resource_types.gd`, `colonist_state.gd`, `decision.gd`; regression tests `controls_test.gd`, `camera_controls_test.gd`, `selection_concurrency_test.gd`, `mining_refinement_test.gd`, `colonist_path_avoidance_test.gd` plus existing logistics/roles/save/terrain tests in pinned CI. New source: `colony/builder_jobs.gd`, `colony/resource_discovery.gd`, `world/colonist_profile.gd`; new tests: `builder_jobs_test.gd`, `worker_jobs_test.gd`, `colonist_profile_test.gd`, `hauling_queue_test.gd`, `resource_conservation_test.gd`, all in passing pinned CI. Full equipment, farming, clock, wildlife, crafting and event director remain pending. Visual architecture and prop libraries are not functional substitutes. Static water is not drinking; simulation speed is not a world clock.
@@ -232,7 +232,7 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 
 #### 4.9 — wildlife and animals (P1/P2)
 
-- [ ] **4W-01 Passive wildlife:** [source / CI pending] original primitive meadow hare, six max, deterministic home chunk ID, grass spawn, bounded movement/flee, chunk despawn, no growth or collision. Existing model license unverified; actual visuals/device QA open.
+- [ ] **4W-01 Passive wildlife:** [automated baseline PASS 9a12ed0] original primitive meadow hare, bounded spawn/flee/despawn. Existing model license unverified; visual/device QA open.
 - [ ] **4W-02 Animal interaction:** [peaceful observation source / batched CI pending] existing Inspect selects visible hare without collision; live identity, activity and position on Farming & animals page. Gathering, husbandry, enclosure and hunting remain design-gated. No hostile wildlife.
 
 Exit: stable spawn/save behavior, navigation separation from workers, bounded AI cost, no duplication across streaming.
@@ -241,7 +241,7 @@ Exit: stable spawn/save behavior, navigation separation from workers, bounded AI
 
 Dependencies: complete Phase 4 core loop and relevant validation gates.
 
-- [ ] **5.1 Crafting workstations:** recipe registry (input/output IDs, quantities, work time, occupation, tool), craft queue and repeat/until-stock target; reserve materials, deliver, process, output and haul. First wood processing recipe, then stone and metal chain; avoid circular recipes. Tests for insufficient stock, full output, cancel and reload.
+- [ ] **5.1 Crafting workstations:** [PARTIAL source / CI pending] stable recipe registry and Planks 103, depot work stand, Builder, reserved Wood, 2s processing, output drop/Hauler, bounded queue/repeat and save. Dedicated workstations, construction consumption, stone/metal chain and physical QA remain open.
 - [ ] **5.2 Building systems:** construction categories, roofs/doors/windows/stairs, furniture, rooms, storage buildings, repair and safe demolition; multi-level floor view, copy blueprint and material substitution only after support and transactions are stable. No unsupported structural physics by default.
 - [ ] **5.3 Economy panel:** production/consumption per simulated day, available/reserved/in-transit totals, bottleneck alerts and storage filters. No external currency or monetization needed; player can trace source to consumer.
 - [ ] **5.4 Colonist progression:** names, traits, preferences, skill XP based on completed work, role-specific levels with capped modifiers. Relationships and short local-template interactions at bounded intervals; happiness signals rather than expensive continuous social simulation. Persist relevant memories with explicit caps.

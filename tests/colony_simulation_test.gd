@@ -10,6 +10,7 @@ const Wildlife = preload("res://colony/wildlife.gd")
 const WildlifeView = preload("res://world/wildlife_view.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
+const Craft = preload("res://colony/craft_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func surface_at(_x: int, _z: int) -> int: return 49
@@ -69,7 +70,11 @@ func _initialize() -> void:
 		printerr("FAIL: wildlife population, movement, streaming or visual prototype")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming, water, rest, balance, clock, schedule and wildlife passed")
+	if not _craft_test():
+		printerr("FAIL: plank crafting, reservations, delivery or persistence")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, observation and crafting passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -456,4 +461,59 @@ func _wildlife_test() -> bool:
 	ok = ok and not wildlife.animals.has(key)
 	wildlife.sync_chunks([],Vector2i.ZERO,colony.colonists)
 	ok = ok and wildlife.animals.is_empty()
+	return ok
+
+func _craft_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-3,8):
+		for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0
+	var c = colony.colonists[0]
+	c.position = Vector3i(3,50,0)
+	var ok: bool = colony.craft.enqueue()
+	colony.advance(2.0)
+	ok = ok and colony.craft.queued == 1 and not colony.craft.has_assignment(1)
+	colony.logistics.inventory[Resources.WOOD] = 8
+	colony.logistics.set_filter(Resources.WOOD)
+	colony.advance(2.0)
+	ok = ok and colony.craft.worker_id == 0 and colony.logistics.inventory[Resources.WOOD] == 8
+	colony.logistics.set_filter(0)
+	colony.logistics.capacity = 8
+	colony.advance(2.0)
+	ok = ok and colony.craft.worker_id == 0
+	colony.logistics.capacity = 1024
+	for tick in range(30):
+		colony.advance(Colony.STEP)
+		if colony.craft.has_assignment(1): break
+	ok = ok and colony.craft.has_assignment(1) and colony.logistics.reserved_units(Resources.WOOD) == 1
+	colony.craft.cancel()
+	ok = ok and colony.logistics.inventory[Resources.WOOD] == 8 and colony.logistics.reserved_units(Resources.WOOD) == 0
+	ok = ok and colony.craft.enqueue()
+	for tick in range(150):
+		colony.advance(Colony.STEP)
+		if colony.logistics.inventory.get(Resources.PLANKS,0) == 2: break
+	ok = ok and colony.craft.queued == 0 and colony.logistics.inventory.get(Resources.WOOD,0) == 7 and colony.logistics.inventory.get(Resources.PLANKS,0) == 2
+	colony.craft.repeat = true
+	for tick in range(480):
+		colony.advance(Colony.STEP)
+		for worker in colony.colonists: ok = ok and colony.active_job_count(worker.id) <= 1
+		if colony.logistics.inventory.get(Resources.PLANKS,0) == Craft.STOCK_TARGET: break
+	ok = ok and colony.logistics.supply_units(Resources.PLANKS) == Craft.STOCK_TARGET and colony.logistics.inventory.get(Resources.WOOD,0) == 2
+	var path := "user://voxhaven-craft-test.json"
+	ok = ok and colony.craft.enqueue() and Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],{},{},{},false,[],[],{},Clock.START_TICK,colony.craft.snapshot())
+	var restored := Colony.new()
+	restored.initialize(Vector3i.ZERO)
+	restored.logistics.restore(Save.restore_logistics(path))
+	restored.craft.restore(Save.restore_craft(path))
+	ok = ok and restored.craft.queued == 1 and restored.craft.repeat and restored.craft.worker_id == 0 and restored.logistics.inventory.get(Resources.PLANKS,0) == Craft.STOCK_TARGET
+	ok = ok and restored.logistics.stock_claims.is_empty()
+	restored.craft.restore({"queued":1000,"repeat":"invalid"})
+	ok = ok and restored.craft.queued == Craft.MAX_QUEUE and not restored.craft.repeat
+	DirAccess.remove_absolute(path)
 	return ok
