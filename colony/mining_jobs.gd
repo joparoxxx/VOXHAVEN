@@ -11,6 +11,7 @@ const MAX_JOB_SCAN := 6
 const ADJACENT := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
 
 signal mined(position: Vector3i, block: int)
+signal furniture_removed(position: Vector3i)
 
 var terrain: World
 var harvested_trees: Dictionary = {} # Shared live set of already-felled trees
@@ -83,12 +84,12 @@ func is_worker_above(p: Vector3i) -> bool:
  return false
 
 func is_protected(p: Vector3i) -> bool:
- return is_worker_above(p) or is_tree_above(p)
+ return is_worker_above(p) or is_tree_above(p) or (terrain != null and terrain.furniture_support(p))
 
 func designate(p: Vector3i) -> bool:
  if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p):
   return false
- if terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
+ if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
   return false
  designations[p] = 0
  return true
@@ -130,7 +131,7 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
   if designate(p):
    continue
   # Occupancy is temporary; keep valid jobs pending until the worker moves.
-  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and is_worker_above(p) and not is_tree_above(p) and terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]:
+  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and is_worker_above(p) and not is_tree_above(p) and (terrain.furniture.has(p) or terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]):
    designations[p] = 0
 
 func has_assignment(worker: int) -> bool:
@@ -151,7 +152,7 @@ func reserve(c: Colonist) -> bool:
   var p: Vector3i = key
   if int(designations[p]) != 0:
    continue
-  if terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
+  if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
    cancel(p)
    continue
   var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
@@ -207,6 +208,21 @@ func complete(c: Colonist) -> bool:
  if not designations.has(p) or c.position != work_positions[c.id] or not Nav.standable(terrain, c.position):
   release(c.id)
   return false
+ if terrain.furniture.has(p):
+  for cell in terrain.furniture_footprint(p,terrain.furniture[p]["kind"]):
+   for worker in workers:
+    if worker.health > 0.0 and (worker.position == cell or worker.position + Vector3i.UP == cell):
+     release(c.id)
+     return false
+  if drop_cell(p,Resources.WOOD) == null or not terrain.remove_furniture(p):
+   release(c.id)
+   return false
+  add_drop(p,Resources.WOOD,2)
+  cancel(p)
+  c.stamina = maxf(0.0,c.stamina - 4.0)
+  c.activity = "Mining"
+  furniture_removed.emit(p)
+  return true
  var block := terrain.block_at(p)
  if block in [World.Block.AIR,World.Block.WATER]:
   cancel(p)

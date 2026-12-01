@@ -4,6 +4,8 @@ const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const WOOD_COST := 2
+const DOOR_JOB := 1002
+const BED_JOB := 1003
 const MAX_ORDERS := 64
 const MAX_SCAN := 8
 const MAX_PREVIEW_BUILDERS := 3
@@ -42,6 +44,20 @@ func reset(refund_delivered: bool = true) -> void:
 	work_positions.clear()
 	scan_cursor = 0
 
+func is_wood_job(block: int) -> bool:
+	return block in [World.Block.OAK_PLANK,DOOR_JOB,BED_JOB]
+
+func job_footprint(p: Vector3i, block: int) -> Array[Vector3i]:
+	var cells: Array[Vector3i] = [p]
+	if block == DOOR_JOB: cells.append(p+Vector3i.UP)
+	elif block == BED_JOB: cells.append(p+Vector3i.BACK)
+	return cells
+
+func _job_occupied(p: Vector3i, block: int) -> bool:
+	for cell in job_footprint(p,block):
+		if _occupied(cell): return true
+	return false
+
 func _solid_support(p: Vector3i, block: int) -> bool:
 	if terrain == null: return false
 	if terrain.block_at(p+Vector3i.DOWN) not in [World.Block.AIR,World.Block.WATER]: return true
@@ -63,7 +79,14 @@ func _valid_site(p: Vector3i) -> bool:
 		return false
 	if logistics != null and p == logistics.depot: return false
 	if not _prerequisites_met(p): return false
-	if terrain.block_at(p) != World.Block.AIR or not _solid_support(p,int(orders.get(p,World.Block.DIRT))):
+	var block := int(orders.get(p,World.Block.DIRT))
+	if block in [DOOR_JOB,BED_JOB]:
+		for cell in job_footprint(p,block):
+			if logistics != null and cell == logistics.depot: return false
+			if woodcut != null and woodcut.tree_exists(cell): return false
+		return terrain.can_place_furniture(p,"door" if block == DOOR_JOB else "bed") and (woodcut == null or not woodcut.tree_exists(p))
+	if terrain.furniture_cells.has(p): return false
+	if terrain.block_at(p) != World.Block.AIR or not _solid_support(p,block):
 		return false
 	return woodcut == null or not woodcut.tree_exists(p)
 
@@ -79,11 +102,23 @@ func _stand_occupied(p: Vector3i, worker_id: int) -> bool:
 	return false
 
 func placement_issue(p: Vector3i, block: int) -> String:
-	if block not in [World.Block.DIRT,World.Block.OAK_PLANK]: return "unsupported material"
+	if block != World.Block.DIRT and not is_wood_job(block): return "unsupported material"
 	if orders.has(p): return "already queued"
 	if orders.size() >= MAX_ORDERS: return "build queue is full"
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
 	if logistics != null and p == logistics.depot: return "stockpile occupies this cell"
+	var desired := job_footprint(p,block)
+	for existing in orders:
+		for cell in job_footprint(existing,int(orders[existing])):
+			if cell in desired: return "another order occupies this space"
+	if block in [DOOR_JOB,BED_JOB]:
+		for cell in job_footprint(p,block):
+			if logistics != null and cell == logistics.depot: return "stockpile occupies this cell"
+			if woodcut != null and woodcut.tree_exists(cell): return "tree occupies this cell"
+		if not terrain.can_place_furniture(p,"door" if block == DOOR_JOB else "bed"): return "furniture needs clear supported space"
+		if _job_occupied(p,block): return "colonist occupies this cell"
+		return ""
+	if terrain.furniture_cells.has(p): return "furniture occupies this cell"
 	if terrain.block_at(p) != World.Block.AIR: return "space is not empty"
 	if not _solid_support(p,block): return "solid support required"
 	if woodcut != null and woodcut.tree_exists(p): return "tree occupies this cell"
@@ -110,26 +145,26 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
 				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if Nav.standable(terrain,stand) and not _stand_occupied(stand,c.id):
+				if Nav.standable(terrain,stand) and not _stand_occupied(stand,c.id) and stand not in job_footprint(p,block) and stand+Vector3i.UP not in job_footprint(p,block):
 					goals[stand] = true
 		if Nav.reaches_any(terrain,c.position,goals):
 			accessible = true
 			break
 	if not accessible:
 		return {"warning":true,"message":"No Builder route found in %d bounded searches" % checked}
-	if block == World.Block.OAK_PLANK and not hauler:
+	if is_wood_job(block) and not hauler:
 		return {"warning":true,"message":"No Hauler assigned"}
-	return {"warning":false,"message":"Builder route found; delivery route checked when assigned" if block == World.Block.OAK_PLANK else "Builder route found"}
+	return {"warning":false,"message":"Builder route found; delivery route checked when assigned" if is_wood_job(block) else "Builder route found"}
 
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
 	if not _prerequisites_met(p): return "Waiting for supporting staircase"
 	if not _valid_site(p): return "Blocked: site or support changed"
-	if _occupied(p): return "Blocked: colonist occupies site"
+	if _job_occupied(p,int(orders[p])): return "Blocked: colonist occupies site"
 	if reservations.has(p): return "Builder assigned"
 	if logistics == null: return "Waiting for logistics"
-	if int(orders[p]) == World.Block.OAK_PLANK:
+	if is_wood_job(int(orders[p])):
 		if delivered_wood.has(p): return "Wood delivered; waiting for Builder or accessible route"
 		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver Wood"
 		if logistics.available_units(Resources.WOOD) < WOOD_COST: return "Waiting for 2 Wood in stockpile"
@@ -145,8 +180,8 @@ func designate(p: Vector3i, block: int) -> bool:
 # Deposit requires an actual Hauler holding exactly the recipe beside the site.
 # This API is not dispatched by the simulation until transport is integrated.
 func accept_wood_delivery(c, p: Vector3i) -> bool:
-	if logistics == null or not orders.has(p) or int(orders[p]) != World.Block.OAK_PLANK or delivered_wood.has(p): return false
-	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _occupied(p): return false
+	if logistics == null or not orders.has(p) or not is_wood_job(int(orders[p])) or delivered_wood.has(p): return false
+	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _job_occupied(p,int(orders[p])): return false
 	if absi(c.position.x-p.x)+absi(c.position.z-p.z) > 1 or absi(c.position.y-p.y) > 1: return false
 	var item: Dictionary = logistics.carried.get(c.id,{})
 	if int(item.get("block",-1)) != Resources.WOOD or int(item.get("count",0)) < WOOD_COST: return false
@@ -201,20 +236,20 @@ func reserve(c) -> bool:
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
 		checked += 1
 		var block := int(orders[p])
-		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if block == World.Block.OAK_PLANK else logistics.available_units(block) >= 1
-		if not ready or reservations.has(p) or not _valid_site(p) or _occupied(p):
+		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(block) >= 1
+		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
 			continue
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
 				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id): continue
+				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id) or stand in job_footprint(p,block) or stand+Vector3i.UP in job_footprint(p,block): continue
 				var route := Nav.route(terrain,c.position,stand)
 				if stand != c.position and route.is_empty(): continue
 				if block == World.Block.DIRT and not logistics.reserve_stock(c.id,block,1): continue
 				reservations[p] = c.id
 				assignments[c.id] = p
 				work_positions[c.id] = stand
-				c.work_progress = float(wood_progress.get(p,0.0)) if block == World.Block.OAK_PLANK else 0.0
+				c.work_progress = float(wood_progress.get(p,0.0)) if is_wood_job(block) else 0.0
 				c.route = route
 				c.actions.clear()
 				scan_cursor = (scan_cursor+checked)%keys.size()
@@ -229,16 +264,20 @@ func complete(c) -> bool:
 		if not cancel(p): release(c.id)
 		return false
 	var block := int(orders[p])
-	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _occupied(p):
+	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block):
 		release(c.id)
 		return false
 	# Simulation is single-threaded. Consume only the assigned claim; refund if
 	# the terrain write unexpectedly fails. No callbacks occur between these operations.
-	if block == World.Block.OAK_PLANK:
+	if is_wood_job(block):
 		if int(delivered_wood.get(p,0)) != WOOD_COST:
 			release(c.id)
 			return false
-		if not terrain.set_block(p,block):
+		var placed := false
+		if block == World.Block.OAK_PLANK: placed = terrain.set_block(p,block)
+		elif block == DOOR_JOB: placed = terrain.place_furniture(p,"door")
+		else: placed = terrain.place_furniture(p,"bed")
+		if not placed:
 			release(c.id)
 			return false
 		delivered_wood.erase(p)
@@ -258,7 +297,7 @@ func snapshot() -> Dictionary:
 	var rows: Array = []
 	for p in orders:
 		var row := [p.x,p.y,p.z,int(orders[p])]
-		if int(orders[p]) == World.Block.OAK_PLANK:
+		if is_wood_job(int(orders[p])):
 			row.append(int(delivered_wood.get(p,0)))
 			row.append(clampi(roundi(float(wood_progress.get(p,0.0))*4.0),0,5))
 		rows.append(row)
@@ -286,7 +325,7 @@ func restore(data: Dictionary) -> void:
 		var block := int(row[3])
 		var delivered := int(row[4]) if row.size() >= 5 else 0
 		var progress_ticks := int(row[5]) if row.size() == 6 else 0
-		if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
+		if (block != World.Block.DIRT and not is_wood_job(block)) or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
 		if (block == World.Block.DIRT and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
 		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
 			orders[p] = block

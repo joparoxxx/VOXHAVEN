@@ -191,12 +191,15 @@ func cancel_blueprint(site: Vector3i) -> void:
  release(worker_id,depot)
 
 func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[Vector3i]:
+ var builder = builder_ref.get_ref() if builder_ref != null else null
+ var footprint: Array[Vector3i] = []
+ if builder != null and builder.orders.has(site): footprint = builder.job_footprint(site,int(builder.orders[site]))
  var best: Array[Vector3i] = []
  var best_length := 1000000
  for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
   for dy in [0,1,-1]:
    var stand: Vector3i = site + direction + Vector3i.UP * dy
-   if not Nav.standable(terrain,stand) or _occupied(stand,worker_id): continue
+   if not Nav.standable(terrain,stand) or _occupied(stand,worker_id) or stand in footprint or stand+Vector3i.UP in footprint: continue
    if stand == start:
     var same: Array[Vector3i] = [start]
     return same
@@ -221,7 +224,7 @@ func reserve_blueprint(c: Colonist) -> bool:
  for offset in mini(keys.size(),builder.MAX_SCAN):
   var p: Vector3i = keys[(blueprint_scan_cursor + offset) % keys.size()]
   checked += 1
-  if int(builder.orders[p]) != World.Block.OAK_PLANK or builder.delivered_wood.has(p) or blueprint_reservations.has(p) or not builder._valid_site(p) or builder._occupied(p): continue
+  if not builder.is_wood_job(int(builder.orders[p])) or builder.delivered_wood.has(p) or blueprint_reservations.has(p) or not builder._valid_site(p) or builder._job_occupied(p,int(builder.orders[p])): continue
   if not chosen.is_empty() and (absi(p.x-chosen[0].x)+absi(p.y-chosen[0].y)+absi(p.z-chosen[0].z) > 4): continue
   if _blueprint_route(depot_stand,p,c.id).is_empty(): continue
   chosen.append(p)
@@ -238,7 +241,7 @@ func reserve_blueprint(c: Colonist) -> bool:
 func _progress_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
  var p: Vector3i = blueprint_assignments[c.id]
- if builder == null or not builder.orders.has(p) or int(builder.orders[p]) != World.Block.OAK_PLANK or builder.delivered_wood.has(p) or not builder._valid_site(p):
+ if builder == null or not builder.orders.has(p) or not builder.is_wood_job(int(builder.orders[p])) or builder.delivered_wood.has(p) or not builder._valid_site(p):
   release(c.id,c.position)
   return false
  if not carried.has(c.id):

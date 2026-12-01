@@ -103,7 +103,8 @@ func advance(delta: float) -> void:
 		mining.clearance_targets = targets
 		# One bounded snapshot shared by all workers in this fixed step.
 		var build_targets: Dictionary = {}
-		for p in builder.orders: build_targets[p] = true
+		for p in builder.orders:
+			for cell in builder.job_footprint(p,int(builder.orders[p])): build_targets[cell] = true
 		for colonist in colonists:
 			colonist.tick(STEP)
 			if terrain != null and colonist.health>0.0:
@@ -296,7 +297,7 @@ func execute(c: Colonist) -> void:
 	if builder.has_assignment(c.id):
 		c.activity = "Building"
 		var build_pos: Vector3i = builder.assignments[c.id]
-		var is_wood: bool = int(builder.orders.get(build_pos,World.Block.AIR)) == World.Block.OAK_PLANK
+		var is_wood: bool = builder.is_wood_job(int(builder.orders.get(build_pos,World.Block.AIR)))
 		if is_wood: c.work_progress = float(builder.wood_progress.get(build_pos,0.0))
 		c.work_progress += STEP
 		var duration := WOOD_BUILD_DURATION if is_wood else MINING_DURATION

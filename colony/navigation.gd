@@ -2,7 +2,7 @@ extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const LIMIT := 256
 static func standable(world: World,p: Vector3i) -> bool:
-	return p.y > 0 and p.y < World.HEIGHT-1 and world.block_at(p-Vector3i.UP)!=World.Block.AIR and world.block_at(p-Vector3i.UP)!=World.Block.WATER and world.block_at(p)==World.Block.AIR and world.block_at(p+Vector3i.UP)==World.Block.AIR
+	return p.y > 0 and p.y < World.HEIGHT-1 and world.block_at(p-Vector3i.UP)!=World.Block.AIR and world.block_at(p-Vector3i.UP)!=World.Block.WATER and world.block_at(p)==World.Block.AIR and world.block_at(p+Vector3i.UP)==World.Block.AIR and not world.furniture_blocks(p) and not world.furniture_blocks(p+Vector3i.UP)
 
 static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionary = {}) -> Array[Vector3i]:
 	var empty: Array[Vector3i] = []
@@ -25,7 +25,7 @@ static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionar
 				var q: Vector3i = p+d+Vector3i.UP*dy
 				if blocked.has(q): continue
 				if not standable(world,q): continue
-				if dy == 1 and world.block_at(p+Vector3i.UP*2)!=World.Block.AIR: continue
+				if dy == 1 and (world.block_at(p+Vector3i.UP*2)!=World.Block.AIR or world.furniture_blocks(p+Vector3i.UP*2)): continue
 				var cost: int = int(costs[p])+1
 				if cost < int(costs.get(q,1000000)):
 					costs[q]=cost
@@ -47,7 +47,7 @@ static func reaches_any(world: World, start: Vector3i, goals: Dictionary) -> boo
 			for dy in [0,1,-1]:
 				var q: Vector3i = p+d+Vector3i.UP*dy
 				if visited.has(q) or not standable(world,q): continue
-				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR: continue
+				if dy == 1 and (world.block_at(p+Vector3i.UP*2) != World.Block.AIR or world.furniture_blocks(p+Vector3i.UP*2)): continue
 				if visited.size() >= LIMIT: continue
 				visited[q] = true
 				queue.append(q)
@@ -72,7 +72,7 @@ static func build_clearance_step(world: World, start: Vector3i, targets: Diction
 			for dy in [0,1,-1]:
 				var q: Vector3i = p+direction+Vector3i.UP*dy
 				if first.has(q) or occupied.has(q) or not standable(world,q): continue
-				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR: continue
+				if dy == 1 and (world.block_at(p+Vector3i.UP*2) != World.Block.AIR or world.furniture_blocks(p+Vector3i.UP*2)): continue
 				first[q] = q if p == start else first[p]
 				queue.append(q)
 				if queue.size() >= 96: break
@@ -106,7 +106,7 @@ static func clearance_step(world: World, start: Vector3i, targets: Dictionary, o
 					continue
 				if not standable(world,q):
 					continue
-				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR:
+				if dy == 1 and (world.block_at(p+Vector3i.UP*2) != World.Block.AIR or world.furniture_blocks(p+Vector3i.UP*2)):
 					continue
 				first_step[q] = q if p == start else first_step[p]
 				queue.append(q)

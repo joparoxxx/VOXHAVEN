@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 door and bed — pending CI
+- Latest verified commit `b675fd4`: pinned Godot 4.5.1 run 46570407772 PASS, including the full 60-block house within the original 4,000-step bound and two-order delivery conservation.
+- Current task 4B-04: added buildable door and bed using existing models, saved open/closed state and furniture, bounded navigation blocking, and Builder removal with Wood recovery; house now queues both. Rest integration remains scheduled for 4.7. Exact revision CI pending; Android/device and local Godot NOT RUN. Next: inspect CI and repair failures before marking acceptance complete. No file or APK downloaded.
+
 ## 2026-12-01 bounded construction delivery batches — pending CI
 - Pinned run 46568727333 failed the unchanged 4,000-step house test at 44/60 blocks. Stair access was available and workers were still moving, indicating delivery throughput remained insufficient. Haulers can now reserve at most two nearby Wood orders, claim their combined stock once and deliver two Wood to each. Cancellation, role changes and route failure release all remaining claims and preserve carried Wood.
 - Added coverage for two-order reservation, partial delivery, save/reload and cancellation conservation. The original house test's completion and 4,000-step bound remain unchanged. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Exact-revision pinned CI pending; Android and physical device NOT RUN.

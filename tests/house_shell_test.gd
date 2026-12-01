@@ -33,7 +33,7 @@ func _initialize() -> void:
  var ui_ok := _ui_preview_test(world,origin)
  var unique := {}
  for p in cells: unique[p] = true
- var ok: bool = ui_ok and cells.size() == House.BLOCK_COUNT and unique.size() == House.BLOCK_COUNT and House.WOOD_COST == 120
+ var ok: bool = ui_ok and cells.size() == House.BLOCK_COUNT and unique.size() == House.BLOCK_COUNT and House.WOOD_COST == 124
  # Insufficient queue capacity must not partially add the house.
  for i in 5: colony.builder.orders[Vector3i(100+i,50,100)] = World.Block.DIRT
  ok = ok and not House.queue(colony.builder,origin) and colony.builder.orders.size() == 5
@@ -68,9 +68,13 @@ func _initialize() -> void:
    c.thirst = 0.0
   colony.advance(Colony.STEP)
   if colony.builder.orders.is_empty(): break
+ var door := origin+Vector3i(1,1,0)
+ var bed := origin+Vector3i(2,1,1)
  var placed := 0
  for p in cells:
-  if world.block_at(p) == World.Block.OAK_PLANK: placed += 1
+  if p == door or p == bed:
+   if world.furniture.has(p): placed += 1
+  elif world.block_at(p) == World.Block.OAK_PLANK: placed += 1
  if placed != House.BLOCK_COUNT:
   printerr("Incomplete shell: ",placed,"/",House.BLOCK_COUNT," pending ",colony.builder.orders.keys(),
    " hauler ",colony.colonists[0].position," ",colony.colonists[0].activity,
@@ -82,6 +86,8 @@ func _initialize() -> void:
  var outside := origin+Vector3i(1,0,-1)
  var interior := origin+Vector3i(1,1,1)
  var roof := origin+Vector3i(0,4,1)
+ ok = ok and world.furniture.has(door) and world.furniture.has(bed)
+ ok = ok and bool(world.furniture.get(door,{}).get("open",false)) and not Nav.standable(world,bed)
  ok = ok and Nav.standable(world,outside) and Nav.standable(world,interior)
  ok = ok and not Nav.route(world,outside,interior).is_empty()
  var stair_start := origin+Vector3i(-4,0,1)
@@ -103,8 +109,8 @@ func _ui_preview_test(world: FlatWorld, origin: Vector3i) -> bool:
  view.select_action("Place")
  view._on_place_material_selected(2)
  view._place_house_shell(origin)
- var ok: bool = view.build_preview_active and view.house_preview != null and view.house_preview.multimesh.instance_count == House.BLOCK_COUNT
- ok = ok and view.colony.builder.orders.is_empty() and "no bed or door" in view.status.text
+ var ok: bool = view.build_preview_active and view.house_preview != null and view.house_preview.multimesh.instance_count == House.PREVIEW_COUNT
+ ok = ok and view.colony.builder.orders.is_empty() and "including door and bed" in view.status.text
  view.select_action("Cancel")
  ok = ok and not view.build_preview_active and view.colony.builder.orders.is_empty()
  view._place_house_shell(origin)

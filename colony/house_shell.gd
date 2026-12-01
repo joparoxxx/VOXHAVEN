@@ -2,7 +2,9 @@ extends RefCounted
 ## First house shell: 4x4 floor, two-high walls, open doorway, flat roof
 ## and removable block staircase. Existing wood jobs own delivery and saves.
 const World = preload("res://world/voxel_world.gd")
-const BLOCK_COUNT := 60
+const Builder = preload("res://colony/builder_jobs.gd")
+const BLOCK_COUNT := 62
+const PREVIEW_COUNT := 64
 const WOOD_COST := BLOCK_COUNT * 2
 
 static func cells(origin: Vector3i) -> Array[Vector3i]:
@@ -27,6 +29,15 @@ static func cells(origin: Vector3i) -> Array[Vector3i]:
 			for x in 4:
 				var edge := x == 0 or x == 3 or z == 0 or z == 3
 				if edge == edge_pass: result.append(origin+Vector3i(x,3,z))
+	# Door opens at the north entrance; the bed occupies two interior cells.
+	result.append(origin+Vector3i(1,1,0))
+	result.append(origin+Vector3i(2,1,1))
+	return result
+
+static func preview_cells(origin: Vector3i) -> Array[Vector3i]:
+	var result := cells(origin)
+	result.append(origin+Vector3i(1,2,0))
+	result.append(origin+Vector3i(2,1,2))
 	return result
 
 # The roof must wait for a continuously climbable exterior staircase.
@@ -59,20 +70,28 @@ static func issue(builder, origin: Vector3i) -> String:
 		if p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
 		if builder.orders.has(p): return "existing order overlaps"
 		if builder.logistics != null and p == builder.logistics.depot: return "stockpile occupies footprint"
-		if world.block_at(p) != World.Block.AIR: return "footprint is not empty"
+		if world.block_at(p) != World.Block.AIR or world.furniture_cells.has(p): return "footprint is not empty"
 		if builder._occupied(p): return "colonist occupies footprint"
 		if p.y == origin.y:
 			if world.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]:
 				return "level solid ground required"
 			if builder.woodcut != null and builder.woodcut.tree_exists(p):
 				return "tree occupies footprint"
+	# The upper door and second bed cell are part of the footprint too.
+	for p in [origin+Vector3i(1,2,0),origin+Vector3i(2,1,2),origin+Vector3i(2,2,1),origin+Vector3i(2,2,2)]:
+		if builder.orders.has(p) or world.block_at(p) != World.Block.AIR or world.furniture_cells.has(p):
+			return "furniture footprint is not empty"
+		if builder._occupied(p): return "colonist occupies footprint"
 	return ""
 
 static func queue(builder, origin: Vector3i) -> bool:
 	if not issue(builder,origin).is_empty(): return false
 	# Atomic in the single-threaded simulation. Future components wait until
 	# their supporting blocks are built; each remains an ordinary saved order.
-	for p in cells(origin): builder.orders[p] = World.Block.OAK_PLANK
+	var door := origin+Vector3i(1,1,0)
+	var bed := origin+Vector3i(2,1,1)
+	for p in cells(origin):
+		builder.orders[p] = Builder.DOOR_JOB if p == door else (Builder.BED_JOB if p == bed else World.Block.OAK_PLANK)
 	var gates := prerequisites(origin)
 	for p in gates: builder.prerequisites[p] = gates[p]
 	return true

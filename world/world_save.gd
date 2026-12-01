@@ -6,13 +6,17 @@ static func save(world: World, path: String, mining_jobs: Array = [], logistics_
 	var records: Array = []
 	for p in world.edits:
 		records.append([p.x,p.y,p.z,world.edits[p]])
+	var furnishing_rows: Array = []
+	for p in world.furniture:
+		var item: Dictionary = world.furniture[p]
+		furnishing_rows.append([p.x,p.y,p.z,str(item["kind"]),bool(item["open"])])
 	var designations: Array = []
 	for p in mining_jobs:
 		if p is Vector3i:
 			designations.append([p.x,p.y,p.z])
 	var file := FileAccess.open(path + ".tmp",FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names}))
+	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"furniture":furnishing_rows}))
 	file.close()
 	return DirAccess.rename_absolute(path+".tmp",path) == OK
 
@@ -30,6 +34,17 @@ static func restore(path: String) -> World:
 			if not value is float and not value is int: return null
 			if float(value)!=floor(float(value)): return null
 		if not world.set_block(Vector3i(int(row[0]),int(row[1]),int(row[2])),int(row[3])): return null
+	var furnishing_rows = data.get("furniture",[])
+	if not furnishing_rows is Array or furnishing_rows.size() > World.MAX_FURNITURE: return null
+	for row in furnishing_rows:
+		if not row is Array or row.size() != 5 or not row[3] is String or not row[4] is bool: return null
+		for value in [row[0],row[1],row[2]]:
+			if not (value is float or value is int) or not is_finite(float(value)) or float(value) != floor(float(value)): return null
+		var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
+		var kind: String = row[3]
+		if kind not in ["bed","door"] or (kind == "bed" and bool(row[4])): return null
+		if not world.place_furniture(p,kind): return null
+		if kind == "door" and not bool(row[4]) and not world.set_door_open(p,false): return null
 	return world
 
 ## Optional in version 1 saves. Missing/invalid entries are ignored.

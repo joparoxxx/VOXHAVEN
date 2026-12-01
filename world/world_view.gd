@@ -13,6 +13,9 @@ const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
 const HouseShell = preload("res://colony/house_shell.gd")
+const BuilderJobs = preload("res://colony/builder_jobs.gd")
+const FurnitureVisuals = preload("res://world/props_visual_library.gd")
+const ArchitectureVisuals = preload("res://world/architecture_visual_library.gd")
 const HOUSE_SHELL := 1001
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const ColonyManagement = preload("res://world/colony_management.gd")
@@ -55,6 +58,7 @@ var storage_filter: OptionButton
 var storage_expand: Button
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
+var furniture_nodes: Dictionary = {}
 var build_markers: Dictionary = {}
 var build_marker_batch: MultiMeshInstance3D
 var build_preview: MeshInstance3D
@@ -177,6 +181,7 @@ func _ready() -> void:
 	colony.auto_tree_queued.connect(show_woodcut_marker)
 	colony.builder.built.connect(_on_block_built)
 	colony.mining.mined.connect(_on_block_mined)
+	colony.mining.furniture_removed.connect(_on_furniture_removed)
 	colony.woodcut.chopped.connect(_on_tree_chopped)
 	colony.logistics.delivered.connect(_on_resources_delivered)
 	# Avoid attaching old mining/logistics tasks to a fresh seed if restore failed.
@@ -195,6 +200,7 @@ func _ready() -> void:
 		for p in colony.woodcut.designations:
 			show_woodcut_marker(p)
 		show_build_markers(colony.builder.orders.keys())
+	for p in world.furniture: show_furniture(p)
 	stockpile_view = StockpileView.new()
 	add_child(stockpile_view)
 	refresh_stockpile()
@@ -302,7 +308,9 @@ func _ready() -> void:
 	place_material_selector = OptionButton.new()
 	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
 	place_material_selector.add_item("Wood (2)",World.Block.OAK_PLANK)
-	place_material_selector.add_item("House shell (120)",HOUSE_SHELL)
+	place_material_selector.add_item("Door (2)",BuilderJobs.DOOR_JOB)
+	place_material_selector.add_item("Bed (2)",BuilderJobs.BED_JOB)
+	place_material_selector.add_item("House (124)",HOUSE_SHELL)
 	place_material_selector.custom_minimum_size = Vector2(136,48)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	place_material_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
@@ -1037,7 +1045,9 @@ func _on_place_material_selected(index: int) -> void:
 func _show_place_status() -> void:
 	if status == null: return
 	if place_material == HOUSE_SHELL:
-		status.text = "House shell: 120 Wood. Tap to preview; tap again to queue. Open doorway; bed and door not included."
+		status.text = "House: 124 Wood. Tap to preview; tap again to queue. Includes an openable door, bed and block stairs."
+	elif place_material in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
+		status.text = "Place %s: tap to preview, tap again to queue. 2 Wood needed; %d available." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD)]
 	elif place_material == World.Block.OAK_PLANK:
 		status.text = "Place Wood: tap to preview, tap again to queue. 2 Wood needed; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
 	else:
@@ -1113,7 +1123,7 @@ func select_action(action: String) -> void:
 		"Stockpile": status.text = "Stockpile: tap walkable ground"
 		"Place": _show_place_status()
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
-		"Inspect": status.text = "Inspect: tap any block"
+		"Inspect": status.text = "Inspect: tap an order, block or door. Tap a door to open or close it."
 		"Cancel": status.text = "Cancel: tap a designation to remove"
 
 func pick_block(screen: Vector2) -> void:
@@ -1125,6 +1135,12 @@ func pick_block(screen: Vector2) -> void:
 	var hit := _ray_hit(screen)
 	if hit.is_empty():
 		return
+	var collider = hit.get("collider",null)
+	if collider is StaticBody3D and collider.has_meta("furniture_anchor") and action_mode in ["Inspect","Mine"]:
+		var anchor: Vector3i = collider.get_meta("furniture_anchor")
+		if action_mode == "Mine": _remove_furniture(anchor)
+		else: _inspect_furniture(anchor)
+		return
 	var placing := action_mode == "Place" or action_mode == "Place Water" or action_mode == "Stockpile"
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
@@ -1134,7 +1150,8 @@ func pick_block(screen: Vector2) -> void:
 			if not colony.builder.orders.has(site) and colony.builder.orders.has(p+Vector3i.UP):
 				site = p+Vector3i.UP
 			if colony.builder.orders.has(site):
-				var block_name := "Wood" if int(colony.builder.orders[site]) == World.Block.OAK_PLANK else "Dirt"
+				var job := int(colony.builder.orders[site])
+				var block_name := "Door" if job == BuilderJobs.DOOR_JOB else ("Bed" if job == BuilderJobs.BED_JOB else ("Wood" if job == World.Block.OAK_PLANK else "Dirt"))
 				status.text = "%s order at %s: %s" % [block_name,str(site),colony.builder.order_status(site)]
 			else:
 				var block := world.block_at(p)
@@ -1170,16 +1187,16 @@ func pick_block(screen: Vector2) -> void:
 					elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
 						var access: Dictionary = colony.builder.preview_access(p,place_material)
 						show_build_preview(p,place_material,true,bool(access["warning"]))
-						var item := ResourceTypes.WOOD if place_material == World.Block.OAK_PLANK else World.Block.DIRT
-						var cost := 2 if place_material == World.Block.OAK_PLANK else 1
+						var item := ResourceTypes.WOOD if colony.builder.is_wood_job(place_material) else World.Block.DIRT
+						var cost := 2 if colony.builder.is_wood_job(place_material) else 1
 						var available: int = colony.logistics.available_units(item)
 						var supply := "waiting for materials" if available < cost else "materials available"
-						var material_name := "Wood" if place_material == World.Block.OAK_PLANK else "Dirt"
+						var material_name := "Wood" if colony.builder.is_wood_job(place_material) else "Dirt"
 						status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
 					elif colony.builder.designate(p,place_material):
 						clear_build_preview()
 						show_build_marker(p)
-						if place_material == World.Block.OAK_PLANK:
+						if colony.builder.is_wood_job(place_material):
 							status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
 						else:
 							status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
@@ -1226,23 +1243,24 @@ func _workers_can_reach(p: Vector3i) -> bool:
 func _place_house_shell(origin: Vector3i) -> void:
 	var problem := HouseShell.issue(colony.builder,origin)
 	var positions := HouseShell.cells(origin)
+	var preview_positions := HouseShell.preview_cells(origin)
 	if not problem.is_empty():
-		show_house_preview(origin,positions,false,true)
+		show_house_preview(origin,preview_positions,false,true)
 		status.text = "Cannot place house shell: " + problem
 	elif not build_preview_active or build_preview_position != origin or build_preview_block != HOUSE_SHELL:
 		var access: Dictionary = colony.builder.preview_access(origin,World.Block.OAK_PLANK)
-		show_house_preview(origin,positions,true,bool(access["warning"]))
+		show_house_preview(origin,preview_positions,true,bool(access["warning"]))
 		var available: int = colony.logistics.available_units(ResourceTypes.WOOD)
-		status.text = "House shell: tap again to queue 60 blocks (120 Wood; %d available). Open doorway; no bed or door. %s" % [available,str(access["message"])]
+		status.text = "House: tap again to queue 62 components (124 Wood; %d available), including door and bed. %s" % [available,str(access["message"])]
 	elif HouseShell.queue(colony.builder,origin):
 		clear_build_preview()
 		show_build_markers(positions)
-		status.text = "House shell queued: 120 Wood, Hauler and Builder needed. Use area Cancel to remove pending blocks."
+		status.text = "House queued: 124 Wood, Hauler and Builder needed. Use area Cancel to remove pending components."
 	else:
 		clear_build_preview()
 		status.text = "Cannot place house shell; conditions changed"
 
-func show_house_preview(origin: Vector3i, positions: Array[Vector3i], valid: bool, warning: bool) -> void:
+func show_house_preview(origin: Vector3i, positions: Array[Vector3i], valid: bool, warning: bool, block: int = HOUSE_SHELL) -> void:
 	if build_preview != null: build_preview.visible = false
 	if house_preview == null:
 		house_preview = MultiMeshInstance3D.new()
@@ -1264,7 +1282,7 @@ func show_house_preview(origin: Vector3i, positions: Array[Vector3i], valid: boo
 	house_preview_material.albedo_color = (Color(1.0,0.75,0.15,0.42) if warning else Color(0.2,0.9,0.5,0.38)) if valid else Color(1.0,0.25,0.2,0.38)
 	house_preview.visible = true
 	build_preview_position = origin
-	build_preview_block = HOUSE_SHELL
+	build_preview_block = block
 	build_preview_active = valid
 
 func clear_build_preview() -> void:
@@ -1273,6 +1291,9 @@ func clear_build_preview() -> void:
 	if house_preview != null: house_preview.visible = false
 
 func show_build_preview(p: Vector3i, block: int, valid: bool, warning: bool = false) -> void:
+	if block in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
+		show_house_preview(p,colony.builder.job_footprint(p,block),valid,warning,block)
+		return
 	if house_preview != null: house_preview.visible = false
 	if build_preview == null:
 		build_preview = MeshInstance3D.new()
@@ -1327,8 +1348,91 @@ func _sync_build_markers() -> void:
 		build_marker_batch.multimesh.set_instance_transform(index,Transform3D(Basis.IDENTITY,Vector3(p)+Vector3.ONE*0.5))
 		index += 1
 
+func show_furniture(p: Vector3i) -> void:
+	if furniture_nodes.has(p) or not world.furniture.has(p): return
+	var entry: Dictionary = world.furniture[p]
+	var kind: String = entry["kind"]
+	var body := StaticBody3D.new()
+	body.name = "Door" if kind == "door" else "Bed"
+	body.set_meta("furniture_anchor",p)
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	if kind == "door":
+		var lower := ArchitectureVisuals.instantiate("oak_plank_wall")
+		var upper := ArchitectureVisuals.instantiate("oak_plank_wall")
+		if lower == null or upper == null:
+			if lower != null: lower.free()
+			if upper != null: upper.free()
+			body.free()
+			push_error("Door visual unavailable")
+			return
+		upper.position.y = 1.0
+		body.add_child(lower)
+		body.add_child(upper)
+		box.size = Vector3(1,2,0.5)
+		collider.position = Vector3(0.5,1,0.5)
+		body.position = Vector3(p)
+		body.rotation.y = PI*0.5 if bool(entry["open"]) else 0.0
+	else:
+		var bed := FurnitureVisuals.instantiate("functional_oak_plank_bed")
+		if bed == null:
+			body.free()
+			push_error("Bed visual unavailable")
+			return
+		body.add_child(bed)
+		box.size = Vector3(1,0.875,2)
+		collider.position = Vector3(0,0.4375,0)
+		body.position = Vector3(p)+Vector3(0.5,0,1)
+	collider.shape = box
+	body.add_child(collider)
+	add_child(body)
+	furniture_nodes[p] = body
+
+func _inspect_furniture(p: Vector3i) -> void:
+	if not world.furniture.has(p): return
+	var entry: Dictionary = world.furniture[p]
+	if entry["kind"] == "bed":
+		status.text = "Bed placed. Resting will be enabled in the needs milestone."
+		return
+	var occupied: Array = []
+	for c in colony.colonists:
+		if c.health > 0.0:
+			occupied.append(c.position)
+			occupied.append(c.position+Vector3i.UP)
+	var opened := not bool(entry["open"])
+	if not world.set_door_open(p,opened,occupied):
+		status.text = "Cannot close door while a colonist is in the doorway."
+		return
+	if furniture_nodes.has(p):
+		furniture_nodes[p].rotation.y = PI*0.5 if opened else 0.0
+	status.text = "Door opened" if opened else "Door closed"
+
+func _remove_furniture(p: Vector3i) -> void:
+	if colony.mining.designations.has(p):
+		colony.mining.cancel(p)
+		remove_mining_marker(p)
+		status.text = "Furniture removal cancelled."
+	elif colony.mining.designate(p):
+		show_mining_marker(p)
+		status.text = "Builder will remove furniture and reclaim 2 Wood."
+	else:
+		status.text = "Cannot designate furniture for removal."
+
+func _on_furniture_removed(p: Vector3i) -> void:
+	remove_mining_marker(p)
+	if furniture_nodes.has(p):
+		furniture_nodes[p].queue_free()
+		furniture_nodes.erase(p)
+	if status != null:
+		status.text = "Builder removed furniture; 2 Wood dropped."
+
 func _on_block_built(p: Vector3i, block: int) -> void:
 	remove_build_marker(p)
+	if block in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
+		show_furniture(p)
+		refresh_stockpile()
+		if status != null and selection_stage == 0: status.text = "Builder placed a %s" % ("door" if block == BuilderJobs.DOOR_JOB else "bed")
+		return
 	queue_chunk_rebuild(p)
 	refresh_stockpile()
 	if status != null and selection_stage == 0: status.text = "Builder placed a %s block" % ("wood" if block == World.Block.OAK_PLANK else "dirt")
@@ -1715,7 +1819,7 @@ func spawn_colony(spawn: Vector3i) -> void:
 				if maxi(absi(x),absi(z)) != radius: continue
 				for y in range(World.HEIGHT-2,0,-1):
 					var p := Vector3i(spawn.x+x,y,spawn.z+z)
-					if world.block_at(p-Vector3i.UP) != World.Block.AIR and world.block_at(p) == World.Block.AIR and world.block_at(p+Vector3i.UP) == World.Block.AIR:
+					if Nav.standable(world,p):
 						candidates.append(p)
 						break
 				if candidates.size() >= 3: break

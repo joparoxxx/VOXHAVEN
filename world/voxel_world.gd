@@ -13,6 +13,9 @@ var moisture := FastNoiseLite.new()
 var caves := FastNoiseLite.new()
 var ore := FastNoiseLite.new()
 var edits: Dictionary = {}
+var furniture: Dictionary = {} # anchor -> {kind, open}
+var furniture_cells: Dictionary = {} # occupied cell -> anchor
+const MAX_FURNITURE := 64
 # Incremented only by terrain edits; invalidates cached colonist ground checks.
 var edit_revision := 0
 
@@ -56,8 +59,72 @@ func block_at(p: Vector3i) -> int:
 	if v > 0.35: return Block.COPPER
 	return Block.DARK_STONE if p.y < 8 else Block.STONE
 
+## Small persisted furnishing registry; terrain chunk meshes remain voxel-only.
+func furniture_footprint(p: Vector3i, kind: String) -> Array[Vector3i]:
+	var cells: Array[Vector3i] = []
+	if kind == "door":
+		cells.append(p)
+		cells.append(p+Vector3i.UP)
+	elif kind == "bed":
+		cells.append(p)
+		cells.append(p+Vector3i.BACK)
+	return cells
+
+func can_place_furniture(p: Vector3i, kind: String) -> bool:
+	if furniture.size() >= MAX_FURNITURE: return false
+	var cells := furniture_footprint(p,kind)
+	if cells.size() != 2: return false
+	for cell in cells:
+		if cell.y <= 0 or cell.y >= HEIGHT-2 or block_at(cell) != Block.AIR or furniture_cells.has(cell): return false
+		if kind == "bed" and (block_at(cell+Vector3i.UP) != Block.AIR or furniture_cells.has(cell+Vector3i.UP)): return false
+		if kind == "bed" or cell == p:
+			if block_at(cell+Vector3i.DOWN) in [Block.AIR,Block.WATER]: return false
+	return true
+
+func place_furniture(p: Vector3i, kind: String) -> bool:
+	if not can_place_furniture(p,kind): return false
+	furniture[p] = {"kind":kind,"open":kind == "door"}
+	for cell in furniture_footprint(p,kind): furniture_cells[cell] = p
+	edit_revision += 1
+	return true
+
+func furniture_anchor(cell: Vector3i) -> Variant:
+	return furniture_cells.get(cell,null)
+
+func furniture_blocks(cell: Vector3i) -> bool:
+	if not furniture_cells.has(cell): return false
+	var entry: Dictionary = furniture[furniture_cells[cell]]
+	return entry["kind"] == "bed" or not bool(entry["open"])
+
+func furniture_support(cell: Vector3i) -> bool:
+	var above := cell+Vector3i.UP
+	if not furniture_cells.has(above): return false
+	var anchor: Vector3i = furniture_cells[above]
+	var entry: Dictionary = furniture[anchor]
+	return entry["kind"] == "bed" or above == anchor
+
+func set_door_open(p: Vector3i, opened: bool, occupied: Array = []) -> bool:
+	if not furniture.has(p) or furniture[p]["kind"] != "door": return false
+	if not opened:
+		for cell in furniture_footprint(p,"door"):
+			if occupied.has(cell): return false
+	if bool(furniture[p]["open"]) != opened:
+		furniture[p]["open"] = opened
+		edit_revision += 1
+	return true
+
+func remove_furniture(p: Vector3i) -> bool:
+	if not furniture.has(p): return false
+	var kind: String = furniture[p]["kind"]
+	for cell in furniture_footprint(p,kind): furniture_cells.erase(cell)
+	furniture.erase(p)
+	edit_revision += 1
+	return true
+
 func set_block(p: Vector3i, block: int) -> bool:
 	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.OAK_PLANK: return false
+	if block != Block.AIR and furniture_cells.has(p): return false
+	if block == Block.AIR and furniture_support(p): return false
 	if not edits.has(p) or int(edits[p]) != block:
 		edit_revision += 1
 	edits[p] = block
@@ -134,7 +201,7 @@ func find_spawn() -> Vector3i:
 				if biome != Biome.GRASSLAND and biome != Biome.FOREST: continue
 				var y := surface_at(x,z)
 				var p := Vector3i(x,y,z)
-				if block_at(p) != Block.GRASS or block_at(p+Vector3i.UP) != Block.AIR or block_at(p+Vector3i.UP*2) != Block.AIR: continue
+				if block_at(p) != Block.GRASS or block_at(p+Vector3i.UP) != Block.AIR or block_at(p+Vector3i.UP*2) != Block.AIR or furniture_blocks(p+Vector3i.UP) or furniture_blocks(p+Vector3i.UP*2): continue
 				var flat := true
 				for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 					if absi(surface_at(x+d.x,z+d.y)-y)>1: flat = false
