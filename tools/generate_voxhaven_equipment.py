@@ -106,6 +106,7 @@ vertex=nodes.new('ShaderNodeVertexColor')
 vertex.layer_name='Color'
 material.node_tree.links.new(vertex.outputs['Color'], nodes.get('Principled BSDF').inputs['Base Color'])
 nodes.get('Principled BSDF').inputs['Roughness'].default_value=0.85
-for tier, colors in TIERS.items():
-    for family in ('pickaxe','axe','mallet'):
-        add_tool(tier, family, *colors)
+if __name__ == '__main__':
+    for tier, colors in TIERS.items():
+        for family in ('pickaxe','axe','mallet'):
+            add_tool(tier, family, *colors)
