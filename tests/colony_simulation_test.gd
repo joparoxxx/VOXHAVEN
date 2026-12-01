@@ -4,6 +4,7 @@ const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
+const Balance = preload("res://colony/needs_balance.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -49,7 +50,11 @@ func _initialize() -> void:
 		printerr("FAIL: rest, health, interruption or needs persistence")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming, water and rest passed")
+	if not _balance_test():
+		printerr("FAIL: sustained colony supply balance or recovery margin")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming, water, rest and balance passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -236,4 +241,68 @@ func _rest_test() -> bool:
 	for tick in range(100): colony.advance(Colony.STEP)
 	ok = ok and c.stamina >= 85.0 and c.health == 80.0
 	DirAccess.remove_absolute(path)
+	return ok
+
+# Run real fixed-step jobs, not a mathematical supply-only model. Start
+# low on supplies with three living workers and remove an idle worker
+# for the second window, without changing production roles.
+func _balance_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,9):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var plot := Vector3i(3,49,0)
+	var shore := Vector3i(-3,50,0)
+	world.set_block(plot,World.Block.DIRT)
+	world.set_block(Vector3i(-4,50,0),World.Block.WATER)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.farm.terrain = world
+	colony.water.terrain = world
+	colony.enable_recovery(true)
+	colony.set_role(1,"Farmer")
+	colony.set_role(2,"Hauler")
+	colony.set_role(3,"Builder")
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].position = Vector3i(0,50,-1)
+	colony.logistics.inventory[Resources.FOOD] = 1
+	colony.logistics.inventory[Resources.DRINKING_WATER] = 1
+	var ok: bool = colony.farm.designate(plot) and colony.water.designate(shore)
+	var delivered := {Resources.FOOD:0,Resources.DRINKING_WATER:0}
+	colony.logistics.delivered.connect(func(item: int, count: int) -> void:
+		if delivered.has(item): delivered[item] += count
+	)
+	var peak_food := 0.0
+	var peak_water := 0.0
+	var first_warning := -1.0
+	var max_food := 0
+	var max_water := 0
+	var ticks := int(Balance.BENCHMARK_SECONDS/Colony.STEP)
+	for tick in range(ticks+480):
+		if tick == ticks: colony.colonists[2].health = 0.0
+		colony.advance(Colony.STEP)
+		for c in colony.colonists:
+			if c.health <= 0.0: continue
+			ok = ok and colony.active_job_count(c.id) <= 1 and c.health == 100.0
+			peak_food = maxf(peak_food,c.hunger)
+			peak_water = maxf(peak_water,c.thirst)
+			if first_warning < 0.0 and (c.hunger >= Balance.WARNING or c.thirst >= Balance.WARNING): first_warning = colony.elapsed
+		max_food = maxi(max_food,colony.logistics.supply_units(Resources.FOOD))
+		max_water = maxi(max_water,colony.logistics.supply_units(Resources.DRINKING_WATER))
+		if tick+1 == ticks:
+			print("Balance 600s: delivered=",delivered," stored=",colony.logistics.inventory," consumed food=",1+int(delivered[Resources.FOOD])-int(colony.logistics.inventory.get(Resources.FOOD,0))," water=",1+int(delivered[Resources.DRINKING_WATER])-int(colony.logistics.inventory.get(Resources.DRINKING_WATER,0))," peak needs=",peak_food,"/",peak_water," first warning=",first_warning)
+			ok = ok and int(delivered[Resources.FOOD]) >= 3 and int(delivered[Resources.DRINKING_WATER]) >= 6
+			ok = ok and peak_food < Balance.WARNING and peak_water < Balance.WARNING
+	ok = ok and colony.living_workers() == 2 and peak_food < Balance.WARNING and peak_water < Balance.WARNING
+	ok = ok and max_food <= Balance.FOOD_TARGET and max_water <= Balance.WATER_TARGET
+	print("Balance 720s: delivered=",delivered," stored=",colony.logistics.inventory," peak needs=",peak_food,"/",peak_water," max physical food/water=",max_food,"/",max_water," first warning=",first_warning)
+	# An unavailable producer is a nonlethal shortage, not magic regeneration.
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Builder")
+	colony.logistics.inventory.clear()
+	var worker = colony.colonists[0]
+	worker.hunger = 100.0
+	worker.thirst = 100.0
+	for tick in range(40): colony.advance(Colony.STEP)
+	ok = ok and worker.health == 100.0 and colony.logistics.inventory.is_empty()
 	return ok

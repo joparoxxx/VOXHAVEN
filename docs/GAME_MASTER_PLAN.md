@@ -43,16 +43,16 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-03 CI PASS ccfb828; rest/needs source pending | Device QA, equipment visuals/progression, later systems pending |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-04 CI PASS 2ced81a; balance source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.7 / 4N-04. House, equipment, hardness, recovery, farm and shoreline water full CI PASS on `ccfb828`. Rest/health and stable-ID needs persistence source pending CI; balance, medical care, crop/sleep visuals and device QA remain open.
+**Current position:** Phase 4.7 / 4N-05. House, equipment, recovery, farming, water and rest/needs persistence full CI PASS on `2ced81a`. Supply targets, physical counting, low-stock priority/feedback and sustained benchmark source pending CI. Medical care, sleep/crop visuals and physical QA remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46592141846](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46592141846) PASS on `ccfb828`, including water. Rest/health and persistence pending CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46594602109](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46594602109) PASS on `2ced81a`, including bed recovery and persistence. Survival balance source pending CI.
 
-- Latest established full Godot CI PASS on ccfb828. Verify bed/ground rest, interruption/resume, health and needs persistence; then 4N-05 supply/needs balance. Permanent loss remains unapproved.
+- Latest established full Godot CI PASS on 2ced81a. Verify survival balance and record actual benchmark results before 4D-01 world clock. Permanent loss remains unapproved.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -145,7 +145,7 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4L-03 (4.4) | Partial / prior CI PASS: incoming claims, split pickup, tracked Wood delivery, bounded two-order construction batches | Narrow passage handoff, multiple destinations, device QA |
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
-| 4.7 / 4N | Recovery, farming and water CI PASS ccfb828; rest/health and needs persistence pending CI | Balance, medical care, crop/sleep visuals and device QA |
+| 4.7 / 4N | Recovery through rest/persistence CI PASS 2ced81a; balance source pending CI | Measured benchmark, medical care, crop/sleep visuals, procedural and device QA |
 | 4.8 / 4D | Pending clock/day-night; existing simulation speed and elapsed ticks are foundations | Persisted day/time, lighting and schedules |
 | 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
@@ -219,8 +219,8 @@ Exit: correct tool enables work, wrong/missing tool gives actionable reason, upg
 - [ ] **4N-01 Recovery first:** [automated baseline PASS 945f9bd] starter food/water, depot recovery, warnings, nonlethal grace and migration. Renewable water, balance and device acceptance remain pending.
 - [ ] **4N-02 Farm zone:** [automated baseline PASS c3527c2] Farmer, reusable seed plots, growth, harvesting, hauling and persistence. Crop models, seed production/irrigation and device QA pending.
 - [ ] **4N-03 Water loop:** [automated baseline PASS ccfb828] dry shoreline, capacity/filter, ordinary cargo, target 18, source invalidation, persistence and consumption. Container visuals/device QA open.
-- [ ] **4N-04 Rest and health:** [PARTIAL source / CI pending] reachable adjacent bed or ground rest, bounded stamina/health recovery, non-logistics exhaustion interruption and resume, optional stable-ID needs rows with nonlethal clamp. Medical supplies, sleep visuals and device acceptance pending.
-- [ ] **4N-05 Balance:** simulate starting three colonists at 1×, travel/wait/haul time, low resources and one unavailable worker. Record net food/water per day, time to warning, recovery margin and achievable player response. Centralize provisional tuning; no unavoidable starvation on safe starting seed.
+- [ ] **4N-04 Rest and health:** [automated baseline PASS 2ced81a] bed/ground recovery, bounded health, work interruption/resume and optional needs save. Medical supplies, sleep visuals and device QA open.
+- [ ] **4N-05 Balance:** [source / CI pending] centralized rates and targets; exact physical stock, bounded harvest, low-water priority, reserve estimate and early alerts. Actual 600s three-worker +120s two-worker test logs pending; procedural and device balance remain open. No lethal starvation.
 
 Exit: gathering/farming and water supply sustain a small colony; need interrupts return work safely; storage/consumption ledger reconciles; warning and recovery tests pass.
 

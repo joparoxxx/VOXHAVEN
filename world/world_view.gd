@@ -19,6 +19,8 @@ const FurnitureVisuals = preload("res://world/props_visual_library.gd")
 const ArchitectureVisuals = preload("res://world/architecture_visual_library.gd")
 const HOUSE_SHELL := 1001
 const FarmJobs = preload("res://colony/farm_jobs.gd")
+const Balance = preload("res://colony/needs_balance.gd")
+const Needs = preload("res://colony/needs_recovery.gd")
 var farm_markers: Dictionary = {}
 const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
@@ -503,10 +505,14 @@ func _refresh_management() -> void:
 		"Needs & health", "Events & alerts":
 			var lines := PackedStringArray()
 			lines.append("Food: %d | Drinking water: %d | Shores: %d / %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER),colony.water.sites.size(),WaterJobs.MAX_SITES])
-			if logistics.available_units(ResourceTypes.FOOD) == 0 or logistics.available_units(ResourceTypes.DRINKING_WATER) == 0:
+			var living := colony.living_workers()
+			var food_seconds := Balance.reserve_seconds(logistics.available_units(ResourceTypes.FOOD),living,Needs.MEAL_RELIEF,Balance.HUNGER_PER_SECOND)
+			var water_seconds := Balance.reserve_seconds(logistics.available_units(ResourceTypes.DRINKING_WATER),living,Needs.DRINK_RELIEF,Balance.THIRST_PER_SECOND)
+			lines.append("Stock reserve (average): food %.1f min | water %.1f min at 1x" % [food_seconds/60.0,water_seconds/60.0])
+			if living > 0 and (logistics.available_units(ResourceTypes.FOOD) < living*Balance.LOW_PER_WORKER or logistics.available_units(ResourceTypes.DRINKING_WATER) < living*Balance.LOW_PER_WORKER):
 				lines.append("Food or water low/exhausted. Assign Farmer/Hauler, farm plots and dry shoreline collection sites. Starvation damage is paused.")
 			for worker in colony.colonists:
-				if worker.health <= 25.0 or worker.stamina <= 25.0 or worker.hunger >= 75.0 or worker.thirst >= 75.0:
+				if worker.health <= 25.0 or worker.stamina <= 25.0 or worker.hunger >= Balance.WARNING or worker.thirst >= Balance.WARNING:
 					lines.append("%s — HP %d | Energy %d | Hunger %d | Thirst %d" % [worker.display_name, int(worker.health), int(worker.stamina), int(worker.hunger), int(worker.thirst)])
 			result = "\n".join(lines) if not lines.is_empty() else "No colonists currently at urgent wellbeing thresholds."
 		"Farming & animals":

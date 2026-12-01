@@ -144,6 +144,17 @@ func unhauled_units() -> int:
    result += int(item.get("count", 0))
  return result
 
+# Count physical resources exactly once. Incoming reservations for a drop
+# are not another item; carried stacks have already left the drop registry.
+func supply_units(item: int) -> int:
+ var total := int(inventory.get(item,0))
+ for entry in carried.values():
+  if int(entry["block"]) == item: total += int(entry["count"])
+ if mining != null:
+  for entry in mining.drops.values():
+   if int(entry["block"]) == item: total += int(entry["count"])
+ return total
+
 func has_job(worker: int) -> bool:
  return assignments.has(worker) or carried.has(worker) or blueprint_assignments.has(worker)
 

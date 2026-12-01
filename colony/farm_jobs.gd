@@ -5,6 +5,7 @@ const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const Balance = preload("res://colony/needs_balance.gd")
 const MAX_PLOTS := 8
 const GROW_SECONDS := 30.0
 const WORK_SECONDS := 0.5
@@ -72,13 +73,17 @@ func tick(seconds: float) -> void:
 				row["stage"] = RIPE
 				changed.emit(p)
 
-func reserve(c: Colonist) -> bool:
+func harvest_allowed(logistics) -> bool:
+	return logistics.accepts(Resources.FOOD) and logistics.free_units() >= FOOD_YIELD and logistics.supply_units(Resources.FOOD)+FOOD_YIELD <= Balance.FOOD_TARGET
+
+func reserve(c: Colonist, logistics = null) -> bool:
 	if c.job_role != "Farmer" or has_assignment(c.id) or terrain == null: return false
 	var occupied := {}
 	for worker in workers:
 		if worker.id != c.id and worker.health > 0.0: occupied[worker.position] = true
 	# MAX_PLOTS bounds all candidate route searches; ripe crops take priority.
 	for wanted in [RIPE,PREPARED,QUEUED]:
+		if wanted == RIPE and logistics != null and not harvest_allowed(logistics): continue
 		for p in plots:
 			if int(plots[p]["stage"]) != wanted or claims.has(p) or not valid_site(p): continue
 			var stand: Vector3i = p+Vector3i.UP
@@ -111,6 +116,10 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 	c.work_progress += seconds
 	if c.work_progress < WORK_SECONDS: return true
 	if stage == RIPE:
+		if not harvest_allowed(logistics):
+			release(c.id)
+			c.activity = "Harvest waiting: stock target or capacity"
+			return false
 		# A full or incompatible drop registry leaves the ripe crop intact.
 		if not logistics.add_drop(p+Vector3i.UP,Resources.FOOD,FOOD_YIELD):
 			release(c.id)

@@ -4,8 +4,9 @@ const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const Balance = preload("res://colony/needs_balance.gd")
 const MAX_SITES := 4
-const TARGET_STOCK := 18
+const TARGET_STOCK := Balance.WATER_TARGET
 const BATCH := 3
 const WORK_SECONDS := 1.0
 signal changed(p: Vector3i)
@@ -65,12 +66,7 @@ func tick() -> void:
 # trigger unlimited production. Only scanned at throttled job selection/work.
 func wanted_units(logistics) -> int:
 	if not logistics.accepts(Resources.DRINKING_WATER): return 0
-	var total: int = int(logistics.inventory.get(Resources.DRINKING_WATER,0))
-	for entry in logistics.delivery_claims.values():
-		if int(entry["block"]) == Resources.DRINKING_WATER: total += int(entry["count"])
-	if logistics.mining != null:
-		for entry in logistics.mining.drops.values():
-			if int(entry["block"]) == Resources.DRINKING_WATER: total += int(entry["count"])
+	var total: int = logistics.supply_units(Resources.DRINKING_WATER)
 	return mini(BATCH,mini(logistics.free_units(),maxi(0,TARGET_STOCK-total)))
 
 func reserve(c: Colonist, logistics) -> bool:

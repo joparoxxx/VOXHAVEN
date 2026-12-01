@@ -3,8 +3,9 @@ extends RefCounted
 const Resources = preload("res://colony/resource_types.gd")
 const Nav = preload("res://colony/navigation.gd")
 const World = preload("res://world/voxel_world.gd")
-const START_FOOD := 12
-const START_WATER := 18
+const Balance = preload("res://colony/needs_balance.gd")
+const START_FOOD := Balance.FOOD_TARGET
+const START_WATER := Balance.WATER_TARGET
 const MEAL_THRESHOLD := 55.0
 const DRINK_THRESHOLD := 55.0
 const MEAL_RELIEF := 45.0

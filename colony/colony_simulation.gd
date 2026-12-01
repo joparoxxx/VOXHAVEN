@@ -2,6 +2,7 @@ extends RefCounted
 const Colonist = preload("res://colony/colonist_state.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
+const Balance = preload("res://colony/needs_balance.gd")
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const WaterJobs = preload("res://colony/water_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
@@ -177,6 +178,12 @@ func _try_rest(c: Colonist) -> bool:
 	return true
 
 # Stable worker IDs and optional v1 data; paths/claims are rebuilt on load.
+func living_workers() -> int:
+	var total := 0
+	for c in colonists:
+		if c.health > 0.0: total += 1
+	return total
+
 func worker_needs() -> Dictionary:
 	var result := {}
 	for c in colonists:
@@ -503,10 +510,14 @@ func execute(c: Colonist) -> void:
 					c.activity = "Going to dig"
 					return
 			"Farmer":
-				if farm.reserve(c):
+				if farm.reserve(c,logistics):
 					c.activity = "Going to farm"
 					return
 			"Hauler":
+				# Low water gets a bounded priority before ordinary cargo; existing jobs finish first.
+				if not water.sites.is_empty() and logistics.available_units(Resources.DRINKING_WATER) < living_workers()*Balance.LOW_PER_WORKER and water.reserve(c,logistics):
+					c.activity = "Going to collect water"
+					return
 				if logistics.reserve_blueprint(c) or logistics.reserve(c):
 					return
 				if water.reserve(c,logistics):
