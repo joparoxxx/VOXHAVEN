@@ -35,6 +35,29 @@ var bag_rank := 0
 var activity := "Idle"
 var resting := false
 var next_decision := 0.0
+const MAX_WORK_RADIUS := 32
+var work_zone_center := Vector2i.ZERO
+var work_zone_radius := 0 # zero = unrestricted; X/Z square, not movement barrier
+
+func allows_work_at(p: Vector3i) -> bool:
+	return work_zone_radius == 0 or (absi(p.x-work_zone_center.x) <= work_zone_radius and absi(p.z-work_zone_center.y) <= work_zone_radius)
+
+func set_work_zone(center: Vector2i, radius: int) -> void:
+	work_zone_center = center
+	work_zone_radius = clampi(radius,0,MAX_WORK_RADIUS)
+
+func work_settings() -> Dictionary:
+	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius]}
+
+func restore_work_settings(data: Dictionary) -> void:
+	set_work_zone(Vector2i.ZERO,0)
+	var row = data.get("zone",[])
+	if not row is Array or row.size() != 3: return
+	for value in row:
+		if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)) or absf(float(value)) > 1000000.0: return
+	if int(row[2]) < 0 or int(row[2]) > MAX_WORK_RADIUS: return
+	set_work_zone(Vector2i(int(row[0]),int(row[1])),int(row[2]))
+
 
 func hauling_capacity() -> int:
 	return BAG_BASE_CAPACITY + 2 * bag_rank
