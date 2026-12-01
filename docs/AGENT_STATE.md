@@ -1,6 +1,7 @@
 # VOXHAVEN agent checkpoint
 
 ## 2026-12-01 — bounded remote block placement
+- Prior run 46643815165 FAILED in mining_refinement_test: two occupied restore assertions reused a just-cancelled excavation whose protected floor intentionally rejects stale saved jobs. Commit d4acafb separates stale cancelled order rejection from explicitly authorized occupied restoration; combined validation triggered by this failed-run repair, result not yet verified.
 - Owner-requested terrain building reach: maximum horizontal Manhattan distance 4 blocks and vertical offset 4 blocks, from a safe stand outside the target footprint. Existing adjacent work remains available; extended reach checks an open sampled voxel corridor, disallows directly overhead placement and revalidates at completion. Builder and Hauler share one bounded 256-cell work-stand search, with Builders preferring clear stands; furniture retains adjacent access. Support, occupancy, material claims and delivery requirements remain enforced. New regression covers stationary four-block placement, out-of-range, obstructed reach after reservation, and raised supported targets. This is a provisional reach value, not unlimited remote placement. No new Godot run for these incremental commits; physical Android NOT RUN. Prior run 46643815165 does not cover this change.
 - Source commits 6df27fe, 949ced4, 7edf216; regression 39facce. P0 mining/building gate remains active.
 
