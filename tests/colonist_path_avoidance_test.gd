@@ -59,6 +59,13 @@ func _initialize() -> void:
 		if miner.position == stand:
 			break
 	_check(miner.position == stand and idle_blocker.mining.has_assignment(miner.id),"stationary blocker is avoided without losing the mining reservation")
+	# In a head-on bottleneck, a worker may need to step aside before the
+	# original goal becomes reachable past the other worker.
+	var start := Vector3i(1,50,0)
+	var other := Vector3i(2,50,0)
+	var finish := Vector3i(4,50,0)
+	var passing := Nav.passing_route(world,start,finish,{other:true},[start,Vector3i(0,50,0)])
+	_check(not passing.is_empty() and passing[0] != other and passing[0] != start and passing[-1] == finish,"narrow passage retreat resumes the original destination")
 	for x in range(5):
 		world.set_block(Vector3i(x,49,1),World.Block.AIR)
 	var no_detour := Colony.new()

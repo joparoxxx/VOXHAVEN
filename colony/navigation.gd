@@ -115,3 +115,36 @@ static func clearance_step(world: World, start: Vector3i, targets: Dictionary, o
 			if queue.size() >= 96:
 				break
 	return null
+
+## Briefly step aside in a narrow passage, then resume the original destination.
+## Do not choose a stopping cell on the other worker's planned route.
+static func passing_route(world: World, start: Vector3i, goal: Vector3i, occupied: Dictionary, other_route: Array) -> Array[Vector3i]:
+	var empty: Array[Vector3i] = []
+	var queue: Array[Vector3i] = [start]
+	var parent := {}
+	var visited := {start:true}
+	var cursor := 0
+	while cursor < queue.size() and cursor < 96:
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if p != start and not other_route.has(p):
+			var onward := route(world,p,goal)
+			if not onward.is_empty() or p == goal:
+				var retreat: Array[Vector3i] = []
+				var cell := p
+				while cell != start:
+					retreat.push_front(cell)
+					cell = parent[cell]
+				retreat.append_array(onward)
+				return retreat
+		for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+direction+Vector3i.UP*dy
+				if visited.has(q) or occupied.has(q) or not standable(world,q): continue
+				if dy == 1 and (world.block_at(p+Vector3i.UP*2) != World.Block.AIR or world.furniture_blocks(p+Vector3i.UP*2)): continue
+				visited[q] = true
+				parent[q] = p
+				queue.append(q)
+				if queue.size() >= 96: break
+			if queue.size() >= 96: break
+	return empty

@@ -243,6 +243,8 @@ func execute(c: Colonist) -> void:
 						if worker != c and worker.health > 0.0:
 							occupied[worker.position] = true
 					var alternative: Array[Vector3i] = Nav.route(terrain,c.position,c.route[-1],occupied)
+					if alternative.is_empty() and not other.route.is_empty() and other.route[0] == c.position:
+						alternative = Nav.passing_route(terrain,c.position,c.route[-1],occupied,other.route)
 					if not alternative.is_empty():
 						c.route = alternative
 						c.path_wait = 0.0
