@@ -3,6 +3,10 @@ const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Nav = preload("res://colony/navigation.gd")
 
+class FlatWorld extends "res://world/voxel_world.gd":
+	func _init() -> void: super(731)
+	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
+
 var failures := 0
 func _initialize() -> void:
 	var world := World.new(731)
@@ -82,8 +86,43 @@ func _initialize() -> void:
 	stuck.route = Nav.route(world,stuck.position,stand)
 	no_detour.advance(Colony.STEP * 3)
 	_check(not no_detour.mining.has_assignment(stuck.id) and no_detour.mining.designations.has(target) and stuck.position != no_detour.colonists[1].position,"no detour releases reservation but keeps the mining order")
+	_staircase_handoff()
 	print("Colonist path avoidance: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
+
+# Single-width staircase with a refuge only at its lower end. The higher
+# ID worker must wait in the refuge, then resume the original destination.
+func _staircase_handoff() -> void:
+	var world := FlatWorld.new()
+	for x in range(-2,1):
+		world.set_block(Vector3i(x,49,0),World.Block.STONE)
+	world.set_block(Vector3i(0,49,1),World.Block.STONE)
+	world.set_block(Vector3i(1,50,0),World.Block.STONE)
+	world.set_block(Vector3i(2,51,0),World.Block.STONE)
+	world.set_block(Vector3i(3,51,0),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	var descending = colony.colonists[0]
+	var ascending = colony.colonists[1]
+	colony.colonists[2].health = 0.0
+	descending.job_role = "Hauler"
+	ascending.job_role = "Builder"
+	descending.position = Vector3i(1,51,0)
+	ascending.position = Vector3i(0,50,0)
+	var low_goal := Vector3i(-2,50,0)
+	var high_goal := Vector3i(3,52,0)
+	descending.route = Nav.route(world,descending.position,low_goal)
+	ascending.route = Nav.route(world,ascending.position,high_goal)
+	var refuge_used := false
+	var overlap := false
+	for tick in range(32):
+		colony.advance(Colony.STEP)
+		refuge_used = refuge_used or ascending.position == Vector3i(0,50,1)
+		overlap = overlap or descending.position == ascending.position
+		if descending.position == low_goal and ascending.position == high_goal: break
+	_check(refuge_used and not overlap and descending.position == low_goal and ascending.position == high_goal,
+		"single-width stairs negotiate a refuge and both workers finish their routes")
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:
