@@ -156,7 +156,7 @@ func can_reach_site(stand: Vector3i, p: Vector3i, block: int) -> bool:
 	if stand in footprint or stand+Vector3i.UP in footprint: return false
 	if horizontal == 1 and absi(delta.y) <= 1: return true
 	if block in [DOOR_JOB,BED_JOB]: return false
-	if horizontal > BUILD_REACH_HORIZONTAL or absi(delta.y) > BUILD_REACH_VERTICAL: return false
+	if horizontal == 0 or horizontal > BUILD_REACH_HORIZONTAL or absi(delta.y) > BUILD_REACH_VERTICAL: return false
 	# Check the open reach corridor, excluding the target itself.
 	var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
 	var endpoint := Vector3(p)+Vector3.ONE*0.5
