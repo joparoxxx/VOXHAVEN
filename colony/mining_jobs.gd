@@ -29,6 +29,8 @@ var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
 var clearance_targets: Dictionary = {}
 var excavation_columns: Dictionary = {} # live planner bounds; not persisted separately
+# Last player-authorized bottom per column; survives completion and save/load.
+var manual_bottoms: Dictionary = {}
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
  if not Resources.is_valid(item_id):
@@ -64,6 +66,7 @@ func reset() -> void:
  scan_cursor = 0
  clearance_targets.clear()
  excavation_columns = {}
+ manual_bottoms.clear()
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -93,8 +96,19 @@ func is_worker_above(p: Vector3i) -> bool:
 func is_protected(p: Vector3i) -> bool:
  return is_worker_above(p) or is_tree_above(p) or (terrain != null and terrain.furniture_support(p))
 
+func below_manual_limit(p: Vector3i) -> bool:
+ var key := Vector2i(p.x,p.z)
+ return manual_bottoms.has(key) and p.y < int(manual_bottoms[key])
+
+func authorize_column(key: Vector2i, bottom: int) -> void:
+ manual_bottoms[key] = bottom
+ # Remove previously queued deeper orders, including reserved jobs.
+ for target in designations.keys():
+  if target.x == key.x and target.z == key.y and target.y < bottom:
+   cancel(target)
+
 func designate(p: Vector3i) -> bool:
- if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p):
+ if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p) or below_manual_limit(p):
   return false
  if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
   return false
@@ -205,6 +219,9 @@ func reserve(c: Colonist) -> bool:
   # Advance the next search even when the current candidate is unreachable.
   var next_cursor := (index + 1) % keys.size()
   var p: Vector3i = key
+  if below_manual_limit(p):
+   cancel(p)
+   continue
   if int(designations[p]) != 0:
    continue
   if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
@@ -271,6 +288,9 @@ func complete(c: Colonist) -> bool:
  if terrain == null or not assignments.has(c.id):
   return false
  var p: Vector3i = assignments[c.id]
+ if below_manual_limit(p):
+  cancel(p)
+  return false
  if not designations.has(p) or c.position != work_positions[c.id] or not Nav.standable(terrain, c.position):
   release(c.id)
   return false
