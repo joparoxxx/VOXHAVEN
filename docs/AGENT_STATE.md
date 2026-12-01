@@ -2,7 +2,7 @@
 
 ## 2026-12-01 — selection-first area work
 - Primary work button is Select; after both corners, contextual Mine Area / Place Area, material, separate depth and build height appear. Area fill is bounded to available 64 build orders, uses a first-corner horizontal plane and support-gated stacked block orders; invalid cells are skipped and reported. Existing advanced actions and camera gestures retained. More detail in docs/SELECTION_CONTROLS.md.
-- Added controls and builder regressions; Godot CI pending; actual Android touch/layout NOT RUN. No APK or new model assets.
+- Controls, selection and builder regressions and full Godot CI PASS on acda8d5, run 46634312593; actual Android touch/layout NOT RUN. No APK or new model assets.
 
 ## 2026-12-01 — Haven Beacon first gameplay slice
 - Owner requested a beacon-like colony structure. Initial source: one player-designated beacon for 4 Dressed Stone and 2 Copper Ingots; remove returns those materials. Within horizontal radius 8 and vertical range 8, mining/chopping/building work duration multiplier 0.5; existing fixed simulation tick still quantizes timing. Procedural non-colliding beam, no new GLB. Coordinates persisted in optional v1 beacon field. Not a copy of third-party art; no tiered bases or selectable effects.
