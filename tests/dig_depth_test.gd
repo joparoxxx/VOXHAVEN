@@ -137,6 +137,7 @@ func _initialize() -> void:
  var deep_ok := _check_exact_stop()
  var actual_deep_ok := _check_deep_area()
  var fair_ok := _check_fair_rotation()
+ var sequence_ok := _check_tunnel_controls()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
@@ -209,8 +210,46 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok and actual_deep_ok and fair_ok
+ ok = ok and deep_ok and actual_deep_ok and fair_ok and sequence_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
+
+func _check_tunnel_controls() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(3):
+  for y in range(48,52): world.set_block(Vector3i(x,y,0),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ var bounds := {}
+ for x in range(3): bounds[Vector2i(x,0)] = {"top":51,"bottom":50,"stage":x}
+ var head := Vector3i(0,51,0)
+ var next := Vector3i(1,51,0)
+ var ok: bool = colony.dig.request_bounds(bounds) == 3 and colony.mining.designations.has(head) and not colony.mining.designations.has(next)
+ ok = ok and colony.dig.set_column_state([Vector2i.ZERO],"pause") == 1
+ ok = ok and not colony.mining.designations.has(head) and not colony.mining.designations.has(next)
+ colony.dig.set_column_state([Vector2i.ZERO],"high")
+ var copy := Colony.new()
+ copy.initialize(Vector3i(-1,50,0))
+ copy.terrain = world
+ copy.mining.terrain = world
+ copy.dig.terrain = world
+ copy.dig.restore(colony.dig.snapshot())
+ ok = ok and copy.dig.paused_columns.has(Vector2i.ZERO) and copy.dig.priority_columns.has(Vector2i.ZERO)
+ copy.dig.set_column_state([Vector2i.ZERO],"resume")
+ ok = ok and copy.mining.designations.has(head) and not copy.mining.designations.has(next)
+ copy.mining.cancel(head)
+ world.set_block(head,World.Block.AIR)
+ copy.dig.schedule()
+ var foot := head+Vector3i.DOWN
+ ok = ok and copy.mining.designations.has(foot) and not copy.mining.designations.has(next)
+ copy.mining.cancel(foot)
+ world.set_block(foot,World.Block.AIR)
+ copy.dig.schedule()
+ ok = ok and copy.mining.designations.has(next) and copy.dig.remaining_blocks() == 4
+ if not ok: printerr("FAIL: staged tunnel and persisted order controls")
+ return ok
