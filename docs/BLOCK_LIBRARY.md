@@ -39,9 +39,9 @@ This is separate from BL1–BL5 gameplay expansion. Completion here means the de
 | BL-R7 architecture and props | Complete (automated visual scope) | 160 architecture + 150 props; library-only except stockpile crate |
 | BL-R8 mobile optimization | Implemented / device gate open | 380 → 270 tree nodes in deterministic test; shared atlas, 19 lazy templates, HUD counters; no measured Android FPS gain |
 | BL-R9 integration audit | Complete (automated visual scope) | Godot CI 46332779065, c208616; manifest and runtime audit |
-| BL-R10 Android QA | Prior APK PASS / device gate open | 6002621 APK run 46357699568 PASS; 8d5a320 wooden voxel CI PASS, newer export and physical device NOT RUN |
+| BL-R10 Android QA | Prior APK PASS / latest runtime FAIL / device gate open | dd55236 APK 46551120058 PASS; b675fd4 last full Godot PASS; 2d605ad house integration FAIL; device NOT RUN |
 
-**QA artifact:** [voxhaven-android-debug](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46333766427/artifacts/15339231592), commit 0e3572ca890d58e962f0a76b0d535fdd7dcd036d, APK 60,082,517 bytes, SHA-256 `a06e8735415cbc5469b81f813937f537f90099eac8f4aca3b5c6f66d92945bf2`. CI verified ZIP integrity, signature, package com.urfavxbf.voxhaven and ARM64-only native libraries. Artifact expires 2026-12-07. This is the historical baseline APK. Latest [6002621 debug APK artifact](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired, export PASS; exact hash/size not independently inspected. Predates 8d5a320 wooden voxel foundation (pinned CI PASS).
+**QA artifact:** Latest [dd55236 debug APK artifact](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification PASS. Predates newer house and furniture changes. Earlier APKs are historical baselines. Latest house CI fails, so do not claim it is exported or device-tested.
 
 **Remaining gates:** device install/upgrade without deleting saved data, touch/layout and visual checks, old save and fresh world via New World (Backup), stable frame-time profiling, license/provenance review. No new GLB approval or release authorization is implied.
 

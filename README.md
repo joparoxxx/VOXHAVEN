@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Autonomous gathering, editable profiles, debugging sandbox, dirt construction and single-depot logistics are implemented. Wood placement through Hauler delivery and Builder work is locally tested; device verification remains pending. Prior gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Pinned Godot CI for `a0a9025` passed in run 46457899181. Pinned CI for the wood delivery flow passed in run 46463209086; Progress follow-up `a533037` passed run 46465115931. Android debug export `e380c7b` passed run 46466925906; physical install, upgrade, controls and FPS: NOT RUN.
+> **Development preview — not a finished game.** Dirt/Wood construction, tracked delivery and the colony management interface are implemented prototypes. Audit 2026-12-01: source `3330a25`, latest runtime `2d605ad`. [Latest Godot validation 46573765507](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46573765507) FAIL: house integration test stalls at 43/62 components; Hauler and Builder both yield on narrow staircase, 32 Wood remains. Furniture unit test passes but subsequent suite steps are not verified for this revision. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification passed. APK includes wooden construction, redesigned HUD and colony management shell, but predates subsequent preview/house/furniture changes. Physical device, newest-runtime APK: NOT RUN.
 
 ## Frontier UI V1
 
@@ -36,6 +36,10 @@ Tools → Storage Settings shows stored, incoming and free units. The single dep
 
 OAK_PLANK (terrain ID 11) is persisted separately from Wood item 100. The existing oak texture is reused in padded atlas slot 84; demolition returns 2 Wood and preserves the block if the drop registry is full. Pinned Godot 4.5.1 CI PASS on `8d5a320` for the voxel foundation. The newer Place selector, Hauler delivery and Builder construction passed pinned Godot 4.5.1 CI on `b8193ac`; device validation remains pending.
 
+## Colony management and construction
+
+The redesigned Frontier HUD separates the summary from contextual work controls. Colony opens a 17-section management modal with real inventory, population, jobs, storage and needs summaries; unavailable gameplay actions are marked Planned. Wood placement uses two-tap confirmation, site/access feedback, queued order inspection, Hauler delivery and persistent Builder progress. The 4×4 60-component house shell (120 Wood) passed prior CI. The newer 62-component door/bed variant (124 Wood) fails integration at 43/62 due to staircase traffic; the house is not yet complete. See [Colony management](docs/UI_COLONY_MANAGEMENT.md) and [Frontier HUD](docs/UI_FRONTIER_HUD.md).
+
 ## Current development branch
 
 **Active implementation:** [`game/colony-foundation`](https://github.com/joparoxxx/VOXHAVEN/tree/game/colony-foundation)
@@ -62,7 +66,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-11-30, source `b65cdaf`; runtime `8d5a320`.
+Audit: 2026-12-01, source `3330a25`; runtime `2d605ad`; last full CI PASS `b675fd4`.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -71,17 +75,17 @@ Audit: 2026-11-30, source `b65cdaf`; runtime `8d5a320`.
 | 4.2 | Autonomous mining and woodcutting | Implemented baseline / bounded nearby ore/tree discovery and CI PASS; long-range targets and device QA open |
 | 4.3 | Resource drops and inventory | Partial / stock claims and conservation CI PASS; full ledger/UI pending |
 | 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
-| 4.5 | Construction and blueprints | Partial / dirt and wood placement prototype; wood delivery and progress CI PASS; device testing pending |
+| 4.5 | Construction and blueprints | Partial / wood delivery/preview and 60-component shell passed earlier CI; 62-component door/bed integration FAIL at 43/62 |
 | 4.6 | Colonist equipment and tools | Pending |
 | 4.7 | Farming, food and drinking | Partial needs prototype; farming, drinking, recovery and full needs persistence pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-**Current position:** Phase 4.5 partial. Dirt and wood placement are implemented as a prototype; remaining lifecycle and device validation remain open. Single-depot storage is verified; multiple zones/full ledger remain open.
+**Current position:** 4B-04 house integration, blocked by narrow staircase pathfinding. Wood construction and colony management UI shell already implemented. Multiple storage zones, broader ledger, device QA remain open.
 
-**Validation gates:** Prior gameplay revision `8d5a320` passed [Godot 4.5.1 validation 46367187417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46367187417), including wooden voxel/save/demolition tests and the full existing regression suite. Prior [46355933180](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46355933180) attempt 2 passed on `8687137` (controls, mining clearance, stock claims, capacity and filters). [Android export 46357699568](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568) PASS on `6002621`; [APK artifact 15349425931](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46357699568/artifacts/15349425931) present/unexpired at audit. This APK predates wooden voxel foundation. Pinned Godot CI for `a0a9025` passed in run 46457899181. Pinned CI for the wood delivery flow passed in run 46463209086; Progress follow-up `a533037` passed run 46465115931. Android debug export `e380c7b` passed run 46466925906; physical install, upgrade, controls and FPS: NOT RUN.
+**Validation gates:** Audit 2026-12-01: source `3330a25`, latest runtime `2d605ad`. [Latest Godot validation 46573765507](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46573765507) FAIL: house integration test stalls at 43/62 components; Hauler and Builder both yield on narrow staircase, 32 Wood remains. Furniture unit test passes but subsequent suite steps are not verified for this revision. Last full PASS: `b675fd4`, [46570407772](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46570407772), including 60-component shell within 4,000 simulation steps. Latest [Android APK run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) PASS on `dd55236`; [artifact 15440378422](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058/artifacts/15440378422) present/unexpired at audit, signature/package/ARM64 verification passed. APK includes wooden construction, redesigned HUD and colony management shell, but predates subsequent preview/house/furniture changes. Physical device, newest-runtime APK: NOT RUN.
 
-**Next actions:** verify wood delivery and placement CI, then complete lifecycle and physical-device validation. Test previous APK on Android; newer wooden-runtime APK remains pending. Preserve saves, 16×16 chunks and streaming policy.
+**Next actions:** Resolve the narrow staircase deadlock: inspect both workers' routes, yield timers and reservations; implement a deterministic passage handoff without teleportation, resource loss, or weakening the 4,000-step test. Verify 62 components, door/bed persistence, entrance/roof access and full pinned CI, then Android QA when requested. Preserve version-1 saves, 16×16 chunks and current streaming policy.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 
