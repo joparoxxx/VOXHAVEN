@@ -42,6 +42,7 @@ func _initialize() -> void:
  ok = ok and _relocated_depot_test()
  ok = ok and _multiple_orders_test()
  ok = ok and _side_build_test()
+ ok = ok and _build_clearance_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -309,4 +310,46 @@ func _side_build_test() -> bool:
  # An isolated floating block is not accepted.
  var isolated := Vector3i(7,55,0)
  ok = ok and colony.builder.placement_issue(isolated,World.Block.OAK_PLANK) == "solid support required"
+ return ok
+
+func _build_clearance_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-2,6):
+  for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.colonists[0].position = Vector3i(-1,50,0)
+ colony.colonists[1].position = Vector3i(-1,50,1)
+ colony.colonists[2].health = 0
+ colony.colonists[0].job_role = "Hauler"
+ colony.colonists[1].job_role = "Builder"
+ var a := Vector3i(2,50,0)
+ var b := Vector3i(3,50,0)
+ var ok: bool = colony.builder.designate(a,World.Block.OAK_PLANK) and colony.builder.designate(b,World.Block.OAK_PLANK)
+ colony.colonists[0].position = a
+ colony.colonists[1].position = b
+ for step in 8: colony.advance(Colony.STEP)
+ ok = ok and colony.colonists[0].position not in [a,b] and colony.colonists[1].position not in [a,b]
+ ok = ok and colony.builder.orders.has(a) and colony.builder.orders.has(b)
+ ok = ok and world.block_at(a) == World.Block.AIR and world.block_at(b) == World.Block.AIR
+ # An isolated idle worker has no safe exit; the queued job remains intact.
+ var isolated := FlatWorld.new()
+ var floor := Vector3i(0,49,0)
+ isolated.set_block(floor,World.Block.STONE)
+ var stuck := Colony.new()
+ stuck.initialize(Vector3i(0,50,0))
+ stuck.terrain = isolated
+ stuck.builder.terrain = isolated
+ stuck.colonists[0].position = Vector3i(0,50,0)
+ stuck.colonists[0].job_role = "Hauler"
+ stuck.colonists[1].health = 0
+ stuck.colonists[2].health = 0
+ var blocked := Vector3i(0,50,0)
+ stuck.builder.orders[blocked] = World.Block.OAK_PLANK
+ for step in 8: stuck.advance(Colony.STEP)
+ ok = ok and stuck.colonists[0].position == blocked and stuck.builder.orders.has(blocked)
  return ok

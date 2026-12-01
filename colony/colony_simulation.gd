@@ -42,6 +42,7 @@ var _fall_no_landing: Dictionary = {}
 var _next_job_search: Dictionary = {}
 var job_search_count := 0
 var _clearance_retry: Dictionary = {}
+var _build_clearance_retry: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Release old transports before clearing their drops and depot stock.
@@ -70,6 +71,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	gravity_probe_count = 0
 	_next_job_search.clear()
 	_clearance_retry.clear()
+	_build_clearance_retry.clear()
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
@@ -99,10 +101,13 @@ func advance(delta: float) -> void:
 			planner_refresh_elapsed = 0.0
 		var targets := _mining_clearance_targets()
 		mining.clearance_targets = targets
+		# One bounded snapshot shared by all workers in this fixed step.
+		var build_targets: Dictionary = {}
+		for p in builder.orders: build_targets[p] = true
 		for colonist in colonists:
 			colonist.tick(STEP)
 			if terrain != null and colonist.health>0.0:
-				if not _settle_unsupported(colonist) and not _clear_mining_floor(colonist,targets):
+				if not _settle_unsupported(colonist) and not _clear_mining_floor(colonist,targets) and not _clear_build_site(colonist,build_targets):
 					execute(colonist)
 			elif colonist.health <= 0.0:
 				mining.release(colonist.id)
@@ -167,6 +172,30 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	c.work_progress = 0.0
 	c.path_wait = 0.0
 	_next_job_search.erase(c.id)
+	c.position = step
+	c.stamina = maxf(0.0,c.stamina-2.0*STEP)
+	c.activity = "Walking"
+	c.remember(c.position)
+	return true
+
+# An idle worker can otherwise stand in the final pending build cell forever.
+# Active jobs and carried resources are left alone; an inaccessible site stays queued.
+func _clear_build_site(c: Colonist, targets: Dictionary) -> bool:
+	if not targets.has(c.position) and not targets.has(c.position+Vector3i.UP):
+		_build_clearance_retry.erase(c.id)
+		return false
+	if active_job_count(c.id) > 0 or not c.route.is_empty(): return false
+	var retry: Dictionary = _build_clearance_retry.get(c.id,{})
+	if retry.get("position") == c.position and retry.get("revision") == terrain.edit_revision and elapsed < float(retry.get("until",0.0)):
+		return false
+	var occupied := {}
+	for other in colonists:
+		if other != c and other.health > 0.0: occupied[other.position] = true
+	var step = Nav.build_clearance_step(terrain,c.position,targets,occupied)
+	if step == null:
+		_build_clearance_retry[c.id] = {"position":c.position,"revision":terrain.edit_revision,"until":elapsed+1.0}
+		return false
+	_build_clearance_retry.erase(c.id)
 	c.position = step
 	c.stamina = maxf(0.0,c.stamina-2.0*STEP)
 	c.activity = "Walking"

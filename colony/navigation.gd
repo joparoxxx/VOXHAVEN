@@ -56,6 +56,29 @@ static func reaches_any(world: World, start: Vector3i, goals: Dictionary) -> boo
 static func heuristic(a: Vector3i,b: Vector3i) -> int:
 	return absi(a.x-b.x)+absi(a.z-b.z)
 
+## Find one safe step out of a pending building cell without interrupting work.
+static func build_clearance_step(world: World, start: Vector3i, targets: Dictionary, occupied: Dictionary) -> Variant:
+	if not standable(world,start): return null
+	var queue: Array[Vector3i] = [start]
+	var first := {start:start}
+	var cursor := 0
+	while cursor < queue.size() and cursor < 96:
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if p != start and not targets.has(p) and not targets.has(p+Vector3i.UP):
+			return first[p]
+		if queue.size() >= 96: continue
+		for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+direction+Vector3i.UP*dy
+				if first.has(q) or occupied.has(q) or not standable(world,q): continue
+				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR: continue
+				first[q] = q if p == start else first[p]
+				queue.append(q)
+				if queue.size() >= 96: break
+			if queue.size() >= 96: break
+	return null
+
 ## A threatened floor is a queued mining block somewhere below this cell.
 static func threatened(cell: Vector3i, targets: Dictionary) -> bool:
 	var key := Vector2i(cell.x,cell.z)

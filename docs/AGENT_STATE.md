@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 construction access and anchored wood — pending CI
+## 2026-12-01 idle build-site clearance — pending CI
+- Base `a14f50b` passed pinned Godot 4.5.1 run 46564671223. Idle colonists blocking pending construction feet/head cells take one bounded safe step away; active jobs and carried materials are not interrupted. If no safe escape exists, the order remains queued and the search retries with a cooldown.
+- Added regression cases for two blocked sites and an isolated worker. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Exact-revision pinned CI pending; Android performance and device NOT RUN.
+- Next: check exact-revision CI, resolve failures, then implement and validate the first inhabitable house slice. No files or APK downloaded.
+
+## 2026-12-01 construction access and anchored wood — CI PASS
 - Base `0c427ea`. Place preview now performs bounded Builder access checks on explicit taps and warns when roles or routes are unavailable; a bounded search miss does not prohibit queuing. Wood can attach to a solid horizontal neighbor to support anchored roof blocks; Dirt retains support-below rules. Supports are rechecked before delivery and completion; no automatic collapse mechanic.
-- Added coverage for blocked/open routes, side-supported Wood delivery and construction, unsupported Dirt/isolated Wood, and removed/restored support. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned CI for this change pending; Android touch, performance and physical device NOT RUN.
-- Next: check exact-revision CI, fix any failures, then continue the 4B-04 house slice (functional door, stairs, bed and rest connection remain unimplemented). Do not mark the house complete or download files.
+- Added coverage for blocked/open routes, side-supported Wood delivery and construction, unsupported Dirt/isolated Wood, and removed/restored support. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned Godot 4.5.1 run 46564671223 PASS on `a14f50b`; Android touch, performance and physical device NOT RUN.
+- Next: validate building-site clearance, then continue the 4B-04 house slice (functional door, stairs, bed and rest connection remain unimplemented). Do not mark the house complete or download files.
 
 ## 2026-12-01 clear preview on mode changes — CI PASS
 - Base `477002e` passed pinned Godot 4.5.1 CI run 46561026449. Mine and other mode switches clear an unsubmitted build preview even when an unfinished area selection takes an early return; submitted orders remain unchanged.
