@@ -2,6 +2,8 @@ extends SceneTree
 const Developer = preload("res://world/developer_tools.gd")
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
+const Alerts = preload("res://world/colony_alerts.gd")
+const Resources = preload("res://colony/resource_types.gd")
 
 class TestView extends "res://world/world_view.gd":
 	var area_mined := false
@@ -20,6 +22,7 @@ func _initialize() -> void:
 	_check_frontier_theme()
 	_check_management_catalog()
 	_check_debug_sandbox()
+	_check_alerts()
 	var view := TestView.new()
 	view.status = Label.new()
 	view.camera_switch = Button.new()
@@ -263,3 +266,21 @@ func _check_management_catalog() -> void:
 				_check(row[3] in allowed, "Management action is allowlisted: " + row[3])
 	_check(titles.size() == 17 and menu.PAGES.size() == titles.size(), "All 17 management sections exist")
 	_check(planned > 0 and active > 0, "Planned and active controls are represented")
+
+func _check_alerts() -> void:
+	var colony := Colony.new()
+	colony.initialize(Vector3i.ZERO)
+	_check(Alerts.current(colony).is_empty(),"Alerts disabled before recovery bootstrap")
+	colony.enable_recovery()
+	_check(Alerts.current(colony).is_empty(),"No alert with adequate starter supplies")
+	colony.logistics.inventory.clear()
+	colony.colonists[0].thirst = 90.0
+	var active := Alerts.current(colony)
+	_check(active.size() >= 3 and active[0].begins_with("Low drinking water"),"Water shortage first; urgent wellbeing and producer alerts")
+	_check(Alerts.current(colony) == active,"Stable alert snapshot; no accumulating duplicates")
+	colony.logistics.inventory[Resources.FOOD] = 12
+	colony.logistics.inventory[Resources.DRINKING_WATER] = 18
+	colony.colonists[0].thirst = 0.0
+	_check(Alerts.current(colony).is_empty(),"Recovered conditions clear alerts")
+	colony.logistics.set_filter(Resources.WOOD)
+	_check(Alerts.current(colony).size() == 1,"Supply filter warning")

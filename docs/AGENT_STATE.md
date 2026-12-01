@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — compact actionable HUD alerts; batched validation requested
+- Owner requests no CI for small changes. Use [skip ci] for small UI-only commits (docs-only changes already filtered); keep tests in the same change and validate at the next major gameplay milestone. Do not cancel the already-running schedule run 46599992675. Check its outcome before new major changes.
+- 4D-03 source: one compact Alerts count beside the existing clock, opens Events & alerts; read-only snapshot at existing HUD cadence for low water/food, full/filtered storage, missing available producer and urgent wellbeing. Stable bounded messages disappear when resolved; no persistent history or notifications. Existing Profile/Storage/Farm/Collect Water actions available on that page. Added controls regression for warning priority, stable snapshots, resolution and filter.
+- This small UI commit intentionally skips CI; no claim of PASS. Existing schedule validation running at audit. Full combined validation required at next major gameplay change. Device readability, editable shifts, event history and actual Android QA remain open. Next 4W-01 passive wildlife after checking schedule result and existing approved model inventory. No new GLB, APK or downloads.
+
 ## 2026-12-01 — world clock CI PASS; schedule preference source pending
 - Full pinned Godot [run 46597602122](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46597602122) PASS on `c849675`, including calendar rollover/save, bounded frame gap, pause/speed and prior regressions. Physical lighting readability NOT RUN.
 - 4D-02 source: work preferred 06:00–21:00; rest preferred 21:00–06:00. At a free job boundary the normal stamina start/end 25/85 becomes 70/95 overnight, with safe ground/adjacent bed fallback. Current job completes before preference; critical fatigue and eating/drinking still have existing priority. Farmer/Hauler ignore night preference when food or water is below one unit per living worker. No mandatory sleep/curfew, night danger, asset or new persistent field. Fully rested workers can continue work.

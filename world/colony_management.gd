@@ -93,6 +93,9 @@ const PAGES := {
 		["Diplomacy","Faction relations; future design subject to approval.","job",""]],
 	"Events & alerts": [
 		["Inspect colonists","Review current wellbeing and activity.","health","profile"],
+		["Review storage","Check supply filters and capacity.","stockpile","storage"],
+		["Designate farm","Set food production plots.","farm","farm"],
+		["Designate water source","Set dry shoreline collection sites.","water","collect_water"],
 		["Event history","Persistent settlement event log.","clock",""],
 		["Notification preferences","Filter warnings and event categories.","settings",""],
 		["Emergency response","Disaster and defense interfaces are proposals only.","warning",""]],

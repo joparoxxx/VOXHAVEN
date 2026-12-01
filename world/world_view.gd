@@ -26,6 +26,7 @@ const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const ColonyManagement = preload("res://world/colony_management.gd")
+const Alerts = preload("res://world/colony_alerts.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings","Farm","Collect Water"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
@@ -54,6 +55,8 @@ var depth_controls: HBoxContainer
 var selection_clear_button: Button
 var hud_mode_label: Label
 var clock_label: Label
+var alerts_button: Button
+var active_alerts := PackedStringArray()
 var sun_light: DirectionalLight3D
 var daylight_environment: Environment
 var _last_light_tick := -1
@@ -296,7 +299,16 @@ func _ready() -> void:
 	clock_label = Label.new()
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_label.add_theme_font_size_override("font_size",16)
-	summary.add_child(clock_label)
+	var time_row := HBoxContainer.new()
+	summary.add_child(time_row)
+	clock_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clock_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	time_row.add_child(clock_label)
+	alerts_button = Button.new()
+	alerts_button.text = "Alerts 0"
+	Frontier.decorate(alerts_button,"warning","FrontierUtility")
+	time_row.add_child(alerts_button)
+	alerts_button.pressed.connect(_open_alerts)
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
 	panel.name = "Actions"
 	var controls := VBoxContainer.new()
@@ -435,6 +447,14 @@ func _ready() -> void:
 	_update_action_buttons()
 	update_info()
 
+func _open_alerts() -> void:
+	if colony_management == null: return
+	for index in ColonyManagement.SECTIONS.size():
+		if ColonyManagement.SECTIONS[index][0] == "Events & alerts":
+			colony_management.show_section(index)
+			break
+	_open_management()
+
 func _open_management() -> void:
 	_reset_touch_gesture()
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -510,7 +530,9 @@ func _refresh_management() -> void:
 			result = "Queued sites: %d\nAvailable Dirt: %d | Available Wood: %d" % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD)]
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
-		"Needs & health", "Events & alerts":
+		"Events & alerts":
+			result = "No active alerts." if active_alerts.is_empty() else "\n\n".join(active_alerts)
+		"Needs & health":
 			var lines := PackedStringArray()
 			lines.append("Food: %d | Drinking water: %d | Shores: %d / %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER),colony.water.sites.size(),WaterJobs.MAX_SITES])
 			var living := colony.living_workers()
@@ -937,6 +959,9 @@ func _update_daylight() -> void:
 
 func update_info() -> void:
 	_update_daylight()
+	active_alerts = Alerts.current(colony)
+	if alerts_button != null:
+		alerts_button.text = "Alerts %d" % active_alerts.size()
 	if clock_label != null:
 		clock_label.text = "%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
 	if colonist_profile != null and colonist_profile.visible:

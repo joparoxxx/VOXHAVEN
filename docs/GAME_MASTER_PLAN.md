@@ -228,7 +228,7 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 
 - [ ] **4D-01 World clock:** [automated baseline PASS c849675] 600s/day, 0.25s tick, 08:00 default, optional v1 clock, bounded catch-up, pause/speed and single-light transitions. Physical QA open.
 - [ ] **4D-02 Work/rest scheduling:** [source / CI pending] 06:00–21:00 work preference, 21:00–06:00 rest preference (70/95 stamina), finish active job first, low-stock Farmer/Hauler override, inspect live timetable. No curfew/danger. Editable shifts and actual sleep visuals remain open.
-- [ ] **4D-03 HUD:** [PARTIAL clock baseline PASS c849675; schedule display source pending] day/time, period and light transitions verified; HUD speed label and live timetable source pending. Alerts and physical readability open.
+- [ ] **4D-03 HUD:** [PARTIAL clock baseline PASS c849675; scheduling CI in progress; alerts source / batched CI pending] compact live alert count and actionable Events & alerts page, existing clock and timetable. Small UI commit skips CI by owner request; validate with next major gameplay update. Device readability and persistent event history open.
 
 #### 4.9 — wildlife and animals (P1/P2)
 
