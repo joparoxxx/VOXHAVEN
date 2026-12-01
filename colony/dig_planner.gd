@@ -64,6 +64,7 @@ func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: boo
     cancel_area(top,top)
    columns[key] = {"top":surface,"bottom":floor_y}
    authorize_bottom(key,floor_y)
+   _discard_other_layers(key,top)
    planned += 1
  schedule()
  return planned
@@ -77,6 +78,13 @@ func authorize_bottom(key: Vector2i,bottom: int) -> void:
   if p.x == key.x and p.z == key.y and p.y < bottom: removed.append(p)
  mining.authorize_column(key,bottom)
  for p in removed: unqueued.emit(p)
+
+func _discard_other_layers(key: Vector2i,next: Vector3i) -> void:
+ if mining == null: return
+ for target in mining.designations.keys():
+  if target.x == key.x and target.z == key.y and target != next and not terrain.furniture.has(target):
+   mining.cancel(target)
+   unqueued.emit(target)
 
 static func actual_surface(world: World,x: int,z: int) -> int:
  # Fixed world height bounds the scan; water is not a mineable layer.
@@ -99,7 +107,7 @@ func schedule() -> void:
  if terrain == null or mining == null:
   return
  clearance_targets.clear()
- # Share live bounds with mining for safe shaft work and autonomous-ore exclusion.
+ # Share live bounds with mining for autonomous-ore exclusion.
  mining.excavation_columns = columns
  # Remove fulfilled or externally cancelled active designations.
  for key in active.keys():
@@ -151,6 +159,7 @@ func schedule() -> void:
    continue
   if mining.designations.has(next):
    active[key] = next
+   owned[next] = true
    continue
   if mining.designate(next):
    active[key] = next
@@ -166,13 +175,14 @@ func cancel_area(first: Vector3i,last: Vector3i) -> int:
    continue
   if active.has(key):
    var p: Vector3i = active[key]
-   if owned.has(p):
-    mining.cancel(p)
-    owned.erase(p)
-    unqueued.emit(p)
+   mining.cancel(p)
+   owned.erase(p)
+   unqueued.emit(p)
    active.erase(key)
   columns.erase(key)
   clearance_targets.erase(key)
+  var surface := actual_surface(terrain,key.x,key.y)
+  if surface >= 0: authorize_bottom(key,surface+1)
   count += 1
  return count
 
@@ -228,4 +238,5 @@ func restore(data: Dictionary) -> void:
    continue
   columns[key] = {"top":top,"bottom":bottom}
   authorize_bottom(key,bottom)
+  _discard_other_layers(key,_next_solid(key))
  schedule()
