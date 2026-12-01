@@ -103,7 +103,7 @@ func _play_motion(clip: String, speed: float = 1.0) -> void:
 
 # The optional third argument is unscaled frame time; older callers/tests keep
 # the same two-argument API. The simulation delta remains untouched.
-func sync_state(state: State, delta: float, real_delta: float = -1.0) -> void:
+func sync_state(state: State, delta: float, real_delta: float = -1.0, work_target: Variant = null) -> void:
 	_ensure_model(state)
 	_update_equipment(state)
 	var target := Vector3(state.position)+Vector3(0.5,0,0.5)
@@ -111,6 +111,10 @@ func sync_state(state: State, delta: float, real_delta: float = -1.0) -> void:
 	var moving: bool = offset.length_squared()>0.0025
 	if moving:
 		rotation.y = lerp_angle(rotation.y, atan2(offset.x,offset.z), clampf(delta*12.0,0.0,1.0))
+	elif work_target is Vector3i and (CL1.is_mining(state.activity) or state.activity in ["Chopping","Building"]):
+		var facing := Vector3(work_target)+Vector3(0.5,0.0,0.5)-position
+		if Vector2(facing.x,facing.z).length_squared() > 0.01:
+			rotation.y = lerp_angle(rotation.y,atan2(facing.x,facing.z),clampf(delta*12.0,0.0,1.0))
 	var falling := target.y < position.y - 0.05
 	var move_speed: float = maxf(9.0,(position.y-target.y)*5.0) if falling else WALK_SPEED
 	var next_position := position.move_toward(target,maxf(0.0,delta)*move_speed)
