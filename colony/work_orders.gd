@@ -23,7 +23,7 @@ static func single(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, p: 
 		if woodcut.designate(tree):
 			return {"job":"tree","message":"Tree marked for woodcutting"}
 		return {"job":"none","message":"Cannot assign this tree"}
-	if mining.is_worker_above(p):
+	if depth == 1 and mining.is_worker_above(p):
 		return {"job":"none","message":"Cannot mine below a colonist"}
 	if mining.is_tree_above(p):
 		return {"job":"none","message":"Tree above: cut the tree first"}
@@ -49,9 +49,8 @@ static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first
 	var marked_trees: Array[Vector3i] = []
 	for z in range(z0,z1+1):
 		for x in range(x0,x1+1):
-			var surface := mini(world.surface_at(x,z),World.HEIGHT-2)
-			while surface > 0 and world.block_at(Vector3i(x,surface,z)) == World.Block.AIR:
-				surface -= 1
+			var surface := Dig.actual_surface(world,x,z)
+			if surface <= 0: continue
 			var ground := Vector3i(x,surface,z)
 			if mining.is_tree_base(ground):
 				var tree := ground + Vector3i.UP
