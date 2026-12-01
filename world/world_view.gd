@@ -219,6 +219,7 @@ func _ready() -> void:
 	colony.auto_mine_queued.connect(show_mining_marker)
 	colony.auto_tree_queued.connect(show_woodcut_marker)
 	colony.builder.built.connect(_on_block_built)
+	colony.builder.cancelled.connect(remove_build_marker)
 	colony.mining.mined.connect(_on_block_mined)
 	colony.mining.furniture_removed.connect(_on_furniture_removed)
 	colony.woodcut.chopped.connect(_on_tree_chopped)
