@@ -87,6 +87,7 @@ func _initialize() -> void:
 	no_detour.advance(Colony.STEP * 3)
 	_check(not no_detour.mining.has_assignment(stuck.id) and no_detour.mining.designations.has(target) and stuck.position != no_detour.colonists[1].position,"no detour releases reservation but keeps the mining order")
 	_staircase_handoff()
+	_idle_staircase_blocker()
 	print("Colonist path avoidance: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -123,6 +124,35 @@ func _staircase_handoff() -> void:
 		if descending.position == low_goal and ascending.position == high_goal: break
 	_check(refuge_used and not overlap and descending.position == low_goal and ascending.position == high_goal,
 		"single-width stairs negotiate a refuge and both workers finish their routes")
+
+# An idle worker at the landing must yield when the only approach is blocked.
+func _idle_staircase_blocker() -> void:
+	var world := FlatWorld.new()
+	world.set_block(Vector3i(0,49,0),World.Block.STONE)
+	world.set_block(Vector3i(1,50,0),World.Block.STONE)
+	world.set_block(Vector3i(2,51,0),World.Block.STONE)
+	world.set_block(Vector3i(3,51,0),World.Block.STONE)
+	world.set_block(Vector3i(2,51,1),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	var hauler = colony.colonists[0]
+	var blocker = colony.colonists[1]
+	colony.colonists[2].health = 0.0
+	hauler.job_role = "Hauler"
+	blocker.job_role = "Builder"
+	blocker.position = Vector3i(2,52,0)
+	var goal := Vector3i(3,52,0)
+	hauler.route = Nav.route(world,hauler.position,goal)
+	var moved_aside := false
+	var overlap := false
+	for tick in range(24):
+		colony.advance(Colony.STEP)
+		moved_aside = moved_aside or blocker.position == Vector3i(2,52,1)
+		overlap = overlap or hauler.position == blocker.position
+		if hauler.position == goal: break
+	_check(moved_aside and not overlap and hauler.position == goal,
+		"idle staircase blocker moves to refuge without cancelling approaching route")
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:
