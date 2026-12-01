@@ -267,6 +267,11 @@ func complete(c) -> bool:
 	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block):
 		release(c.id)
 		return false
+	# A completed wall must not bury a cancelled delivery or mined resource.
+	var drop_moves = logistics.plan_build_drop_clearance(job_footprint(p,block),c.position)
+	if drop_moves == null:
+		release(c.id)
+		return false
 	# Simulation is single-threaded. Consume only the assigned claim; refund if
 	# the terrain write unexpectedly fails. No callbacks occur between these operations.
 	if is_wood_job(block):
@@ -289,6 +294,7 @@ func complete(c) -> bool:
 			logistics.inventory[block] = int(logistics.inventory.get(block,0))+1
 			release(c.id)
 			return false
+	logistics.apply_build_drop_clearance(drop_moves)
 	cancel(p)
 	built.emit(p,block)
 	return true
