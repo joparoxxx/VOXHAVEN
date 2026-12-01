@@ -1,5 +1,6 @@
 extends RefCounted
 ## Presentation-only CL1 catalog. No simulation or save data changes.
+const Tools = preload("res://colony/tool_registry.gd")
 const DIR := "res://assets/block_library/characters/models/"
 const IDS := ["male_colonist", "female_colonist", "miner__muscular__pickaxe", "lumberjack__bulky__axe", "hauler__short__crate", "male_colonist_pickaxe", "male_colonist_axe", "male_colonist_crate", "female_colonist_pickaxe", "female_colonist_axe", "female_colonist_crate"]
 const CLIPS := ["Idle", "Walk", "Punch", "Walk_Hold", "Idle_Hold"]
@@ -23,6 +24,22 @@ static func model_id(role: String, identifier: int, activity: String) -> String:
 	if is_mining(activity): return base + "_pickaxe"
 	if activity == "Chopping": return base + "_axe"
 	if activity == "Carrying resources": return base + "_crate"
+	return base
+
+# An explicit selection overrides the role's baked tool, without changing
+# dedicated bodies for empty hands or a matching tool. Cargo takes priority.
+static func equipped_model_id(role: String, identifier: int, activity: String, tool: int) -> String:
+	if role == "Hauler" and activity == "Carrying resources": return model_id(role,identifier,activity)
+	if tool == Tools.AUTO:
+		if role == "Builder":
+			return "male_colonist" if posmod(identifier-1,2) == 0 else "female_colonist"
+		return model_id(role,identifier,activity)
+	var base := "male_colonist" if posmod(identifier-1,2) == 0 else "female_colonist"
+	if tool == Tools.PICKAXE:
+		return "miner__muscular__pickaxe" if role == "Miner" else base+"_pickaxe"
+	if tool == Tools.AXE:
+		return "lumberjack__bulky__axe" if role == "Woodcutter" else base+"_axe"
+	if role in ["Miner","Woodcutter","Hauler"]: return model_id(role,identifier,"Idle")
 	return base
 
 static func nominal_speed(id: String) -> float:

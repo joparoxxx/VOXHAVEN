@@ -43,16 +43,16 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 primary starter tool implementation pending CI | Device QA, equipment visuals/progression, later systems pending |
-| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on 9596540; newer equipment implementation pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 primary starter tools CI PASS ec144cf; visual integration source pending | Device QA, equipment visuals/progression, later systems pending |
+| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on ec144cf; equipment visuals pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.6 / 4T-01. House integration passed 62/62 on `9596540` with the original bound; Android verification and remaining 4.5 lifecycle acceptance stay open. Primary tool selection, role starter kits, job gating, timing and optional v1 save fields are implemented in source, pending CI. Multiple depots and full ledger remain open. No overall completion percentage inferred.
+**Current position:** Phase 4.6 / 4T-01. House and primary tool gameplay full CI PASS on `ec144cf`; existing CL1/KayKit equipment visuals integrated in source, pending CI. Resource hardness, progression and physical Android QA remain open. Multiple depots and full ledger remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** 62/62 house and full CI PASS on `9596540`. No physical Android result. 4T-01 source follows; verify new CI before marking equipment accepted.
+**Implementation follow-up (2026-12-01):** [Godot validation 46583540935](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935) PASS on `ec144cf`, including house and primary equipment. Visual attachment source pending CI; no physical Android result.
 
-- Latest established full Godot CI PASS on 9596540. Verify primary starter tools, role compatibility, work-time modifier, equipment selection and save compatibility on the new source; then close remaining 4T-01 and 4T-02 gates.
+- Latest established full Godot CI PASS on ec144cf. Verify the existing equipment model integration, then implement resource hardness and remaining 4T-02 gates.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -144,7 +144,7 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4L-02 (4.4) | Partial / CI PASS: 1024-unit single depot, all/single-item filter, free +512 expansion, persisted settings and non-destructive old-save overflow | Multiple zones, paid storage construction, device QA |
 | 4L-03 (4.4) | Partial / prior CI PASS: incoming claims, split pickup, tracked Wood delivery, bounded two-order construction batches | Narrow passage handoff, multiple destinations, device QA |
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
-| 4.6 / 4T | Partial source: automatic/free starter kit, explicit tool slot, job gates, work-time modifier, profile and v1 persistence; CI pending | Resource hardness, visual model attachment, production progression and physical QA |
+| 4.6 / 4T | Primary equipment gameplay CI PASS ec144cf; visual attachment source pending CI | Resource hardness, production progression, grip/appearance and physical QA |
 | 4.7 / 4N | Partial needs prototype only; farming/drinking/recovery pending | Existing hunger/thirst damage needs recovery; food/water collection, rest/health, explicit needs save state |
 | 4.8 / 4D | Pending clock/day-night; existing simulation speed and elapsed ticks are foundations | Persisted day/time, lighting and schedules |
 | 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
@@ -209,7 +209,7 @@ Exit: starting colony gathers materials and constructs one structure through rea
 
 #### 4.6 — equipment and tools (P1)
 
-- [ ] **4T-01 Tool/equipment registry:** [PARTIAL source / CI pending] primary tool, free role starter kit (automatic), hands/pickaxe/axe/mallet stable IDs, work compatibility, alternate dig timing, Worker profile, v1 saves. Still pending resource hardness and approved model attachment, full CI and Android QA.
+- [ ] **4T-01 Tool/equipment registry:** [PARTIAL / gameplay CI PASS ec144cf; visual source pending CI] stable primary tools, compatibility, timing, Profile and v1 saves verified. Existing CL1 pickaxe/axe and KayKit mallet attachment implemented; resource hardness, visual/device QA remain pending.
 - [ ] **4T-02 Progression:** pickaxe, axe and basic building tool; introduce improved tools only when production chain exists. Durability and repair are optional later tuning; if introduced, provide repair/replacement before tools can permanently block jobs. Store stable item/equipment IDs and test missing tool, tool replacement, invalid old-save IDs and reservation cleanup.
 
 Exit: correct tool enables work, wrong/missing tool gives actionable reason, upgraded tool effect is measurable, save round trip succeeds.

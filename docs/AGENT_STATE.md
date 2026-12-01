@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — equipment gameplay PASS; existing tool presentation pending CI
+- Full Godot 4.5.1 [run 46583540935](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935) PASS on `ec144cf`, including equipment gate, profile/save and house regressions.
+- 4T-01 visual source: explicit primary-tool selection drives existing CL1 pickaxe/axe variants, hides baked gear for empty hands, preserves cargo while carrying, and attaches cataloged KayKit mallet to the animated right-hand socket for Builder automatic or explicit mallet. Provisional 0.45 scale; exact grip/appearance not visually verified. Alternate role-incompatible tool may use a generic male/female appearance. No new GLBs or asset modification, no simulation or save changes. Added CL1 view regressions and provenance notes.
+- New full CI pending; physical Android, preview and APK NOT RUN. Next: verify this revision then implement resource hardness/progression without blocking bootstrap. Existing license and device gates remain open.
+
 ## 2026-12-01 — house CI PASS; 4T-01 starter equipment source pending
 - Verified full Godot 4.5.1 [run 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including all 62 house components, door/bed, access, 4,000-step bound and later colony/rendering suites. No new APK or device check.
 - Next eligible slice 4T-01: stable primary-tool IDs -1 automatic, 0 hands, 1 pickaxe, 2 axe, 3 mallet. Free bootstrap starter tools, no stock consumption or durability. Auto retains existing behavior and timing; explicit pickaxe digging uses a provisional 1.5x duration, other correct tools preserve baseline. Explicit incompatible tools cannot reserve or complete work. Changing equipment releases claims through existing APIs; role changes restore automatic starter. Profile selection saves optional v1 worker_tools by stable worker ID, invalid IDs fall back to automatic. No new GLB or changes to terrain, camera or chunk policy.

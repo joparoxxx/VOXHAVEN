@@ -2,6 +2,7 @@ extends SceneTree
 const CL1 = preload("res://colony/cl1_visual_library.gd")
 const View = preload("res://colony/colonist_view.gd")
 const State = preload("res://colony/colonist_state.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 var failures: Array[String] = []
 
 func check(ok: bool, message: String) -> void:
@@ -76,5 +77,42 @@ func run_tests() -> void:
 				view.sync_state(c, 0.1)
 				check(view.using_cl1 and view.active_model_id == CL1.model_id(role, c.id, activity), "Generalist: " + activity)
 		view.free()
+	check_equipped_tools()
 	print("CL1 Godot import and view integration: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
+
+func check_equipped_tools() -> void:
+	var c := State.new(1,"Equipment view test",Vector3i.ZERO)
+	c.job_role = "Miner"
+	var view := View.new()
+	root.add_child(view)
+	view.setup(c)
+	var original := view.model
+	c.tool_id = Tools.HANDS
+	view.sync_state(c,0.1)
+	check(view.model == original and view.equipment != null and not view.equipment.visible,"Miner empty hands hides baked tool without replacing body")
+	c.tool_id = Tools.PICKAXE
+	view.sync_state(c,0.1)
+	check(view.model == original and view.equipment != null and view.equipment.visible,"Miner pickaxe restores baked tool")
+	c.tool_id = Tools.AXE
+	view.sync_state(c,0.1)
+	check(view.using_cl1 and view.active_model_id == "male_colonist_axe" and view.equipment != null and view.equipment.visible,"Explicit axe uses existing approved variant")
+	c.job_role = "Builder"
+	c.tool_id = Tools.AUTO
+	c.activity = "Building"
+	view.sync_state(c,0.1)
+	check(view.using_cl1 and view.active_model_id == "male_colonist" and view.attached_mallet != null,"Builder uses existing mallet scene")
+	if view.attached_mallet != null:
+		check(view.attached_mallet.get_parent().name == "socket_hand_r" and view.attached_mallet.scale.is_equal_approx(Vector3.ONE*View.MALLET_SCALE),"Mallet on scaled animated socket")
+		var mallet := view.attached_mallet
+		view.sync_state(c,0.1)
+		check(view.attached_mallet == mallet,"No per-frame mallet instantiation")
+		c.tool_id = Tools.HANDS
+		view.sync_state(c,0.1)
+		check(view.attached_mallet == mallet and not mallet.visible,"Empty hands hides attached mallet")
+	c.job_role = "Hauler"
+	c.tool_id = Tools.AXE
+	c.activity = "Carrying resources"
+	view.sync_state(c,0.1)
+	check(view.active_model_id == "hauler__short__crate" and view.equipment != null and view.equipment.visible,"Cargo overrides tool while carrying")
+	view.free()

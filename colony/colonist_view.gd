@@ -8,11 +8,16 @@ const MODELS = [
 ]
 const State = preload("res://colony/colonist_state.gd")
 const CL1 = preload("res://colony/cl1_visual_library.gd")
+const Tools = preload("res://colony/tool_registry.gd")
+const MALLET_SCENE = preload("res://assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/mallet.gltf")
+# Existing mallet is about 0.98 units tall; fit it to a CL1 hand.
+const MALLET_SCALE := 0.45
 const WALK_SPEED := 4.0
 var name_label: Label3D
 var animation_players: Array[AnimationPlayer] = []
 var model: Node3D
 var equipment: Node3D
+var attached_mallet: Node3D
 var active_model_id := ""
 var using_cl1 := false
 
@@ -31,7 +36,7 @@ func setup(state: State) -> void:
 	name_label = label
 
 func _ensure_model(state: State) -> void:
-	var wanted := CL1.model_id(state.job_role, state.id, state.activity)
+	var wanted := CL1.equipped_model_id(state.job_role,state.id,state.activity,state.tool_id)
 	if wanted == active_model_id and is_instance_valid(model): return
 	var scene := CL1.scene_for(wanted)
 	var next_model: Node3D = null
@@ -48,6 +53,7 @@ func _ensure_model(state: State) -> void:
 	# Replace only the presentation child; position, camera, label and simulation persist.
 	animation_players.clear()
 	equipment = null
+	attached_mallet = null
 	if is_instance_valid(model):
 		remove_child(model)
 		model.queue_free()
@@ -61,11 +67,24 @@ func _ensure_model(state: State) -> void:
 		equipment = model.find_child("equipment", true, false) as Node3D
 
 func _update_equipment(state: State) -> void:
-	if not is_instance_valid(equipment): return
-	# A hauler's crate represents cargo only while carrying. Tools stay visible
-	# on specialist workers, generalist equipment variants follow active work.
-	if active_model_id.ends_with("_crate"):
-		equipment.visible = state.activity == "Carrying resources"
+	var cargo := state.activity == "Carrying resources" and active_model_id.ends_with("_crate")
+	var show_mallet := not cargo and (state.tool_id == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
+	if is_instance_valid(equipment):
+		if active_model_id.ends_with("_crate"):
+			equipment.visible = cargo
+		else:
+			equipment.visible = not show_mallet and state.tool_id != Tools.HANDS
+	# Attach the existing small mallet to the animated right-hand socket once.
+	# It is presentation only and never changes the simulation or physics.
+	if show_mallet and using_cl1 and not is_instance_valid(attached_mallet):
+		var socket := model.find_child("socket_hand_r",true,false) as Node3D
+		if socket != null:
+			attached_mallet = MALLET_SCENE.instantiate() as Node3D
+			if attached_mallet != null:
+				attached_mallet.scale = Vector3.ONE*MALLET_SCALE
+				socket.add_child(attached_mallet)
+	if is_instance_valid(attached_mallet):
+		attached_mallet.visible = show_mallet
 
 func _play_motion(clip: String, speed: float = 1.0) -> void:
 	for player in animation_players:
