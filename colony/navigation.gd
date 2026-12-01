@@ -152,3 +152,42 @@ static func passing_route(world: World, start: Vector3i, goal: Vector3i, occupie
 				if queue.size() >= 96: break
 			if queue.size() >= 96: break
 	return empty
+
+# Hypothetical single-block placement without editing the world. Solid
+# support may include the future block; head/body space may not.
+static func _projected_standable(world: World,p: Vector3i,filled: Dictionary) -> bool:
+	if p.y <= 0 or p.y >= World.HEIGHT-1 or filled.has(p) or filled.has(p+Vector3i.UP): return false
+	if world.block_at(p) != World.Block.AIR or world.block_at(p+Vector3i.UP) != World.Block.AIR: return false
+	if world.furniture_blocks(p) or world.furniture_blocks(p+Vector3i.UP): return false
+	var floor_cell := p+Vector3i.DOWN
+	return filled.has(floor_cell) or world.block_at(floor_cell) not in [World.Block.AIR,World.Block.WATER]
+
+static func _projected_step(world: World,start: Vector3i,end: Vector3i,filled: Dictionary) -> bool:
+	if not _projected_standable(world,end,filled): return false
+	if end.y > start.y:
+		var overhead := start+Vector3i.UP*2
+		if filled.has(overhead) or world.block_at(overhead) != World.Block.AIR or world.furniture_blocks(overhead): return false
+	return true
+
+# Exit to the local outside of a closure site. A bounded miss is unknown,
+# not proof of entrapment. Only a fully exhausted projected component
+# can reject a placement. This avoids false positives in large spaces.
+static func local_escape(world: World,start: Vector3i,site: Vector3i,filled: Dictionary = {},occupied: Dictionary = {}) -> Dictionary:
+	if not _projected_standable(world,start,filled): return {"sealed":true}
+	var queue: Array[Vector3i] = [start]
+	var first := {start:start}
+	var cursor := 0
+	while cursor < queue.size() and cursor < 96:
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if absi(p.x-site.x)+absi(p.z-site.z) >= 4 or p.y >= site.y+3:
+			return {"sealed":false,"step":first[p]}
+		for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+direction+Vector3i.UP*dy
+				if first.has(q) or occupied.has(q) or not _projected_step(world,p,q,filled): continue
+				if queue.size() >= 96: return {"sealed":false}
+				first[q] = q if p == start else first[p]
+				queue.append(q)
+	return {"sealed":true}
+
