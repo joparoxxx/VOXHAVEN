@@ -53,8 +53,14 @@ static func prerequisites(origin: Vector3i) -> Dictionary:
 	gates[middle_top] = [first,middle_base]
 	gates[last_middle] = [last_base]
 	gates[last_top] = [last_middle,middle_top]
+	var roof: Array[Vector3i] = []
 	for p in cells(origin):
-		if p.y == origin.y+3: gates[p] = [last_top]
+		if p.y == origin.y+3:
+			gates[p] = [last_top]
+			roof.append(p)
+	# Furniture cannot obstruct routes until the shell and stairs are complete.
+	gates[origin+Vector3i(1,1,0)] = roof.duplicate()
+	gates[origin+Vector3i(2,1,1)] = roof.duplicate()
 	return gates
 
 static func issue(builder, origin: Vector3i) -> String:

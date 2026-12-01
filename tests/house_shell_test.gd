@@ -59,6 +59,9 @@ func _initialize() -> void:
  restored.builder.restore(saved)
  ok = ok and restored.builder.orders.size() == House.BLOCK_COUNT and restored.builder.prerequisites.has(roof_gate)
  ok = ok and not restored.builder._prerequisites_met(roof_gate)
+ var door_gate := origin+Vector3i(1,1,0)
+ var bed_gate := origin+Vector3i(2,1,1)
+ ok = ok and restored.builder.prerequisites.get(door_gate,[]).size() == 16 and restored.builder.prerequisites.get(bed_gate,[]).size() == 16
  DirAccess.remove_absolute(path)
  for tick in 4000:
   # Isolate construction/pathing; survival recovery is a later roadmap phase.

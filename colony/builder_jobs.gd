@@ -336,7 +336,7 @@ func restore(data: Dictionary) -> void:
 	var gates = data.get("prerequisites",[])
 	if not gates is Array: return
 	for row in gates:
-		if not row is Array or row.size() != 4 or not row[3] is Array or row[3].size() > 4: continue
+		if not row is Array or row.size() != 4 or not row[3] is Array or row[3].size() > 16: continue
 		var valid := true
 		for value in [row[0],row[1],row[2]]:
 			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
