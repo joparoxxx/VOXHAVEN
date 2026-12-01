@@ -70,6 +70,7 @@ const PAGES := {
 		["Designate workshop","Choose a reachable ground cell away from the depot. Tap again to remove.","crafting","craft_site"],
 		["Queue planks","1 Wood → 2 Planks; Hauler delivers, Builder processes, Hauler collects output.","crafting","craft_planks"],
 		["Queue dressed stone","1 Stone → 1 Dressed Stone in 3 seconds. Finish or cancel the current recipe before switching.","crafting","craft_stone"],
+		["Queue copper ingot","1 Copper ore → 1 Copper Ingot in 4 seconds. Prototype processing; no fuel or furnace yet.","crafting","craft_copper"],
 		["Toggle repeat to stock target","Produce up to 12 units of the current output, including drops and cargo.","inventory","craft_repeat"],
 		["Cancel crafting","Clear queued batches and release unconsumed input reservations.","checklist","craft_cancel"],
 		["Supply chains","Planks are preferred for wood construction; raw Wood remains a fallback. Workshop is optional; old saves retain depot processing.","haul",""]],

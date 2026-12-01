@@ -232,7 +232,8 @@ func snapshot() -> Dictionary:
 func restore(data: Dictionary) -> void:
 	reset()
 	var saved_recipe = data.get("recipe",Recipes.SAW_PLANKS)
-	if not (saved_recipe is int or saved_recipe is float) or not is_finite(float(saved_recipe)) or float(saved_recipe) not in [float(Recipes.SAW_PLANKS),float(Recipes.DRESS_STONE)]: return
+	if not (saved_recipe is int or saved_recipe is float) or not is_finite(float(saved_recipe)) or float(saved_recipe) != floor(float(saved_recipe)) or float(saved_recipe) < 1.0 or float(saved_recipe) > 2147483647.0: return
+	if Recipes.recipe(int(saved_recipe)).is_empty(): return
 	recipe_id = int(saved_recipe)
 	var count = data.get("queued",0)
 	if (count is int or count is float) and is_finite(float(count)) and float(count) == floor(float(count)):

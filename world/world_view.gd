@@ -479,8 +479,10 @@ func _management_command(command: String) -> void:
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"craft_site": select_action("Workshop")
-		"craft_planks", "craft_stone":
-			var recipe := Recipes.SAW_PLANKS if command == "craft_planks" else Recipes.DRESS_STONE
+		"craft_planks", "craft_stone", "craft_copper":
+			var recipe := Recipes.SAW_PLANKS
+			if command == "craft_stone": recipe = Recipes.DRESS_STONE
+			elif command == "craft_copper": recipe = Recipes.SMELT_COPPER
 			status.text = "Craft order queued" if colony.craft.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
 		"craft_repeat":
 			colony.craft.repeat = not colony.craft.repeat
@@ -540,7 +542,7 @@ func _refresh_management() -> void:
 			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
-			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE]:
+			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
@@ -629,7 +631,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter = OptionButton.new()
 	storage_filter.custom_minimum_size.y = 48
 	storage_filter.add_item("All resources",0)
-	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE]:
+	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
 	body.add_child(storage_filter)
 	storage_filter.item_selected.connect(_set_storage_filter)

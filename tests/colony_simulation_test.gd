@@ -91,7 +91,11 @@ func _initialize() -> void:
 		printerr("FAIL: dressed stone construction, claims or persistence")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, crafting, workshop and construction chains passed")
+	if not _copper_processing_test():
+		printerr("FAIL: copper processing, recipe isolation, repeat target or typed material recovery")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, crafting, wood/stone construction and copper processing passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -715,3 +719,54 @@ func _stone_build_test() -> bool:
 	if copy.builder.orders.get(second,0) != World.Block.STONE or copy.logistics.available_units(Resources.DRESSED_STONE) != 1: return false
 	if not colony.builder.cancel(second) or colony.logistics.available_units(Resources.DRESSED_STONE) != 1: return false
 	return world.block_at(second) == World.Block.AIR and not colony.builder.has_assignment(1)
+
+func _copper_processing_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,10):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[0].position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.advance(Colony.STEP)
+	var site := Vector3i(5,50,2)
+	colony.logistics.inventory[World.Block.COPPER] = 14
+	colony.logistics.inventory[Resources.WOOD] = 5
+	colony.logistics.inventory[World.Block.STONE] = 3
+	if not colony.craft.set_station(site) or not colony.craft.enqueue_recipe(Recipes.SMELT_COPPER): return false
+	if colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	colony.logistics.set_filter(Resources.WOOD)
+	for tick in range(20): colony.advance(Colony.STEP)
+	if colony.craft.worker_id != 0 or colony.logistics.available_units(World.Block.COPPER) != 14: return false
+	colony.logistics.set_filter(0)
+	for tick in range(120):
+		colony.advance(Colony.STEP)
+		if colony.craft.in_transit: break
+	if not colony.craft.in_transit or colony.logistics.inventory.get(World.Block.COPPER,0) != 13: return false
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.logistics.restore(colony.logistics.snapshot())
+	copy.craft.restore(colony.craft.snapshot())
+	if copy.craft.recipe_id != Recipes.SMELT_COPPER or copy.craft.queued != 1 or copy.logistics.inventory.get(World.Block.COPPER,0) != 14: return false
+	colony.craft.cancel()
+	if colony.logistics.inventory.get(World.Block.COPPER,0) != 14: return false
+	if not colony.craft.enqueue_recipe(Recipes.SMELT_COPPER): return false
+	for tick in range(320):
+		colony.advance(Colony.STEP)
+		if colony.logistics.inventory.get(Resources.COPPER_INGOT,0) == 1: break
+	if colony.craft.queued != 0 or colony.logistics.inventory.get(Resources.COPPER_INGOT,0) != 1 or colony.logistics.inventory.get(World.Block.COPPER,0) != 13: return false
+	# Begin repeat near target to test exact cap without a long fixture.
+	colony.logistics.inventory[Resources.COPPER_INGOT] = Craft.STOCK_TARGET-1
+	colony.craft.repeat = true
+	for tick in range(360):
+		colony.advance(Colony.STEP)
+		if colony.logistics.inventory.get(Resources.COPPER_INGOT,0) == Craft.STOCK_TARGET: break
+	for tick in range(40): colony.advance(Colony.STEP)
+	if colony.logistics.supply_units(Resources.COPPER_INGOT) != Craft.STOCK_TARGET or colony.logistics.inventory.get(World.Block.COPPER,0) != 12 or colony.craft.wants_work(): return false
+	if colony.logistics.inventory.get(Resources.WOOD,0) != 5 or colony.logistics.inventory.get(World.Block.STONE,0) != 3: return false
+	copy.craft.restore({"recipe":999,"queued":5,"transit":true})
+	return copy.craft.queued == 0 and copy.craft.recipe_id == Recipes.SAW_PLANKS and copy.logistics.inventory.get(World.Block.COPPER,0) == 14

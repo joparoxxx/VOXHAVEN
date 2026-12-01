@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — copper processing prototype; validation pending
+- Stone construction CI 46615035687 still pending at audit; last full PASS e5ab606. Combined major validation covers both.
+- 5.1: append stable recipe 3 SMELT_COPPER and resource 105 Copper Ingot. Provisional 1 Copper ore -> 1 Copper Ingot in 4 simulated seconds using existing Builder/mallet and Hauler workshop pipeline. No fuel, furnace geometry or distinct smelter profession yet; no Silver/Gold processing or tool upgrade mechanic in this slice. One recipe at a time, typed reservation/refund, repeat target 12, inventory/filter and Production command. Recipe restoration uses registry membership with strict numeric bounds, retaining old save default. Regression covers filtered output, recipe isolation, transit reload/cancel, actual output delivery, repeat cap and invalid recipe.
+- Major CI pending. No new GLB, terrain IDs, APK/downloads. Copper consumer, furnace/fuel design and Android QA remain open. Next verify full CI, then meaningful metal consumer.
+
 ## 2026-12-01 — stone processing CI PASS; construction consumer pending
 - Full Godot [46613611350](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46613611350) PASS on `e5ab606`, including stone processing, typed transit recovery, workshop and previous construction regressions.
 - 5.1: Stone placement consumes one Dressed Stone via existing direct-stock Builder reservation/placement/refund path (as with Dirt), not raw Stone. Hauler brings processed output to stockpile first. Uses existing terrain ID 3 and texture; ordinary solid support, preview and cancellation, optional saved order with existing four-field row. Demolition yields one raw Stone (1:1 recipe, no profitable loop). No distinct dressed block texture or new GLB.
