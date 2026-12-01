@@ -139,6 +139,13 @@ func _place_tool_test(world: FlatWorld) -> bool:
  ok = ok and not view.colony.builder.orders.has(target) and "solid support" in view.status.text
  world.set_block(target+Vector3i.DOWN,World.Block.STONE)
  view.clear_build_preview()
+ # Mine can return early when an area selection is unfinished.
+ view.pick_block(Vector2.ZERO)
+ ok = ok and view.build_preview_active
+ view.selection_stage = 1
+ view.select_action("Mine")
+ ok = ok and not view.build_preview_active and view.action_mode == "Select"
+ view.selection_stage = 0
  view.status.free()
  view.place_material_selector.free()
  view.free()

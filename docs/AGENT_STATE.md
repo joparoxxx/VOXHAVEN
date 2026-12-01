@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 construction order feedback — pending CI
+## 2026-12-01 clear preview on mode changes — pending CI
+- Base `477002e` passed pinned Godot 4.5.1 CI run 46561026449. Mine and other mode switches clear an unsubmitted build preview even when an unfinished area selection takes an early return; submitted orders remain unchanged.
+- Added a focused regression for this interaction. Local Godot NOT RUN: the owner requested no file downloads and no checkout is present. Pinned CI for this change pending; physical Android touch, layout and FPS NOT RUN.
+- Next: check exact-revision CI, then continue remaining 4B-01/02/03 acceptance and physical feedback before starting 4B-04. No file or APK downloaded.
+
+## 2026-12-01 construction order feedback — CI PASS
 - Base `b43df2e` passed Godot 4.5.1 CI run 46559962001. Inspect can now show the status of a queued Dirt or Wood order, including changed site, occupancy, assigned worker, material delivery and insufficient stock; it does not run pathfinding or mutate jobs.
-- Focused coverage exercises queued-order inspection, missing Wood and Hauler assignment. Local Godot NOT RUN: the owner requested no file downloads and no checkout is present. Pinned CI for this change pending; physical touch, layout and FPS NOT RUN.
-- Next: check exact-revision CI and fix failures, then cover remaining construction lifecycle cases and device feedback. No APK downloaded.
+- Focused coverage exercises queued-order inspection, missing Wood and Hauler assignment. Local Godot NOT RUN: the owner requested no file downloads and no checkout is present. Pinned Godot 4.5.1 CI run 46561026449 PASS on `477002e`; physical touch, layout and FPS NOT RUN.
+- Next: verify the preview-clearing follow-up, then cover remaining construction lifecycle cases and device feedback. No APK downloaded.
 
 ## 2026-12-01 construction placement preview — CI PASS
 - Base branch commit `dd552362e2066bff7f262a64ad21cef73fb5d524`. Place now previews the target before a second tap queues it. Valid/blocked colors, site-specific reasons, resource availability, cancellation, material changes, camera mode and focus loss are handled without cancelling existing orders; conditions are rechecked before queuing.

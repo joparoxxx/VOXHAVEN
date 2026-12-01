@@ -1050,6 +1050,8 @@ func _update_action_buttons() -> void:
 		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
 
 func select_action(action: String) -> void:
+	# Mine/Select can return early while an area selection is pending.
+	if action not in ["Place","Cancel","Save"]: clear_build_preview()
 	if action == "Select" and action_mode == "Select" and not camera_control_enabled:
 		_reset_touch_gesture()
 		clear_selection()
