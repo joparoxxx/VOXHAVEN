@@ -70,7 +70,8 @@ func _initialize() -> void:
 	var escape_ok := _escape_before_closure()
 	var cancel_ok := _dependent_cancellation()
 	var conflict_ok := _mining_build_conflict()
-	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok
+	var stage_ok := _layer_batch_controls()
+	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -389,4 +390,43 @@ func _mining_build_conflict() -> bool:
 	ok = ok and colony.builder.orders.has(p) and colony.dig.cancel_area(floor_cell,floor_cell) == 1
 	ok = ok and colony.builder.reserve(colony.colonists[0])
 	if not ok: printerr("FAIL: mining/build support conflict")
+	return ok
+
+func _layer_batch_controls() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,6):
+		for z in range(-2,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(-2,50,-2))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var jobs = colony.builder
+	var group: int = jobs.begin_area()
+	var first := Vector3i(0,50,0)
+	var second := Vector3i(1,50,0)
+	var upper := first+Vector3i.UP
+	if not jobs.designate(first,World.Block.DIRT,true,group) or not jobs.designate(second,World.Block.DIRT,true,group) or not jobs.designate_above(upper,World.Block.DIRT,first,true,group): return false
+	colony.logistics.inventory[World.Block.DIRT] = 3
+	jobs.set_order_state([Vector2i(0,0)],"pause")
+	jobs.set_order_state([Vector2i(1,0)],"high")
+	var copy := Colony.new()
+	copy.initialize(Vector3i(-2,50,-2))
+	copy.terrain = world
+	copy.builder.terrain = world
+	copy.builder.restore(jobs.snapshot())
+	var ok: bool = copy.builder.paused_orders.has(first) and copy.builder.paused_orders.has(upper) and copy.builder.priority_orders.has(second)
+	ok = ok and not copy.builder._prerequisites_met(upper)
+	jobs.set_order_state([Vector2i(0,0)],"resume")
+	var built: Array[Vector3i] = []
+	jobs.built.connect(func(p: Vector3i,_block: int): built.append(p))
+	for tick in range(600):
+		colony.advance(Colony.STEP)
+		if jobs.orders.is_empty(): break
+	ok = ok and built.size() == 3 and jobs.orders.is_empty()
+	if built.size() == 3: ok = ok and built[0].y == 50 and built[1].y == 50 and built[2].y == 51
+	ok = ok and colony.logistics.available_units(World.Block.DIRT) == 0
+	if not ok: printerr("FAIL: area-wide layer staging and saved controls: ",built)
 	return ok
