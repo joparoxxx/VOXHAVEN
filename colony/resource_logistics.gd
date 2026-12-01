@@ -374,7 +374,7 @@ func reserve(c: Colonist) -> bool:
  if not found:
   return false
  var chosen: Dictionary = mining.drops[best_drop]
- delivery_claims[c.id] = {"block":int(chosen["block"]),"count":mini(free_units(),int(chosen["count"]))}
+ delivery_claims[c.id] = {"block":int(chosen["block"]),"count":mini(c.hauling_capacity(),mini(free_units(),int(chosen["count"])))}
  reservations[best_drop] = c.id
  assignments[c.id] = best_drop
  c.actions.clear()

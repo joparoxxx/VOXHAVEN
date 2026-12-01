@@ -3,6 +3,7 @@ extends AcceptDialog
 const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
+const Colonist = preload("res://colony/colonist_state.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
@@ -21,6 +22,8 @@ var role_description: Label
 var tool_selector: OptionButton
 var tool_description: Label
 var repair_wood_button: Button
+var bag_upgrade_button: Button
+var bag_status: Label
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
@@ -159,6 +162,14 @@ func _ready() -> void:
 	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
 	repair_wood_button.pressed.connect(_repair_wood_tool)
 	contents.add_child(repair_wood_button)
+	bag_status = Label.new()
+	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	contents.add_child(bag_status)
+	bag_upgrade_button = Button.new()
+	bag_upgrade_button.custom_minimum_size.y = 48
+	Frontier.decorate(bag_upgrade_button,"build","FrontierUtility")
+	bag_upgrade_button.pressed.connect(_upgrade_bag)
+	contents.add_child(bag_upgrade_button)
 	refresh()
 
 func _add_need(parent: VBoxContainer, key: String) -> void:
@@ -258,6 +269,12 @@ func select_role(index: int) -> void:
 		job_changed.emit(selected_index)
 	refresh()
 
+func _upgrade_bag() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.upgrade_hauling_bag(colony.colonists[selected_index].id):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func _repair_wood_tool() -> void:
 	if colony == null or selected_index >= colony.colonists.size(): return
 	if colony.repair_wood_tool(colony.colonists[selected_index].id):
@@ -294,6 +311,11 @@ func refresh() -> void:
 		var owned: bool = Tools.material(worker.tool_id) == item
 		tool_selector.set_item_disabled(paid_index,worker.tool_id != paid_id and (worker.health <= 0.0 or (not owned and stock < Tools.cost(paid_id))))
 		tool_selector.set_item_text(paid_index,Tools.label(paid_id) + (" — owned" if owned else " — %d available" % stock))
+	bag_status.visible = worker.job_role == "Hauler"
+	bag_upgrade_button.visible = bag_status.visible
+	bag_status.text = "Hauling bag +%d / +%d • %d units per drop trip" % [worker.bag_rank,Colonist.BAG_MAX_RANK,worker.hauling_capacity()]
+	bag_upgrade_button.text = "Upgrade bag (2 Wood)" if worker.bag_rank < Colonist.BAG_MAX_RANK else "Bag fully upgraded"
+	bag_upgrade_button.disabled = worker.health <= 0.0 or worker.bag_rank >= Colonist.BAG_MAX_RANK or colony.logistics.available_units(Resources.WOOD) < Colonist.BAG_RANK_COST_WOOD
 	var effective: int = worker.effective_tool()
 	var maximum := Tools.max_durability(effective)
 	repair_wood_button.visible = Tools.is_wood(effective)

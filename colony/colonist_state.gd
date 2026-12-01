@@ -26,9 +26,18 @@ var tool_id: int = Tools.AUTO
 var tiered_equipment := false
 var wood_remaining := Tools.WOOD_DURABILITY
 var paid_remaining := 0
+# Backpack rank is independent of the worker's primary tool and occupation.
+const BAG_BASE_CAPACITY := 16
+const BAG_MAX_RANK := 10
+const BAG_RANK_COST_WOOD := 2
+var bag_rank := 0
+
 var activity := "Idle"
 var resting := false
 var next_decision := 0.0
+
+func hauling_capacity() -> int:
+	return BAG_BASE_CAPACITY + 2 * bag_rank
 
 func effective_tool() -> int:
 	if tiered_equipment:

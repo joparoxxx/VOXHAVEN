@@ -851,16 +851,34 @@ func restore_worker_tools(saved: Dictionary) -> void:
 		else:
 			_change_tool(c.id,Tools.AUTO,true)
 
+func upgrade_hauling_bag(id: int) -> bool:
+	for c in colonists:
+		if c.id != id: continue
+		if c.job_role != "Hauler" or c.health <= 0.0 or c.bag_rank >= Colonist.BAG_MAX_RANK:
+			return false
+		if logistics.available_units(Resources.WOOD) < Colonist.BAG_RANK_COST_WOOD:
+			return false
+		var remaining := int(logistics.inventory.get(Resources.WOOD,0)) - Colonist.BAG_RANK_COST_WOOD
+		if remaining == 0: logistics.inventory.erase(Resources.WOOD)
+		else: logistics.inventory[Resources.WOOD] = remaining
+		c.bag_rank += 1
+		return true
+	return false
+
 func worker_equipment() -> Dictionary:
 	var result := {}
 	for c in colonists:
-		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining}
+		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank}
 	return result
 
 func restore_worker_equipment(saved: Dictionary) -> void:
 	for c in colonists:
 		var row = saved.get(str(c.id),{})
 		if not row is Dictionary: continue
+		c.bag_rank = 0
+		var rank = row.get("bag_rank",0)
+		if (rank is int or rank is float) and is_finite(float(rank)) and float(rank) == floor(float(rank)):
+			c.bag_rank = int(clampf(float(rank),0.0,float(Colonist.BAG_MAX_RANK)))
 		var tiered = row.get("tiered",false)
 		c.tiered_equipment = tiered is bool and tiered
 		var wood = row.get("wood",Tools.WOOD_DURABILITY)
