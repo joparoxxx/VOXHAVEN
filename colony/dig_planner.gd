@@ -58,9 +58,20 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
    # Living workers are temporary blockers, not a reason to discard depth.
    var floor_y := maxi(1,surface-depth+1)
    columns[key] = {"top":surface,"bottom":floor_y}
+   authorize_bottom(key,floor_y)
    planned += 1
  schedule()
  return planned
+
+# Keep the authorized floor after the last layer completes. A new explicit
+# excavation can lower it; automatic ore discovery cannot.
+func authorize_bottom(key: Vector2i,bottom: int) -> void:
+ if mining == null: return
+ var removed: Array[Vector3i] = []
+ for p in mining.designations:
+  if p.x == key.x and p.z == key.y and p.y < bottom: removed.append(p)
+ mining.authorize_column(key,bottom)
+ for p in removed: unqueued.emit(p)
 
 static func actual_surface(world: World,x: int,z: int) -> int:
  # Fixed world height bounds the scan; water is not a mineable layer.
@@ -164,12 +175,30 @@ func snapshot() -> Dictionary:
  for key in columns:
   var limits: Dictionary = columns[key]
   records.append([key.x,key.y,int(limits["top"]),int(limits["bottom"])])
- return {"columns":records}
+ var floors: Array = []
+ if mining != null:
+  for key in mining.manual_bottoms:
+   floors.append([key.x,key.y,int(mining.manual_bottoms[key])])
+ return {"columns":records,"manual_bottoms":floors}
 
 func restore(data: Dictionary) -> void:
  reset()
  if terrain == null:
   return
+ if mining != null:
+  mining.manual_bottoms.clear()
+  var floors = data.get("manual_bottoms",[])
+  if floors is Array:
+   for row in floors:
+    if not row is Array or row.size() != 3: continue
+    var valid_floor := true
+    for value in row:
+     if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)):
+      valid_floor = false
+    if not valid_floor: continue
+    var bottom := int(row[2])
+    if bottom < 0 or bottom >= World.HEIGHT: continue
+    authorize_bottom(Vector2i(int(row[0]),int(row[1])),bottom)
  var records = data.get("columns",[])
  if not records is Array:
   return
@@ -192,4 +221,5 @@ func restore(data: Dictionary) -> void:
   if mining != null and mining.is_tree_above(Vector3i(key.x,top,key.y)):
    continue
   columns[key] = {"top":top,"bottom":bottom}
+  authorize_bottom(key,bottom)
  schedule()
