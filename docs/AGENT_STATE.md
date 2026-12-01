@@ -1,9 +1,14 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 house staircase dependency fix — pending CI
+## 2026-12-01 bounded construction delivery batches — pending CI
+- Pinned run 46568727333 failed the unchanged 4,000-step house test at 44/60 blocks. Stair access was available and workers were still moving, indicating delivery throughput remained insufficient. Haulers can now reserve at most two nearby Wood orders, claim their combined stock once and deliver two Wood to each. Cancellation, role changes and route failure release all remaining claims and preserve carried Wood.
+- Added coverage for two-order reservation, partial delivery, save/reload and cancellation conservation. The original house test's completion and 4,000-step bound remain unchanged. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Exact-revision pinned CI pending; Android and physical device NOT RUN.
+- Next: verify the full house test and regressions, fix failures, then implement functional door and bed. No files or APK downloaded.
+
+## 2026-12-01 house staircase dependency fix — CI failed
 - Initial house run 46567384118 failed at 41/60: a missing staircase segment left the upper work sites inaccessible. The house blueprint now gates staircase pieces on prior steps and gates every roof component on the completed staircase; dependencies persist with queued orders in version-1 saves. Existing orders without dependencies remain compatible.
-- The end-to-end house test retains its full completion and navigation requirements and now also checks dependency persistence. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Exact-revision pinned CI pending; Android and physical device NOT RUN.
-- Next: verify the full CI result, fix any remaining deadlock, then implement functional door and bed. No file or APK downloaded.
+- The end-to-end house test retains its full completion and navigation requirements and now also checks dependency persistence. Local Godot NOT RUN because the owner requested no file downloads and no checkout exists. Pinned Godot run 46568727333 FAIL: staircase access improved, but only 44/60 shell blocks completed within the unchanged 4,000-step integration test. Android and physical device NOT RUN.
+- Next: verify the two-order delivery batch against the unchanged 4,000-step house test, then implement functional door and bed. No file or APK downloaded.
 
 ## 2026-12-01 first house shell — initial CI failed
 - Base `e9c35e3` passed pinned Godot 4.5.1 run 46566114654. Place offers a 4x4 wood house shell with a two-high open doorway, floor, walls, flat roof and removable exterior block staircase. The 60 component orders cost 120 Wood and use existing Hauler/Builder delivery, persistence and cancellation. Preview is batched; build markers share one MultiMesh. No new GLB or save version.

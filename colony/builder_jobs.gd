@@ -149,10 +149,15 @@ func accept_wood_delivery(c, p: Vector3i) -> bool:
 	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _occupied(p): return false
 	if absi(c.position.x-p.x)+absi(c.position.z-p.z) > 1 or absi(c.position.y-p.y) > 1: return false
 	var item: Dictionary = logistics.carried.get(c.id,{})
-	if int(item.get("block",-1)) != Resources.WOOD or int(item.get("count",0)) != WOOD_COST: return false
+	if int(item.get("block",-1)) != Resources.WOOD or int(item.get("count",0)) < WOOD_COST: return false
 	delivered_wood[p] = WOOD_COST
-	logistics.carried.erase(c.id)
-	logistics.delivery_claims.erase(c.id)
+	var remaining := int(item["count"])-WOOD_COST
+	if remaining == 0:
+		logistics.carried.erase(c.id)
+		logistics.delivery_claims.erase(c.id)
+	else:
+		item["count"] = remaining
+		logistics.carried[c.id] = item
 	return true
 
 func _refund_wood(count: int) -> void:

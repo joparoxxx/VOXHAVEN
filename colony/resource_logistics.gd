@@ -8,6 +8,7 @@ const MiningJobs = preload("res://colony/mining_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
 
 const MAX_DROPS_SCAN := 8
+const MAX_BLUEPRINT_BATCH := 2
 const DEFAULT_CAPACITY := 1024
 const CAPACITY_STEP := 512
 const MAX_CAPACITY := 1048576
@@ -23,7 +24,8 @@ signal delivered(block: int, count: int)
 var terrain: World
 var mining: MiningJobs
 var builder_ref: WeakRef # avoid RefCounted ownership cycle
-var blueprint_assignments: Dictionary = {} # worker ID -> target
+var blueprint_assignments: Dictionary = {} # worker ID -> current target
+var blueprint_queues: Dictionary = {} # worker ID -> nearby reserved targets
 var blueprint_reservations: Dictionary = {} # target -> worker ID
 var blueprint_scan_cursor := 0
 var depot := Vector3i.ZERO
@@ -40,6 +42,7 @@ var scan_cursor := 0
 func reset(spawn: Vector3i) -> void:
  depot = spawn
  blueprint_assignments.clear()
+ blueprint_queues.clear()
  blueprint_reservations.clear()
  blueprint_scan_cursor = 0
  inventory.clear()
@@ -152,9 +155,12 @@ func _occupied(p: Vector3i, worker_id: int) -> bool:
 
 func release(worker: int, position: Vector3i) -> void:
  if blueprint_assignments.has(worker):
+  for site in blueprint_queues.get(worker,[]):
+   if int(blueprint_reservations.get(site,0)) == worker: blueprint_reservations.erase(site)
   var site: Vector3i = blueprint_assignments[worker]
+  if int(blueprint_reservations.get(site,0)) == worker: blueprint_reservations.erase(site)
   blueprint_assignments.erase(worker)
-  blueprint_reservations.erase(site)
+  blueprint_queues.erase(worker)
   release_stock(worker)
  if assignments.has(worker):
   var drop: Vector3i = assignments[worker]
@@ -203,29 +209,32 @@ func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[
 func reserve_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
  if builder == null or terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
- if available_units(Resources.WOOD) < builder.WOOD_COST: return false
+ var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(available_units(Resources.WOOD))/float(builder.WOOD_COST)))
+ if limit <= 0: return false
  var keys: Array = builder.orders.keys()
  var checked := 0
+ var chosen: Array[Vector3i] = []
+ var depot_path: Array[Vector3i] = []
+ if not _near_depot(c.position): depot_path = _depot_route(c.position,c.id)
+ if depot_path.is_empty() and not _near_depot(c.position): return false
+ var depot_stand: Vector3i = c.position if depot_path.is_empty() else depot_path[-1]
  for offset in mini(keys.size(),builder.MAX_SCAN):
   var p: Vector3i = keys[(blueprint_scan_cursor + offset) % keys.size()]
   checked += 1
   if int(builder.orders[p]) != World.Block.OAK_PLANK or builder.delivered_wood.has(p) or blueprint_reservations.has(p) or not builder._valid_site(p) or builder._occupied(p): continue
-  var depot_path: Array[Vector3i] = []
-  if not _near_depot(c.position): depot_path = _depot_route(c.position,c.id)
-  if depot_path.is_empty() and not _near_depot(c.position): continue
-  var depot_stand: Vector3i = c.position if depot_path.is_empty() else depot_path[-1]
+  if not chosen.is_empty() and (absi(p.x-chosen[0].x)+absi(p.y-chosen[0].y)+absi(p.z-chosen[0].z) > 4): continue
   if _blueprint_route(depot_stand,p,c.id).is_empty(): continue
-  if not reserve_stock(c.id,Resources.WOOD,builder.WOOD_COST): continue
-  blueprint_reservations[p] = c.id
-  blueprint_assignments[c.id] = p
-  c.route = depot_path
-  c.actions.clear()
-  c.activity = "Getting wood for building"
-  blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
-  return true
+  chosen.append(p)
+  if chosen.size() >= limit: break
  if not keys.is_empty(): blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
- return false
-
+ if chosen.is_empty() or not reserve_stock(c.id,Resources.WOOD,builder.WOOD_COST*chosen.size()): return false
+ for p in chosen: blueprint_reservations[p] = c.id
+ blueprint_assignments[c.id] = chosen[0]
+ blueprint_queues[c.id] = chosen
+ c.route = depot_path
+ c.actions.clear()
+ c.activity = "Getting wood for building"
+ return true
 func _progress_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
  var p: Vector3i = blueprint_assignments[c.id]
@@ -237,13 +246,21 @@ func _progress_blueprint(c: Colonist) -> bool:
    c.route = _depot_route(c.position,c.id)
    if c.route.is_empty(): release(c.id,c.position)
    return not c.route.is_empty()
-  if not consume_stock(c.id,Resources.WOOD,builder.WOOD_COST):
+  var count: int = builder.WOOD_COST * blueprint_queues.get(c.id,[]).size()
+  if count <= 0 or not consume_stock(c.id,Resources.WOOD,count):
    release(c.id,c.position)
    return false
-  carried[c.id] = {"block":Resources.WOOD,"count":builder.WOOD_COST}
+  carried[c.id] = {"block":Resources.WOOD,"count":count}
  if builder.accept_wood_delivery(c,p):
-  blueprint_assignments.erase(c.id)
   blueprint_reservations.erase(p)
+  var pending: Array = blueprint_queues.get(c.id,[])
+  if not pending.is_empty() and pending[0] == p: pending.pop_front()
+  if not pending.is_empty() and carried.has(c.id):
+   blueprint_assignments[c.id] = pending[0]
+   c.activity = "Delivered building materials"
+   return true
+  blueprint_assignments.erase(c.id)
+  blueprint_queues.erase(c.id)
   c.activity = "Delivered building materials"
   return true
  var route := _blueprint_route(c.position,p,c.id)
@@ -253,7 +270,6 @@ func _progress_blueprint(c: Colonist) -> bool:
  c.route = route
  c.activity = "Carrying wood to build"
  return true
-
 func reserve(c: Colonist) -> bool:
  if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or free_units() <= 0:
   return false
@@ -394,6 +410,7 @@ func _integer(value: Variant) -> bool:
 
 func restore(data: Dictionary) -> void:
  blueprint_assignments.clear()
+ blueprint_queues.clear()
  blueprint_reservations.clear()
  blueprint_scan_cursor = 0
  inventory.clear()

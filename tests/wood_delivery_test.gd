@@ -43,6 +43,7 @@ func _initialize() -> void:
  ok = ok and _multiple_orders_test()
  ok = ok and _side_build_test()
  ok = ok and _build_clearance_test()
+ ok = ok and _batch_delivery_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -352,4 +353,50 @@ func _build_clearance_test() -> bool:
  stuck.builder.orders[blocked] = World.Block.OAK_PLANK
  for step in 8: stuck.advance(Colony.STEP)
  ok = ok and stuck.colonists[0].position == blocked and stuck.builder.orders.has(blocked)
+ return ok
+
+func _batch_delivery_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-2,7):
+  for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ var hauler = colony.colonists[0]
+ hauler.position = Vector3i(0,50,0)
+ hauler.job_role = "Hauler"
+ colony.colonists[1].health = 0
+ colony.colonists[2].health = 0
+ var a := Vector3i(2,50,0)
+ var b := Vector3i(3,50,0)
+ var stock = colony.logistics
+ var jobs = colony.builder
+ stock.inventory[Resources.WOOD] = 4
+ var ok: bool = jobs.designate(a,World.Block.OAK_PLANK) and jobs.designate(b,World.Block.OAK_PLANK)
+ ok = ok and stock.reserve_blueprint(hauler)
+ ok = ok and stock.blueprint_queues[hauler.id].size() == 2 and stock.reserved_units(Resources.WOOD) == 4
+ ok = ok and stock.progress(hauler) and int(stock.carried[hauler.id]["count"]) == 4
+ var first: Vector3i = stock.blueprint_assignments[hauler.id]
+ hauler.position = first+Vector3i.LEFT
+ hauler.route.clear()
+ ok = ok and stock.progress(hauler)
+ ok = ok and jobs.delivered_wood.get(first,0) == 2 and int(stock.carried[hauler.id]["count"]) == 2
+ var pending: Vector3i = stock.blueprint_assignments[hauler.id]
+ # A reload conserves both delivered and still-carried Wood.
+ var restored := Colony.new()
+ restored.initialize(Vector3i(0,50,0))
+ restored.builder.terrain = world
+ restored.logistics.restore(stock.snapshot())
+ restored.builder.restore(jobs.snapshot())
+ ok = ok and restored.logistics.inventory.get(Resources.WOOD,0) == 2 and restored.builder.delivered_wood.get(first,0) == 2
+ # Cancelling the second target releases the bundle and keeps the first order.
+ ok = ok and jobs.cancel(pending) and jobs.orders.has(first) and stock.blueprint_queues.is_empty()
+ ok = ok and jobs.cancel(first)
+ var total := int(stock.inventory.get(Resources.WOOD,0))
+ for drop in colony.mining.drops.values():
+  if int(drop["block"]) == Resources.WOOD: total += int(drop["count"])
+ ok = ok and total == 4 and stock.blueprint_reservations.is_empty() and stock.stock_claims.is_empty()
  return ok
