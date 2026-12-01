@@ -8,12 +8,26 @@ const PICKAXE := 1
 const AXE := 2
 const MALLET := 3
 const COPPER_PICKAXE := 4
+const COPPER_AXE := 5
+const COPPER_MALLET := 6
 const COPPER_UPGRADE_COST := 2
-const COPPER_MINING_MULTIPLIER := 0.75
-const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE]
+const COPPER_WORK_MULTIPLIER := 0.75
+const COPPER_MINING_MULTIPLIER := COPPER_WORK_MULTIPLIER
+const COPPER_IDS := [COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET]
+const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET]
 
 static func valid(id: int) -> bool:
 	return id in IDS
+
+static func is_copper(id: int) -> bool:
+	return id in COPPER_IDS
+
+static func base_tool(id: int) -> int:
+	match id:
+		COPPER_PICKAXE: return PICKAXE
+		COPPER_AXE: return AXE
+		COPPER_MALLET: return MALLET
+		_: return id
 
 static func default_for_role(role: String) -> int:
 	match role:
@@ -27,6 +41,8 @@ static func label(id: int) -> String:
 		AUTO: return "Automatic starter kit"
 		PICKAXE: return "Starter pickaxe"
 		COPPER_PICKAXE: return "Copper pickaxe (2 ingots)"
+		COPPER_AXE: return "Copper axe (2 ingots)"
+		COPPER_MALLET: return "Copper mallet (2 ingots)"
 		AXE: return "Starter axe"
 		MALLET: return "Building mallet"
 		_: return "Empty hands"
@@ -34,20 +50,21 @@ static func label(id: int) -> String:
 static func allows(id: int, work: String) -> bool:
 	# Auto keeps old saves and the generalist test/sandbox behavior unchanged.
 	if id == AUTO: return true
+	var base := base_tool(id)
 	match work:
-		"ore": return id in [PICKAXE,COPPER_PICKAXE]
-		"dig": return id in [PICKAXE,MALLET,COPPER_PICKAXE]
-		"chop": return id == AXE
-		"build": return id == MALLET
+		"ore": return base == PICKAXE
+		"dig": return base in [PICKAXE,MALLET]
+		"chop": return base == AXE
+		"build": return base == MALLET
 		_: return false
 
 static func duration_multiplier(id: int, work: String) -> float:
 	# A pickaxe can clear ordinary terrain, but the Builder's mallet is faster.
 	# All automatic/default work times remain the verified baseline.
-	if id == COPPER_PICKAXE:
-		if work == "ore": return COPPER_MINING_MULTIPLIER
-		if work == "dig": return 1.5*COPPER_MINING_MULTIPLIER
-	return 1.5 if id == PICKAXE and work == "dig" else 1.0
+	var base := base_tool(id)
+	var multiplier := 1.5 if base == PICKAXE and work == "dig" else 1.0
+	if is_copper(id) and allows(id,work): multiplier *= COPPER_WORK_MULTIPLIER
+	return multiplier
 
 # Hardness is an additive time adjustment in simulated seconds. Keep the
 # verified stone/copper baseline and the 0.25 s simulation tick.

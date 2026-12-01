@@ -205,7 +205,7 @@ func progress(c, seconds: float) -> bool:
 		return false
 	c.activity = "Processing " + output_name()
 	c.work_progress += seconds
-	if c.work_progress < float(r["seconds"]): return true
+	if c.work_progress < c.tool_duration(str(r["work"]),float(r["seconds"])): return true
 	# Consume and create output in the same fixed tick. If the bounded drop
 	# registry cannot accept the output, refund exactly the consumed input.
 	if station == null and not logistics.consume_stock(c.id,input_id,input_count):

@@ -98,6 +98,30 @@ func _run() -> void:
 	ok = ok and copper_copy.colonists[0].tool_id == Tools.COPPER_PICKAXE and copper_copy.logistics.available_units(Resources.COPPER_INGOT) == 0
 	ok = ok and copper_copy.set_tool(1,Tools.AUTO) and copper_copy.logistics.available_units(Resources.COPPER_INGOT) == 2
 	ok = ok and colony.set_role(1,"Builder") and colony.colonists[0].tool_id == Tools.AUTO and colony.logistics.available_units(Resources.COPPER_INGOT) == 2
+	# All copper variants use the same paid material; exchange cannot
+	# duplicate or consume an unrelated stock reservation.
+	ok = ok and colony.set_tool(1,Tools.COPPER_AXE)
+	ok = ok and colony.logistics.available_units(Resources.COPPER_INGOT) == 0
+	profile.refresh()
+	var mallet := Tools.IDS.find(Tools.COPPER_MALLET)
+	ok = ok and not profile.tool_selector.is_item_disabled(mallet)
+	profile.select_tool(mallet)
+	ok = ok and colony.colonists[0].tool_id == Tools.COPPER_MALLET and colony.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and not colony.set_tool(2,Tools.COPPER_AXE)
+	ok = ok and Tools.allows(Tools.COPPER_AXE,"chop") and not Tools.allows(Tools.COPPER_AXE,"ore")
+	ok = ok and Tools.allows(Tools.COPPER_MALLET,"build") and Tools.allows(Tools.COPPER_MALLET,"dig") and not Tools.allows(Tools.COPPER_MALLET,"ore")
+	ok = ok and is_equal_approx(Tools.duration_multiplier(Tools.COPPER_AXE,"chop"),0.75)
+	ok = ok and is_equal_approx(Tools.duration_multiplier(Tools.COPPER_MALLET,"build"),0.75)
+	ok = ok and is_equal_approx(Tools.duration_multiplier(Tools.COPPER_MALLET,"dig"),0.75)
+	ok = ok and Save.save(world,save_path,[],colony.logistics.snapshot(),{},{},colony.worker_roles(),{},colony.worker_names(),colony.worker_tools())
+	var mallet_copy := Colony.new()
+	mallet_copy.initialize(Vector3i(0,50,0))
+	mallet_copy.logistics.restore(Save.restore_logistics(save_path))
+	mallet_copy.restore_worker_tools(Save.restore_worker_tools(save_path))
+	ok = ok and mallet_copy.colonists[0].tool_id == Tools.COPPER_MALLET and mallet_copy.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and mallet_copy.set_tool(1,Tools.COPPER_AXE) and mallet_copy.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and mallet_copy.set_tool(1,Tools.AUTO) and mallet_copy.logistics.available_units(Resources.COPPER_INGOT) == 2
+	ok = ok and colony.set_role(1,"Woodcutter") and colony.logistics.available_units(Resources.COPPER_INGOT) == 2
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

@@ -68,7 +68,7 @@ func _ensure_model(state: State) -> void:
 
 func _update_equipment(state: State) -> void:
 	var cargo := state.activity == "Carrying resources" and active_model_id.ends_with("_crate")
-	var show_mallet := not cargo and (state.tool_id == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
+	var show_mallet := not cargo and (Tools.base_tool(state.tool_id) == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
 	if is_instance_valid(equipment):
 		if active_model_id.ends_with("_crate"):
 			equipment.visible = cargo

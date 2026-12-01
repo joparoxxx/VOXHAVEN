@@ -759,7 +759,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
 		# Recover paid equipment before the existing role-starter reset.
-		if c.tool_id == Tools.COPPER_PICKAXE: _reclaim_copper_tool()
+		if Tools.is_copper(c.tool_id): _reclaim_copper_tool()
 		c.job_role = new_role
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
@@ -780,12 +780,17 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		if c.id != worker_id: continue
 		if c.tool_id == tool: return true
 		if not restoring:
-			if tool == Tools.COPPER_PICKAXE:
-				if c.health <= 0.0 or logistics.available_units(Resources.COPPER_INGOT) < Tools.COPPER_UPGRADE_COST: return false
+			var had_copper := Tools.is_copper(c.tool_id)
+			var wants_copper := Tools.is_copper(tool)
+			if wants_copper and c.health <= 0.0: return false
+			# Equal-cost copper variants exchange the already paid material
+			# without touching stock or another worker's claim.
+			if wants_copper and not had_copper:
+				if logistics.available_units(Resources.COPPER_INGOT) < Tools.COPPER_UPGRADE_COST: return false
 				var remaining := int(logistics.inventory.get(Resources.COPPER_INGOT,0))-Tools.COPPER_UPGRADE_COST
 				if remaining == 0: logistics.inventory.erase(Resources.COPPER_INGOT)
 				else: logistics.inventory[Resources.COPPER_INGOT] = remaining
-			elif c.tool_id == Tools.COPPER_PICKAXE:
+			elif had_copper and not wants_copper:
 				_reclaim_copper_tool()
 		mining.release(c.id)
 		woodcut.release(c.id)
@@ -814,7 +819,7 @@ func worker_tools() -> Dictionary:
 func restore_worker_tools(saved: Dictionary) -> void:
 	for c in colonists:
 		var value = saved.get(str(c.id),Tools.AUTO)
-		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.COPPER_PICKAXE and Tools.valid(int(value)):
+		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.COPPER_MALLET and Tools.valid(int(value)):
 			_change_tool(c.id,int(value),true)
 		else:
 			_change_tool(c.id,Tools.AUTO,true)

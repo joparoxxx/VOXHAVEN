@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — copper tool family source; incremental CI deferred
+- Last full Godot PASS `f82b39a` run 46615355884. Copper Pickaxe `23d9b3a` and this incremental Copper Axe/Mallet addition are NOT RUN per owner batched CI policy.
+- Append stable tool IDs 5 Copper Axe and 6 Copper Mallet. All three copper tools cost two ingots; equal-cost copper exchange retains paid material without consuming stock. Free starter selection or role reset recovers two ingots. Restore paid tool IDs without charge. Central base-tool permission and .75 duration multiplier; axe chop, mallet dig/build/workshop and pickaxe mining retain existing role constraints and fixed-tick rounding. No new assets: existing pickaxe/axe/mallet visuals. Profile availability reflects stock and owned copper variant.
+- Extend profile regression for unaffordable second upgrade, exchange, permissions, duration, reload and exact refunds. Provisional costs/speed, no durability, no new tool meshes. No APK/downloads. Device QA and batched Godot validation open. Next audit production/equipment acceptance criteria and finish remaining major milestone work before a single combined run.
+
 ## 2026-12-01 — copper processing full PASS; first equipment consumer, CI batched
 - Full Godot [46615355884](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46615355884) PASS on `f82b39a`, including Dressed Stone construction, Copper Ingot processing and prior regressions.
 - Small equipment slice: stable tool ID 4 Copper Pickaxe consumes two available Copper Ingots on equip; reclaim both on unequip/role change, no duplicate charge, no stock claim bypass, restore existing worker_tools ID without repayment/refund. Provisional mining duration multiplier .75 (fixed-step rounding applies; dig retains pickaxe penalty). Existing pickaxe visual variant, no new assets. Profile displays cost/available stock and disables unaffordable selection. Test paid equip, reservation exclusion, restore and reclaim.

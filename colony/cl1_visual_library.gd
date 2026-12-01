@@ -35,9 +35,9 @@ static func equipped_model_id(role: String, identifier: int, activity: String, t
 			return "male_colonist" if posmod(identifier-1,2) == 0 else "female_colonist"
 		return model_id(role,identifier,activity)
 	var base := "male_colonist" if posmod(identifier-1,2) == 0 else "female_colonist"
-	if tool in [Tools.PICKAXE,Tools.COPPER_PICKAXE]:
+	if Tools.base_tool(tool) == Tools.PICKAXE:
 		return "miner__muscular__pickaxe" if role == "Miner" else base+"_pickaxe"
-	if tool == Tools.AXE:
+	if Tools.base_tool(tool) == Tools.AXE:
 		return "lumberjack__bulky__axe" if role == "Woodcutter" else base+"_axe"
 	if role in ["Miner","Woodcutter","Hauler"]: return model_id(role,identifier,"Idle")
 	return base
