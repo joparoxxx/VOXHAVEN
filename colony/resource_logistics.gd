@@ -303,6 +303,14 @@ func _progress_blueprint(c: Colonist) -> bool:
    release(c.id,c.position)
    return false
   carried[c.id] = {"block":material,"count":count}
+  # Pickup and delivery are separate simulation phases, even within reach.
+  var outbound := _blueprint_route(c.position,p,c.id)
+  if outbound.is_empty():
+   release(c.id,c.position)
+   return false
+  if outbound.size() != 1 or outbound[0] != c.position: c.route = outbound
+  c.activity = "Carrying wood to build"
+  return true
  if builder.accept_wood_delivery(c,p):
   blueprint_reservations.erase(p)
   var pending: Array = blueprint_queues.get(c.id,[])
