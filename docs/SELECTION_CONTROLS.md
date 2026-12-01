@@ -7,3 +7,7 @@ Select → tap first corner → tap second corner (same block twice for one colu
 Mine retains per-column surface-first depth and its eight-block limit. Place uses a horizontal plane one block above the first selected corner; the requested height is previewed. The requested count must fit the 64-order queue or no orders are added. Unsupported, occupied, blocked or out-of-world columns are skipped and reported; later layers wait for queued support. Doors, beds and houses use Build, not area fill. No changes to simulation, save format or chunk policy.
 
 Validation: previous selection-first baseline full Godot CI PASS on acda8d5 (46634312593). New contextual HUD and inspection source/tests added; new Godot results NOT RUN at documentation time. Physical Android touch, layout, inspection accuracy and performance NOT RUN. No new assets or APK.
+
+## Exact excavation limit
+
+Depth limit fix: a confirmed manual excavation stores the lowest allowed block Y per column, even after completion. Mining designation, reservation and final break reject deeper targets; previously queued deeper jobs are cancelled. The optional manual_bottoms field in dig state persists the limit through save/load. An explicit new selection can authorize another layer; reconfirming a pending column with a different depth replaces its bounds from the current surface. Default depth is 1. Old saves without completed limits cannot reconstruct historical intent. New depth-1, stale-job, autonomous ore, re-confirmation and reload regressions are authored; Godot and Android NOT RUN for this batch.
