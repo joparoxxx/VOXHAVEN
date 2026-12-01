@@ -38,6 +38,10 @@ Builder non-ore breaking now takes 0.5 simulated seconds instead of 0.75, costs 
 
 Area placement retains temporarily occupied block orders. Workers step or jump onto safe adjacent one-block ledges when clearing building sites; Builders prefer unmarked work stands and cannot place blocks through a worker. See [selection controls](docs/SELECTION_CONTROLS.md). Regression source committed; current Godot result and Android verification pending.
 
+## Remote terrain placement
+
+Builders and material Haulers can use a safe stand up to four horizontal blocks and four vertical levels from a terrain target when the extended reach corridor is clear. Furniture retains adjacent access. Placement still checks support, occupied cells and materials. See [controls](docs/SELECTION_CONTROLS.md). New regression source committed; Godot and device validation NOT RUN for this change.
+
 ## Construction material claims
 
 Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Wood delivery and placement are a newer prototype; broader multi-material construction and device validation remain pending.
