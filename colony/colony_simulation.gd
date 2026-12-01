@@ -3,6 +3,7 @@ const Colonist = preload("res://colony/colonist_state.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 const Balance = preload("res://colony/needs_balance.gd")
+const Clock = preload("res://colony/world_clock.gd")
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const WaterJobs = preload("res://colony/water_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
@@ -41,6 +42,7 @@ var farm := FarmJobs.new()
 var water := WaterJobs.new()
 signal auto_mine_queued(position: Vector3i)
 signal auto_tree_queued(position: Vector3i)
+var clock := Clock.new()
 var elapsed := 0.0
 var accumulator := 0.0
 # Excavation planner needs changes, not four full area scans each second.
@@ -83,6 +85,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	dig.mining = mining
 	colonists.clear()
 	elapsed = 0.0
+	clock.restore(Clock.START_TICK)
 	accumulator = 0.0
 	planner_refresh_elapsed = 0.0
 	_ground_cache.clear()
@@ -210,7 +213,9 @@ func advance(delta: float) -> void:
 	builder.terrain = terrain
 	farm.terrain = terrain
 	water.terrain = terrain
-	accumulator += maxf(0.0,delta)
+	# Discard excessive frame gaps rather than simulating an unlimited backlog.
+	if not is_finite(delta) or delta <= 0.0: return
+	accumulator = minf(accumulator+delta,STEP*MAX_STEPS)
 	var steps := 0
 	while accumulator >= STEP and steps < MAX_STEPS:
 		farm.tick(STEP)
@@ -250,6 +255,7 @@ func advance(delta: float) -> void:
 				_settle_unsupported(colonist)
 		accumulator -= STEP
 		elapsed += STEP
+		clock.advance_tick()
 		steps += 1
 
 ## Pending designations plus excavation columns awaiting their current top layer.

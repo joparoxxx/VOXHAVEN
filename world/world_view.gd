@@ -53,6 +53,10 @@ var depth_label: Label
 var depth_controls: HBoxContainer
 var selection_clear_button: Button
 var hud_mode_label: Label
+var clock_label: Label
+var sun_light: DirectionalLight3D
+var daylight_environment: Environment
+var _last_light_tick := -1
 var selection_first := Vector3i.ZERO
 var selection_last := Vector3i.ZERO
 var selection_stage := 0
@@ -160,16 +164,14 @@ func _ready() -> void:
 	# Original textures use the existing owner-approved soft palette.
 	material.shader = preload("res://world/terrain_soft_palette.gdshader")
 	material.set_shader_parameter("terrain_texture", terrain_texture)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-55,-35,0)
-	add_child(light)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-55,-35,0)
+	add_child(sun_light)
 	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("91b7d0")
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = 0.65
+	daylight_environment = Environment.new()
+	env.environment = daylight_environment
+	daylight_environment.background_mode = Environment.BG_COLOR
+	daylight_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	add_child(env)
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -208,6 +210,7 @@ func _ready() -> void:
 		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
 		colony.restore_worker_tools(Save.restore_worker_tools(SAVE_PATH))
 		colony.restore_worker_needs(Save.restore_worker_needs(SAVE_PATH))
+		colony.clock.restore(Save.restore_clock_ticks(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
 		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
 		for p in colony.mining.designations:
@@ -216,6 +219,7 @@ func _ready() -> void:
 			show_woodcut_marker(p)
 		show_build_markers(colony.builder.orders.keys())
 	colony.enable_recovery(restored_ok and Save.restore_recovery_started(SAVE_PATH))
+	_update_daylight()
 	for p in world.furniture: show_furniture(p)
 	stockpile_view = StockpileView.new()
 	add_child(stockpile_view)
@@ -289,6 +293,10 @@ func _ready() -> void:
 		heading.add_child(debug_badge)
 		_make_debug_dialog(layer,frontier_theme)
 		debug_badge.pressed.connect(_open_debug_dialog)
+	clock_label = Label.new()
+	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_label.add_theme_font_size_override("font_size",16)
+	summary.add_child(clock_label)
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
 	panel.name = "Actions"
 	var controls := VBoxContainer.new()
@@ -520,7 +528,7 @@ func _refresh_management() -> void:
 			for plot in colony.farm.plots: farm_lines.append("%s — %s" % [str(plot),colony.farm.stage_label(plot)])
 			result = "\n".join(farm_lines)
 		"Schedule":
-			result = "Elapsed simulation: %d seconds | %s" % [int(colony.elapsed), "Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
+			result = "%s | %s | %s\nOne in-game day: 10 simulation minutes" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
 		"Game & settings":
 			result = "Local offline world | Camera sensitivity: %.1fx | FPS: %d" % [camera_sensitivity, Engine.get_frames_per_second()]
 			if debug_active:
@@ -907,7 +915,23 @@ func _memory_label(monitor: int) -> String:
 	var bytes: float = Performance.get_monitor(monitor)
 	return "%.1f MiB" % (bytes/1048576.0) if bytes > 0.0 else "n/a"
 
+# One existing directional light and ambient environment, updated at HUD cadence.
+# No chunk rebuilds, additional shadow casters, or shader/atlas changes.
+func _update_daylight() -> void:
+	if sun_light == null or daylight_environment == null or _last_light_tick == colony.clock.ticks: return
+	_last_light_tick = colony.clock.ticks
+	var daylight := colony.clock.daylight()
+	daylight_environment.background_color = Color("34465c").lerp(Color("91b7d0"),daylight)
+	daylight_environment.ambient_light_color = Color("b0c1e4").lerp(Color.WHITE,daylight)
+	daylight_environment.ambient_light_energy = lerpf(0.38,0.65,daylight)
+	sun_light.light_energy = lerpf(0.12,1.0,daylight)
+	sun_light.light_color = Color("a9bbec").lerp(Color.WHITE,daylight)
+	# Preserve the approved daylight angle; tint and intensity drive the cycle.
+
 func update_info() -> void:
+	_update_daylight()
+	if clock_label != null:
+		clock_label.text = "%s  |  %s" % [colony.clock.clock_label(),colony.clock.period()]
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
@@ -927,7 +951,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks)
 
 func _new_world_with_backup() -> void:
 	if debug_active: return

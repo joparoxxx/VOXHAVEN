@@ -5,6 +5,7 @@ const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 const Balance = preload("res://colony/needs_balance.gd")
+const Clock = preload("res://colony/world_clock.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -54,7 +55,11 @@ func _initialize() -> void:
 		printerr("FAIL: sustained colony supply balance or recovery margin")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming, water, rest and balance passed")
+	if not _clock_test():
+		printerr("FAIL: clock rollover, pause, speed, frame gap or save")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming, water, rest, balance and clock passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -305,4 +310,44 @@ func _balance_test() -> bool:
 	worker.thirst = 100.0
 	for tick in range(40): colony.advance(Colony.STEP)
 	ok = ok and worker.health == 100.0 and colony.logistics.inventory.is_empty()
+	return ok
+
+func _clock_test() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i.ZERO)
+	var ok := colony.clock.clock_label() == "Day 1 | 08:00"
+	colony.clock.restore(Clock.TICKS_PER_DAY-1)
+	colony.advance(0.125)
+	ok = ok and colony.clock.day() == 1 and colony.clock.clock_label() == "Day 1 | 23:59"
+	colony.advance(0.0)
+	ok = ok and colony.clock.ticks == Clock.TICKS_PER_DAY-1
+	colony.advance(0.125)
+	ok = ok and colony.clock.clock_label() == "Day 2 | 00:00" and colony.clock.daylight() == 0.0
+	var start: int = colony.clock.ticks
+	colony.advance(0.25*3.0)
+	ok = ok and colony.clock.ticks == start+3
+	start = colony.clock.ticks
+	colony.advance(86400.0)
+	ok = ok and colony.clock.ticks == start+Colony.MAX_STEPS and colony.accumulator < Colony.STEP
+	colony.advance(0.25)
+	ok = ok and colony.clock.ticks == start+Colony.MAX_STEPS+1
+	colony.clock.restore(1200)
+	ok = ok and colony.clock.daylight() == 1.0 and colony.clock.period() == "Daylight"
+	colony.clock.restore(600)
+	ok = ok and colony.clock.daylight() > 0.0 and colony.clock.daylight() < 1.0 and colony.clock.period() == "Dawn"
+	var path := "user://voxhaven-clock-test.json"
+	var world := World.new(42)
+	colony.clock.restore(Clock.TICKS_PER_DAY)
+	ok = ok and Save.save(world,path,[],{},{},{},[],{},{},{},false,[],[],{},colony.clock.ticks)
+	var loaded := Clock.new()
+	loaded.restore(Save.restore_clock_ticks(path))
+	ok = ok and loaded.clock_label() == "Day 2 | 00:00"
+	loaded.restore(-1)
+	ok = ok and loaded.ticks == Clock.START_TICK
+	loaded.restore("invalid")
+	ok = ok and loaded.ticks == Clock.START_TICK
+	loaded.restore(12.5)
+	ok = ok and loaded.ticks == Clock.START_TICK
+	DirAccess.remove_absolute(path)
+	ok = ok and Save.restore_clock_ticks(path) == Clock.START_TICK
 	return ok

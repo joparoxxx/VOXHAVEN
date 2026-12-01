@@ -79,7 +79,7 @@ const PAGES := {
 		["Normal speed","Run at 1x.","play","speed1"],
 		["Fast speed","Run at 2x.","fast_forward","speed2"],
 		["Maximum prototype speed","Run at 3x.","fast_forward","speed3"],
-		["Day / night calendar","Day count, seasonal cycle and clock.","sun",""],
+		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes; seasons are planned.","sun",""],
 		["Work / rest timetable","Shift and individual routine settings.","clock",""]],
 	"Research": [
 		["Technology tree","Unlock categories and prerequisite branches.","research",""],
