@@ -21,6 +21,9 @@ const WOODCUT_DURATION := 1.5
 const WOOD_BUILD_DURATION := 1.5
 const YIELD_TIMEOUT := 0.75
 const REPATH_DELAY := 0.5
+# A negotiated retreat has a separate bounded wait, rather than cancelling
+# both jobs on the same tick while one worker is moving out of the lane.
+const PASSAGE_TIMEOUT := 4.0
 var colonists: Array[Colonist] = []
 var mining := MiningJobs.new()
 var logistics := ResourceLogistics.new()
@@ -45,6 +48,7 @@ var _next_job_search: Dictionary = {}
 var job_search_count := 0
 var _clearance_retry: Dictionary = {}
 var _build_clearance_retry: Dictionary = {}
+var _passages: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Release old transports before clearing their drops and depot stock.
@@ -74,6 +78,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_next_job_search.clear()
 	_clearance_retry.clear()
 	_build_clearance_retry.clear()
+	_passages.clear()
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
@@ -217,6 +222,7 @@ func execute(c: Colonist) -> void:
 		c.route.clear()
 		c.actions.clear()
 		return
+	if _resume_passage(c): return
 	if not c.route.is_empty():
 		var p: Vector3i = c.route[0]
 		if not Nav.standable(terrain,p):
@@ -236,23 +242,18 @@ func execute(c: Colonist) -> void:
 				var previous_wait := c.path_wait
 				c.path_wait += STEP
 				c.activity = "Yielding path"
-				# In a head-on encounter, only one worker detours; the other
-				# waits, avoiding both workers repeatedly choosing the same lane.
-				var should_repath: bool = other.route.is_empty() or (other.route[0] == c.position and c.id > other.id)
-				if previous_wait < REPATH_DELAY and c.path_wait >= REPATH_DELAY and should_repath:
-					var occupied := {}
-					for worker in colonists:
-						if worker != c and worker.health > 0.0:
-							occupied[worker.position] = true
-					var alternative: Array[Vector3i] = Nav.route(terrain,c.position,c.route[-1],occupied)
-					if alternative.is_empty() and not other.route.is_empty() and other.route[0] == c.position:
-						alternative = Nav.passing_route(terrain,c.position,c.route[-1],occupied,other.route)
-					if not alternative.is_empty():
-						c.route = alternative
-						c.path_wait = 0.0
-						c.activity = "Finding another path"
-						return
+				if previous_wait < REPATH_DELAY and c.path_wait >= REPATH_DELAY:
+					if not other.route.is_empty() and other.route[0] == c.position:
+						if _negotiate_passage(c,other): return
+					elif other.route.is_empty():
+						var alternative := Nav.route(terrain,c.position,c.route[-1],_occupied_cells(c))
+						if not alternative.is_empty():
+							c.route = alternative
+							c.path_wait = 0.0
+							c.activity = "Finding another path"
+							return
 				if c.path_wait >= YIELD_TIMEOUT:
+					_passages.erase(c.id)
 					mining.release(c.id)
 					woodcut.release(c.id)
 					builder.release(c.id)
@@ -394,6 +395,89 @@ func execute(c: Colonist) -> void:
 					break
 				if not c.route.is_empty(): break
 
+# A head-on pair agrees on one detouring worker before either times out.
+# Prefer the higher ID, but let the other retreat if only their side is open.
+func _occupied_cells(c: Colonist) -> Dictionary:
+	var occupied := {}
+	for worker in colonists:
+		if worker != c and worker.health > 0.0: occupied[worker.position] = true
+	return occupied
+
+func _negotiate_passage(a: Colonist, b: Colonist) -> bool:
+	if _passages.has(a.id) or _passages.has(b.id): return false
+	var high: Colonist = a if a.id > b.id else b
+	var low: Colonist = b if high == a else a
+	for candidate in [high,low]:
+		var c: Colonist = candidate
+		var other: Colonist = low if c == high else high
+		var goal: Vector3i = c.route[-1]
+		var occupied := _occupied_cells(c)
+		var alternative := Nav.route(terrain,c.position,goal,occupied)
+		if not alternative.is_empty():
+			c.route = alternative
+			c.path_wait = 0.0
+			other.path_wait = 0.0
+			c.activity = "Finding another path"
+			return true
+		var passing := Nav.passing_route(terrain,c.position,goal,occupied,other.route)
+		if passing.is_empty(): continue
+		# Stop at the first refuge outside the opposing route. Do not
+		# immediately walk back into the same occupied staircase.
+		var retreat: Array[Vector3i] = []
+		for cell in passing:
+			retreat.append(cell)
+			if not other.route.has(cell):
+				_passages[c.id] = {"goal":goal,"refuge":cell,"other":other.id,
+					"role":c.job_role,"jobs":active_job_count(c.id),"until":elapsed+PASSAGE_TIMEOUT,"retry":elapsed}
+				c.route = retreat
+				c.path_wait = 0.0
+				other.path_wait = 0.0
+				c.activity = "Making room"
+				return true
+	return false
+
+# Only resume the original job after reaching the refuge and obtaining an
+# unoccupied route. A failed handoff uses the usual conservation-aware release.
+func _resume_passage(c: Colonist) -> bool:
+	if not _passages.has(c.id): return false
+	var passage: Dictionary = _passages[c.id]
+	if c.job_role != passage["role"] or active_job_count(c.id) != int(passage["jobs"]):
+		_passages.erase(c.id)
+		return false
+	if not c.route.is_empty(): return false
+	if c.position != passage["refuge"]:
+		_passages.erase(c.id)
+		return false
+	var goal: Vector3i = passage["goal"]
+	if c.position == goal:
+		_passages.erase(c.id)
+		return false
+	if elapsed >= float(passage["until"]):
+		_passages.erase(c.id)
+		mining.release(c.id)
+		woodcut.release(c.id)
+		builder.release(c.id)
+		logistics.release(c.id,c.position)
+		c.actions.clear()
+		c.path_wait = 0.0
+		c.work_progress = 0.0
+		c.activity = "Path blocked"
+		return true
+	if elapsed >= float(passage["retry"]):
+		passage["retry"] = elapsed+REPATH_DELAY
+		var occupied := _occupied_cells(c)
+		for worker in colonists:
+			if worker.id == int(passage["other"]) and worker.health > 0.0:
+				for cell in worker.route: occupied[cell] = true
+		var onward := Nav.route(terrain,c.position,goal,occupied)
+		if not onward.is_empty():
+			_passages.erase(c.id)
+			c.route = onward
+			c.path_wait = 0.0
+			return false
+	c.activity = "Waiting for passage"
+	return true
+
 # Divide mining/woodcut priority between colonists so neither job type starves.
 func _reserve_work(c: Colonist) -> bool:
 	var assigned := false
@@ -428,6 +512,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		c.work_progress = 0.0
 		c.path_wait = 0.0
 		_next_job_search.erase(c.id)
+		_passages.erase(c.id)
 		c.job_role = new_role
 		c.activity = "Idle"
 		return true
@@ -494,6 +579,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 	c.path_wait = 0.0
 	c.position = landing
 	_fall_no_landing.erase(c.id)
+	_passages.erase(c.id)
 	_next_job_search.erase(c.id)
 	c.activity = "Falling"
 	c.remember(landing)
