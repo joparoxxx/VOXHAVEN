@@ -20,12 +20,14 @@ var harvested: Dictionary = {} # tree foot cell -> true
 var designations: Dictionary = {} # tree foot cell -> reserved worker id (0=free)
 var assignments: Dictionary = {} # colonist id -> tree cell
 var work_positions: Dictionary = {} # colonist id -> standable neighboring cell
+var scan_cursor := 0
 
 func reset() -> void:
 	harvested.clear()
 	designations.clear()
 	assignments.clear()
 	work_positions.clear()
+	scan_cursor = 0
 
 func tree_exists(p: Vector3i) -> bool:
 	if terrain == null or harvested.has(p):
@@ -63,12 +65,17 @@ func has_assignment(worker: int) -> bool:
 func reserve(c: Colonist) -> bool:
 	if terrain == null or assignments.has(c.id) or not c.can_work("chop") or not Nav.standable(terrain,c.position):
 		return false
-	var scanned := 0
-	for key in designations.keys():
-		if scanned >= MAX_SCAN:
-			break
-		scanned += 1
-		var p: Vector3i = key
+	var keys := designations.keys()
+	var window: Array[Vector3i] = []
+	for offset in mini(keys.size(),MAX_SCAN):
+		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
+		if c.allows_work_at(p): window.append(p)
+	if not keys.is_empty(): scan_cursor = (scan_cursor+mini(keys.size(),MAX_SCAN))%keys.size()
+	# Rotate the bounded candidate window before ranking nearby jobs, so an
+	# unreachable first tree never permanently starves later work.
+	window.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+		return Nav.heuristic(c.position,a) < Nav.heuristic(c.position,b))
+	for p in window:
 		if int(designations[p]) != 0:
 			continue
 		if not tree_exists(p):
