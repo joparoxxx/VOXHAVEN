@@ -71,6 +71,7 @@ func _initialize() -> void:
 	ok = _check(colony.mining.reserve(miner),"job can restart when occupant leaves",failures) and ok
 	ok = _check(colony.mining.complete(miner),"safe unoccupied target can be mined",failures) and ok
 	ok = _check(world.block_at(support) == World.Block.AIR,"successful mine removes only safe target",failures) and ok
+	ok = _check(world.block_at(deep) == World.Block.STONE and not colony.mining.designate(deep),"fresh depth-one order preserves the lower layer",failures) and ok
 	# Old saves or direct terrain changes can still remove support outside Mine.
 	# The restored gravity must land the character on the next solid floor.
 	var same_pos: Vector3i = miner.position
