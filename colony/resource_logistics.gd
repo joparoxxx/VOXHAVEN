@@ -14,6 +14,7 @@ const CAPACITY_STEP := 512
 const MAX_CAPACITY := 1048576
 const MAX_DROPS := MiningJobs.MAX_DROPS
 const PICKUP_OFFSETS := [
+ Vector3i.ZERO, # cancelled deliveries can drop goods at a walkable foot cell
  Vector3i.UP, Vector3i.LEFT + Vector3i.UP, Vector3i.RIGHT + Vector3i.UP,
  Vector3i.FORWARD + Vector3i.UP, Vector3i.BACK + Vector3i.UP,
  Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK
@@ -171,6 +172,43 @@ func release(worker: int, position: Vector3i) -> void:
   if mining != null and mining.add_drop(position,int(item["block"]),int(item["count"])):
    carried.erase(worker)
  if not carried.has(worker): delivery_claims.erase(worker)
+
+# Plan a local relocation before construction fills a drop's cell. Keep the
+# original entries untouched until the terrain write succeeds.
+func plan_build_drop_clearance(footprint: Array[Vector3i], stand: Vector3i) -> Variant:
+ var moves: Dictionary = {}
+ if mining == null: return moves
+ var planned: Dictionary = {}
+ var candidates: Array[Vector3i] = [stand]
+ for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+  for dy in [0,1,-1]:
+   candidates.append(stand+direction+Vector3i.UP*dy)
+ for source in footprint:
+  if not mining.drops.has(source): continue
+  var entry: Dictionary = mining.drops[source]
+  var found := false
+  for target in candidates:
+   if target in footprint or not Nav.standable(terrain,target): continue
+   var existing: Dictionary = planned.get(target,mining.drops.get(target,{}))
+   if not existing.is_empty() and int(existing["block"]) != int(entry["block"]): continue
+   planned[target] = {"block":int(entry["block"]),"count":int(existing.get("count",0))+int(entry["count"])}
+   moves[source] = target
+   found = true
+   break
+  if not found: return null
+ return moves
+
+func apply_build_drop_clearance(moves: Dictionary) -> void:
+ if mining == null: return
+ for source in moves:
+  var target: Vector3i = moves[source]
+  var entry: Dictionary = mining.drops[source]
+  var existing: Dictionary = mining.drops.get(target,{"block":entry["block"],"count":0})
+  existing["count"] = int(existing["count"])+int(entry["count"])
+  mining.drops[target] = existing
+  mining.drops.erase(source)
+  # An outstanding pickup of the old cell will revalidate and release on
+  # arrival. Never move its claim to another stack or duplicate resources.
 
 func _add_drop(p: Vector3i, block: int, amount: int) -> void:
  if mining == null or amount <= 0:
