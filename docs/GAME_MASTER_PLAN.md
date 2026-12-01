@@ -191,7 +191,7 @@ Exit: mine/chop → pickup → deliver → inspect; tests for full/filtered stor
 
 #### 4B-01 implementation specification — first wooden building block (prepared 2026-11-30)
 
-Status: wood terrain, tracked Hauler delivery, Builder placement and a Place material selector are implemented as a prototype. Pinned Godot 4.5.1 CI passed on the delivery flow; physical testing and remaining lifecycle cases are pending.
+Status: wood terrain, tracked Hauler delivery, Builder placement, bounded access preview and side-supported wood for anchored roofs are implemented as a prototype; latest access and support changes require CI. Pinned Godot 4.5.1 CI passed on the delivery flow; physical testing and remaining lifecycle cases are pending.
 
 - Goal: one placeable full-cell wood building element, using the existing original `oak_plank_block` appearance from `world/architecture_data.gd` / `architecture_visual_library.gd`. A full voxel has no meaningful rotation; defer slabs/stairs/walls with non-cubic geometry until their collision/navigation rules are ready. No new GLB, third-party assets, or per-block scene nodes.
 - Provisional tuning: 2 stored Wood (existing item 100) per block, 1.5 simulated seconds of Builder work at 1x; retain 64 queued build orders, 8-order scan and existing bounded navigation. Do not change dirt cost (1) or speed (0.75 s). Verify resource bootstrap from normal Timber → Hauler → stockpile.

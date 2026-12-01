@@ -1158,13 +1158,14 @@ func pick_block(screen: Vector2) -> void:
 					show_build_preview(p,place_material,false)
 					status.text = "Cannot build: " + issue
 				elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
-					show_build_preview(p,place_material,true)
+					var access: Dictionary = colony.builder.preview_access(p,place_material)
+					show_build_preview(p,place_material,true,bool(access["warning"]))
 					var item := ResourceTypes.WOOD if place_material == World.Block.OAK_PLANK else World.Block.DIRT
 					var cost := 2 if place_material == World.Block.OAK_PLANK else 1
 					var available: int = colony.logistics.available_units(item)
 					var supply := "waiting for materials" if available < cost else "materials available"
 					var material_name := "Wood" if place_material == World.Block.OAK_PLANK else "Dirt"
-					status.text = "Preview: tap again to queue. Need %d %s; %d available (%s)." % [cost,material_name,available,supply]
+					status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
 				elif colony.builder.designate(p,place_material):
 					clear_build_preview()
 					show_build_marker(p)
@@ -1216,7 +1217,7 @@ func clear_build_preview() -> void:
 	build_preview_active = false
 	if build_preview != null: build_preview.visible = false
 
-func show_build_preview(p: Vector3i, block: int, valid: bool) -> void:
+func show_build_preview(p: Vector3i, block: int, valid: bool, warning: bool = false) -> void:
 	if build_preview == null:
 		build_preview = MeshInstance3D.new()
 		var cube := BoxMesh.new()
@@ -1232,7 +1233,7 @@ func show_build_preview(p: Vector3i, block: int, valid: bool) -> void:
 	build_preview_block = block
 	build_preview_active = valid
 	build_preview.position = Vector3(p)+Vector3.ONE*0.5
-	build_preview_material.albedo_color = Color(0.2,0.9,0.5,0.38) if valid else Color(1.0,0.25,0.2,0.38)
+	build_preview_material.albedo_color = (Color(1.0,0.75,0.15,0.42) if warning else Color(0.2,0.9,0.5,0.38)) if valid else Color(1.0,0.25,0.2,0.38)
 	build_preview.visible = true
 
 func show_build_marker(p: Vector3i) -> void:

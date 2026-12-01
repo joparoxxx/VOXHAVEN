@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 construction access and anchored wood — pending CI
+- Base `0c427ea`. Place preview now performs bounded Builder access checks on explicit taps and warns when roles or routes are unavailable; a bounded search miss does not prohibit queuing. Wood can attach to a solid horizontal neighbor to support anchored roof blocks; Dirt retains support-below rules. Supports are rechecked before delivery and completion; no automatic collapse mechanic.
+- Added coverage for blocked/open routes, side-supported Wood delivery and construction, unsupported Dirt/isolated Wood, and removed/restored support. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned CI for this change pending; Android touch, performance and physical device NOT RUN.
+- Next: check exact-revision CI, fix any failures, then continue the 4B-04 house slice (functional door, stairs, bed and rest connection remain unimplemented). Do not mark the house complete or download files.
+
 ## 2026-12-01 clear preview on mode changes — CI PASS
 - Base `477002e` passed pinned Godot 4.5.1 CI run 46561026449. Mine and other mode switches clear an unsubmitted build preview even when an unfinished area selection takes an early return; submitted orders remain unchanged.
 - Added a focused regression for this interaction. Local Godot NOT RUN: the owner requested no file downloads and no checkout is present. Pinned Godot 4.5.1 CI run 46562286505 PASS on `3b448b4`; physical Android touch, layout and FPS NOT RUN.

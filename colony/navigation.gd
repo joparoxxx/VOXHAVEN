@@ -33,6 +33,26 @@ static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionar
 					if not open.has(q): open.append(q)
 	return empty
 
+## Preview-only reachability: one bounded search to any adjacent work stand.
+static func reaches_any(world: World, start: Vector3i, goals: Dictionary) -> bool:
+	if goals.is_empty() or not standable(world,start): return false
+	var queue: Array[Vector3i] = [start]
+	var visited := {start:true}
+	var cursor := 0
+	while cursor < queue.size() and cursor < LIMIT:
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if goals.has(p): return true
+		for d in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+d+Vector3i.UP*dy
+				if visited.has(q) or not standable(world,q): continue
+				if dy == 1 and world.block_at(p+Vector3i.UP*2) != World.Block.AIR: continue
+				if visited.size() >= LIMIT: continue
+				visited[q] = true
+				queue.append(q)
+	return false
+
 static func heuristic(a: Vector3i,b: Vector3i) -> int:
 	return absi(a.x-b.x)+absi(a.z-b.z)
 

@@ -41,6 +41,7 @@ func _initialize() -> void:
  ok = ok and _blocked_route_test()
  ok = ok and _relocated_depot_test()
  ok = ok and _multiple_orders_test()
+ ok = ok and _side_build_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -187,15 +188,21 @@ func _blocked_route_test() -> bool:
  var hauler = colony.colonists[0]
  hauler.position = Vector3i(0,50,0)
  hauler.job_role = "Hauler"
- colony.colonists[1].health = 0
+ var builder = colony.colonists[1]
+ builder.position = Vector3i(0,50,1)
+ builder.job_role = "Builder"
  colony.colonists[2].health = 0
  var target := Vector3i(5,50,0)
  colony.logistics.inventory[Resources.WOOD] = 2
- var ok: bool = colony.builder.designate(target,World.Block.OAK_PLANK)
+ var access: Dictionary = colony.builder.preview_access(target,World.Block.OAK_PLANK)
+ var ok: bool = bool(access["warning"]) and "No Builder route" in str(access["message"])
+ ok = ok and colony.builder.designate(target,World.Block.OAK_PLANK)
  ok = ok and not colony.logistics.reserve_blueprint(hauler)
  ok = ok and colony.logistics.available_units(Resources.WOOD) == 2 and colony.builder.orders.has(target)
  world.set_block(Vector3i(2,50,0),World.Block.AIR)
  world.set_block(Vector3i(2,51,0),World.Block.AIR)
+ access = colony.builder.preview_access(target,World.Block.OAK_PLANK)
+ ok = ok and not bool(access["warning"]) and "route found" in str(access["message"])
  ok = ok and colony.logistics.reserve_blueprint(hauler)
  ok = ok and colony.logistics.progress(hauler)
  ok = ok and colony.logistics.carried.has(hauler.id)
@@ -266,3 +273,40 @@ func _multiple_orders_test() -> bool:
  for target in targets:
   if world.block_at(target) == World.Block.OAK_PLANK: built += 1
  return built == 4 and colony.builder.orders.is_empty() and colony.logistics.inventory.get(Resources.WOOD,0) == 0 and colony.logistics.carried.is_empty()
+
+func _side_build_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-2,9):
+  for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ # An upright support allows the wood block to be attached at its side.
+ world.set_block(Vector3i(3,50,0),World.Block.STONE)
+ world.set_block(Vector3i(3,51,0),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.colonists[0].position = Vector3i(0,50,0)
+ colony.colonists[0].job_role = "Hauler"
+ colony.colonists[1].position = Vector3i(0,50,1)
+ colony.colonists[1].job_role = "Builder"
+ colony.colonists[2].health = 0
+ var target := Vector3i(4,51,0)
+ var ok: bool = colony.builder.placement_issue(target,World.Block.DIRT) == "solid support required"
+ ok = ok and colony.builder.placement_issue(target,World.Block.OAK_PLANK).is_empty()
+ colony.logistics.inventory[Resources.WOOD] = 2
+ ok = ok and colony.builder.designate(target,World.Block.OAK_PLANK)
+ world.set_block(Vector3i(3,51,0),World.Block.AIR)
+ ok = ok and "Blocked" in colony.builder.order_status(target)
+ ok = ok and colony.builder.orders.has(target) and colony.logistics.inventory.get(Resources.WOOD,0) == 2
+ world.set_block(Vector3i(3,51,0),World.Block.STONE)
+ for step in 160:
+  colony.advance(Colony.STEP)
+  if world.block_at(target) == World.Block.OAK_PLANK: break
+ ok = ok and world.block_at(target) == World.Block.OAK_PLANK
+ ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 0 and not colony.builder.orders.has(target)
+ # An isolated floating block is not accepted.
+ var isolated := Vector3i(7,55,0)
+ ok = ok and colony.builder.placement_issue(isolated,World.Block.OAK_PLANK) == "solid support required"
+ return ok

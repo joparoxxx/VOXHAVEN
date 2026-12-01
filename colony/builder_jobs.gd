@@ -1,11 +1,12 @@
 extends RefCounted
-## Bounded build orders. Dirt is buildable; wood delivery is a partial, undispatched ledger.
+## Bounded Dirt and Wood build orders with tracked resource delivery.
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const WOOD_COST := 2
 const MAX_ORDERS := 64
 const MAX_SCAN := 8
+const MAX_PREVIEW_BUILDERS := 3
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 signal built(position: Vector3i,block: int)
 
@@ -39,11 +40,21 @@ func reset(refund_delivered: bool = true) -> void:
 	work_positions.clear()
 	scan_cursor = 0
 
+func _solid_support(p: Vector3i, block: int) -> bool:
+	if terrain == null: return false
+	if terrain.block_at(p+Vector3i.DOWN) not in [World.Block.AIR,World.Block.WATER]: return true
+	# Wood may attach to a solid side, allowing anchored roofs. Existing
+	# blocks do not collapse if that support is later removed.
+	if block == World.Block.OAK_PLANK:
+		for direction in OFFSETS:
+			if terrain.block_at(p+direction) not in [World.Block.AIR,World.Block.WATER]: return true
+	return false
+
 func _valid_site(p: Vector3i) -> bool:
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
 	if logistics != null and p == logistics.depot: return false
-	if terrain.block_at(p) != World.Block.AIR or terrain.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]:
+	if terrain.block_at(p) != World.Block.AIR or not _solid_support(p,int(orders.get(p,World.Block.DIRT))):
 		return false
 	return woodcut == null or not woodcut.tree_exists(p)
 
@@ -65,10 +76,41 @@ func placement_issue(p: Vector3i, block: int) -> String:
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
 	if logistics != null and p == logistics.depot: return "stockpile occupies this cell"
 	if terrain.block_at(p) != World.Block.AIR: return "space is not empty"
-	if terrain.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]: return "solid support required"
+	if not _solid_support(p,block): return "solid support required"
 	if woodcut != null and woodcut.tree_exists(p): return "tree occupies this cell"
 	if _occupied(p): return "colonist occupies this cell"
 	return ""
+
+# Only called on an explicit preview tap. Never treats a bounded search miss
+# as permanent and never prevents the player from queueing an order.
+func preview_access(p: Vector3i, block: int) -> Dictionary:
+	if terrain == null: return {"warning":true,"message":"Access unavailable"}
+	var builders: Array = []
+	var hauler := false
+	for c in workers:
+		if c.health <= 0.0: continue
+		if c.job_role == "Builder": builders.append(c)
+		if c.job_role == "Hauler": hauler = true
+	if builders.is_empty(): return {"warning":true,"message":"No Builder assigned"}
+	var checked := 0
+	var accessible := false
+	for c in builders:
+		if checked >= MAX_PREVIEW_BUILDERS: break
+		checked += 1
+		var goals := {}
+		for direction in OFFSETS:
+			for dy in [0,1,-1]:
+				var stand: Vector3i = p+direction+Vector3i.UP*dy
+				if Nav.standable(terrain,stand) and not _stand_occupied(stand,c.id):
+					goals[stand] = true
+		if Nav.reaches_any(terrain,c.position,goals):
+			accessible = true
+			break
+	if not accessible:
+		return {"warning":true,"message":"No Builder route found in %d bounded searches" % checked}
+	if block == World.Block.OAK_PLANK and not hauler:
+		return {"warning":true,"message":"No Hauler assigned"}
+	return {"warning":false,"message":"Builder route found; delivery route checked when assigned" if block == World.Block.OAK_PLANK else "Builder route found"}
 
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
