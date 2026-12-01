@@ -31,6 +31,7 @@ func find_ore(c, world, mining) -> Variant:
 		if mining.excavation_columns.has(Vector2i(x,z)): continue
 		for dy in range(-VERTICAL_RADIUS,VERTICAL_RADIUS+1):
 			var p := Vector3i(x,c.position.y+dy,z)
+			if not c.allows_work_at(p): continue
 			if world.block_at(p) not in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]:
 				continue
 			if mining.designations.has(p) or not mining.designate(p):
@@ -62,6 +63,7 @@ func find_tree(c, world, woodcut) -> Variant:
 		offsets[key] = (start+offset+1)%trees.size()
 		if absi(p.x-c.position.x) > 16 or absi(p.z-c.position.z) > 16:
 			continue
+		if not c.allows_work_at(p): continue
 		if woodcut.designations.has(p) or not woodcut.designate(p):
 			continue
 		if woodcut.reserve(c):
