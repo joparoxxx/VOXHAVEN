@@ -55,7 +55,8 @@ static func _append_face(vertices: PackedVector3Array,normals: PackedVector3Arra
 static func build(world: World, chunk: Vector2i) -> ArrayMesh:
 	return upload(generate(world,chunk))
 
-static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> Array:
+static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}, layer_y: int = World.HEIGHT-1) -> Array:
+	var ceiling := clampi(layer_y,0,World.HEIGHT-1)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -72,7 +73,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 	var water_indices := PackedInt32Array()
 	var data := world.generate_chunk(chunk)
 	var origin := Vector3i(chunk.x*World.CHUNK_SIZE,0,chunk.y*World.CHUNK_SIZE)
-	for y in World.HEIGHT:
+	for y in range(ceiling+1):
 		for z in World.CHUNK_SIZE:
 			for x in World.CHUNK_SIZE:
 				var block := int(data[(y*World.CHUNK_SIZE+z)*World.CHUNK_SIZE+x])
@@ -84,7 +85,9 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 				for d in DIRS:
 					var q: Vector3i = p+d
 					var neighbor: int
-					if q.x >= 0 and q.x < World.CHUNK_SIZE and q.z >= 0 and q.z < World.CHUNK_SIZE and q.y >= 0 and q.y < World.HEIGHT:
+					if q.y > ceiling:
+						neighbor = World.Block.AIR
+					elif q.x >= 0 and q.x < World.CHUNK_SIZE and q.z >= 0 and q.z < World.CHUNK_SIZE and q.y >= 0 and q.y < World.HEIGHT:
 						neighbor = int(data[(q.y*World.CHUNK_SIZE+q.z)*World.CHUNK_SIZE+q.x])
 					else:
 						neighbor = world.block_at(origin+q)
@@ -96,7 +99,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 								shore = water_top_shore(world,data,origin,p)
 							# Lower only an exposed top. Full-height submerged side faces
 							# meet the next water voxel without a vertical slit.
-							var lower_water: bool = d == Vector3i.UP or _sample_block(world,data,origin,p+Vector3i.UP) == World.Block.AIR
+							var lower_water: bool = d == Vector3i.UP or p.y == ceiling or _sample_block(world,data,origin,p+Vector3i.UP) == World.Block.AIR
 							_append_face(water_vertices,water_normals,water_colors,water_uvs,water_indices,p,d,WATER_COLOR,water_corners,true,lower_water,shore)
 					elif neighbor != World.Block.AIR and neighbor != World.Block.WATER:
 						continue
@@ -111,7 +114,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 						if corners.is_empty() and texture_key != block:
 							corners = atlas.get(Vector2i(block,face_index),PackedVector2Array())
 						_append_face(vertices,normals,colors,uvs,indices,p,d,Color.WHITE if corners.size()==4 else COLORS[block],corners,false)
-						if not atlas.is_empty() and relief_vertices.size() < Relief.MAX_PATCHES * Relief.TRIANGLES_PER_PATCH * 3:
+						if ceiling == World.HEIGHT-1 and not atlas.is_empty() and relief_vertices.size() < Relief.MAX_PATCHES * Relief.TRIANGLES_PER_PATCH * 3:
 							Relief.append_patch(relief_vertices,relief_normals,relief_uvs,relief_colors,p,d,origin+p,corners,block)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
