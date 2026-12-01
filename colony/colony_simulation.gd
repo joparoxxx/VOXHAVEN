@@ -95,6 +95,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	mining.build_stands = builder.work_positions
 	mining.chop_stands = woodcut.work_positions
 	dig.mining = mining
+	mining.priority_columns = dig.priority_columns
 	colonists.clear()
 	elapsed = 0.0
 	clock.restore(Clock.START_TICK)
@@ -571,6 +572,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		var rising := p.y > c.position.y
 		c.position=c.route.pop_front()
+		_route_revisions.erase(c.id)
 		c.stamina=maxf(0.0,c.stamina-2.0*STEP)
 		if logistics.carried.has(c.id):
 			c.activity="Carrying resources"
@@ -971,6 +973,7 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 				c.paid_remaining = Tools.max_durability(tool) if new_material != 0 else 0
 		else:
 			c.paid_remaining = Tools.max_durability(tool) if Tools.material(tool) != 0 else 0
+		cancel_move(c.id)
 		mining.release(c.id)
 		woodcut.release(c.id)
 		builder.release(c.id)
@@ -1119,6 +1122,8 @@ func _settle_unsupported(c: Colonist) -> bool:
 	farm.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
+	manual_moves.erase(c.id)
+	_route_revisions.erase(c.id)
 	# Drop any carried resources at the landing position, not in mid-air.
 	logistics.release(c.id,landing)
 	c.route.clear()
