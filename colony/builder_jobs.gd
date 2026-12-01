@@ -27,6 +27,8 @@ var delivered_wood: Dictionary = {} # position -> legacy wood-equivalent units
 var delivered_material: Dictionary = {} # position -> actual delivered item ID; defaults to Wood
 var wood_progress: Dictionary = {} # position -> completed simulated seconds
 var prerequisites: Dictionary = {} # position -> supporting cells for staged blueprints
+var area_groups: Dictionary = {} # terrain position -> independent layer batch ID
+var next_area_group := 1
 var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
@@ -42,6 +44,8 @@ func reset(refund_delivered: bool = true) -> void:
 	delivered_material.clear()
 	wood_progress.clear()
 	prerequisites.clear()
+	area_groups.clear()
+	next_area_group = 1
 	if logistics != null:
 		for p in orders:
 			logistics.cancel_blueprint(p)
@@ -91,8 +95,20 @@ func _solid_support(p: Vector3i, block: int) -> bool:
 			if terrain.block_at(p+direction) not in [World.Block.AIR,World.Block.WATER]: return true
 	return false
 
+func begin_area() -> int:
+	var id := next_area_group
+	next_area_group += 1
+	return id
+
+func _lower_area_pending(p: Vector3i) -> bool:
+	if not area_groups.has(p): return false
+	var group := int(area_groups[p])
+	for other in area_groups:
+		if other.y < p.y and int(area_groups[other]) == group and orders.has(other): return true
+	return false
+
 func _prerequisites_met(p: Vector3i) -> bool:
-	if terrain == null: return false
+	if terrain == null or _lower_area_pending(p): return false
 	for support in prerequisites.get(p,[]):
 		if terrain.block_at(support) in [World.Block.AIR,World.Block.WATER]: return false
 	return true
@@ -289,6 +305,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
 	if _mining_conflict(p,int(orders[p])): return "Waiting: conflicting mining order"
+	if _lower_area_pending(p): return "Waiting for lower construction layer"
 	if not _prerequisites_met(p): return "Waiting for supporting block"
 	if not _valid_site(p): return "Blocked: site or support changed"
 	if _job_occupied(p,int(orders[p])): return "Waiting for colonist to clear site"
@@ -304,14 +321,15 @@ func order_status(p: Vector3i) -> String:
 	if logistics.available_units(item) < 1: return "Waiting for 1 %s in stockpile" % Resources.display_name(item)
 	return "Waiting for Builder or accessible route"
 
-func designate(p: Vector3i, block: int, wait_for_clearance: bool = false) -> bool:
+func designate(p: Vector3i, block: int, wait_for_clearance: bool = false, area_group: int = 0) -> bool:
 	if not placement_issue(p,block,wait_for_clearance).is_empty(): return false
 	orders[p] = block
+	if area_group > 0 and block not in [DOOR_JOB,BED_JOB]: area_groups[p] = area_group
 	return true
 
 # Queue an upper block only over an already queued, vertically adjacent block.
 # It remains pending until that support physically exists.
-func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_clearance: bool = false) -> bool:
+func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_clearance: bool = false, area_group: int = 0) -> bool:
 	if terrain == null or support != p + Vector3i.DOWN or not orders.has(support): return false
 	if block not in [World.Block.DIRT,World.Block.STONE,World.Block.OAK_PLANK]: return false
 	if orders.has(p) or orders.size() >= MAX_ORDERS or p.y <= 0 or p.y >= World.HEIGHT-2: return false
@@ -322,6 +340,7 @@ func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_cleara
 	if (_occupied(p) and not wait_for_clearance) or (woodcut != null and woodcut.tree_exists(p)) or _mining_conflict(p,block): return false
 	orders[p] = block
 	prerequisites[p] = [support]
+	if area_group > 0: area_groups[p] = area_group
 	return true
 
 # Deposit requires an actual Hauler holding exactly the recipe beside the site.
@@ -385,6 +404,7 @@ func _remove_order(p: Vector3i) -> void:
 		delivered_material.erase(p)
 	wood_progress.erase(p)
 	prerequisites.erase(p)
+	area_groups.erase(p)
 	orders.erase(p)
 	for worker_id in escape_requests.keys():
 		if escape_requests[worker_id] == p: escape_requests.erase(worker_id)
@@ -528,7 +548,10 @@ func snapshot() -> Dictionary:
 		var supports: Array = []
 		for q in prerequisites[p]: supports.append([q.x,q.y,q.z])
 		gates.append([p.x,p.y,p.z,supports])
-	return {"orders":rows,"prerequisites":gates}
+	var groups: Array = []
+	for p in area_groups:
+		if orders.has(p): groups.append([p.x,p.y,p.z,int(area_groups[p])])
+	return {"orders":rows,"prerequisites":gates,"area_groups":groups}
 
 func restore(data: Dictionary) -> void:
 	reset(false)
@@ -582,3 +605,19 @@ func restore(data: Dictionary) -> void:
 				break
 			supports.append(q)
 		if valid and not supports.is_empty(): prerequisites[p] = supports
+
+	var groups = data.get("area_groups",[])
+	if not groups is Array: return
+	# Remap arbitrary saved IDs to bounded fresh IDs; no numeric overflow.
+	var restored_ids := {}
+	for row in groups:
+		if not row is Array or row.size() != 4: continue
+		var valid := true
+		for value in row:
+			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid = false
+		if not valid: continue
+		var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
+		if not orders.has(p) or area_groups.has(p) or int(row[3]) <= 0 or int(orders[p]) in [DOOR_JOB,BED_JOB]: continue
+		var saved_id := int(row[3])
+		if not restored_ids.has(saved_id): restored_ids[saved_id] = begin_area()
+		area_groups[p] = restored_ids[saved_id]
