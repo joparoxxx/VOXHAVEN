@@ -758,6 +758,8 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		_next_job_search.erase(c.id)
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
+		# Recover paid equipment before the existing role-starter reset.
+		if c.tool_id == Tools.COPPER_PICKAXE: _reclaim_copper_tool()
 		c.job_role = new_role
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
@@ -765,11 +767,26 @@ func set_role(worker_id: int, new_role: String) -> bool:
 	return false
 
 # Changing a tool releases the old work through normal reservation APIs.
+func _reclaim_copper_tool() -> void:
+	logistics.inventory[Resources.COPPER_INGOT] = int(logistics.inventory.get(Resources.COPPER_INGOT,0))+Tools.COPPER_UPGRADE_COST
+
 func set_tool(worker_id: int, tool: int) -> bool:
+	return _change_tool(worker_id,tool,false)
+
+# Restore only applies the persisted equipment ID; its cost was already paid.
+func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 	if not Tools.valid(tool): return false
 	for c in colonists:
 		if c.id != worker_id: continue
 		if c.tool_id == tool: return true
+		if not restoring:
+			if tool == Tools.COPPER_PICKAXE:
+				if c.health <= 0.0 or logistics.available_units(Resources.COPPER_INGOT) < Tools.COPPER_UPGRADE_COST: return false
+				var remaining := int(logistics.inventory.get(Resources.COPPER_INGOT,0))-Tools.COPPER_UPGRADE_COST
+				if remaining == 0: logistics.inventory.erase(Resources.COPPER_INGOT)
+				else: logistics.inventory[Resources.COPPER_INGOT] = remaining
+			elif c.tool_id == Tools.COPPER_PICKAXE:
+				_reclaim_copper_tool()
 		mining.release(c.id)
 		woodcut.release(c.id)
 		builder.release(c.id)
@@ -797,10 +814,10 @@ func worker_tools() -> Dictionary:
 func restore_worker_tools(saved: Dictionary) -> void:
 	for c in colonists:
 		var value = saved.get(str(c.id),Tools.AUTO)
-		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.MALLET:
-			set_tool(c.id,int(value))
+		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.COPPER_PICKAXE and Tools.valid(int(value)):
+			_change_tool(c.id,int(value),true)
 		else:
-			set_tool(c.id,Tools.AUTO)
+			_change_tool(c.id,Tools.AUTO,true)
 
 func rename_colonist(id: int, proposed: String) -> bool:
 	var clean := Names.validated(proposed)

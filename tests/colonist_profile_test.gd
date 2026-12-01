@@ -4,6 +4,7 @@ const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
+const Resources = preload("res://colony/resource_types.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -72,6 +73,31 @@ func _run() -> void:
 	ok = ok and restored.worker_names() == colony.worker_names() and restored.colonists[0].id == 1
 	restored.restore_worker_names({"1":"", "2":123, "3":"x".repeat(25)})
 	ok = ok and restored.worker_names() == colony.worker_names()
+	# Paid upgrade: unreserved stock only, no repeat charge, restore without
+	# charging, and exact reclaim on tool or role switch.
+	profile.bind_colony(colony,0)
+	var copper := Tools.IDS.find(Tools.COPPER_PICKAXE)
+	ok = ok and profile.tool_selector.is_item_disabled(copper)
+	ok = ok and not colony.set_tool(1,Tools.COPPER_PICKAXE)
+	colony.logistics.inventory[Resources.COPPER_INGOT] = 2
+	ok = ok and colony.logistics.reserve_stock(99,Resources.COPPER_INGOT,1)
+	ok = ok and not colony.set_tool(1,Tools.COPPER_PICKAXE)
+	colony.logistics.release_stock(99)
+	profile.refresh()
+	ok = ok and not profile.tool_selector.is_item_disabled(copper)
+	profile.select_tool(copper)
+	ok = ok and colony.colonists[0].tool_id == Tools.COPPER_PICKAXE and colony.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and colony.set_tool(1,Tools.COPPER_PICKAXE) and colony.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and Tools.allows(Tools.COPPER_PICKAXE,"ore") and not Tools.allows(Tools.COPPER_PICKAXE,"build")
+	ok = ok and is_equal_approx(Tools.mining_duration(Tools.COPPER_PICKAXE,World.Block.GOLD,1.0),Tools.mining_duration(Tools.PICKAXE,World.Block.GOLD,1.0)*0.75)
+	ok = ok and Save.save(world,save_path,[],colony.logistics.snapshot(),{},{},colony.worker_roles(),{},colony.worker_names(),colony.worker_tools())
+	var copper_copy := Colony.new()
+	copper_copy.initialize(Vector3i(0,50,0))
+	copper_copy.logistics.restore(Save.restore_logistics(save_path))
+	copper_copy.restore_worker_tools(Save.restore_worker_tools(save_path))
+	ok = ok and copper_copy.colonists[0].tool_id == Tools.COPPER_PICKAXE and copper_copy.logistics.available_units(Resources.COPPER_INGOT) == 0
+	ok = ok and copper_copy.set_tool(1,Tools.AUTO) and copper_copy.logistics.available_units(Resources.COPPER_INGOT) == 2
+	ok = ok and colony.set_role(1,"Builder") and colony.colonists[0].tool_id == Tools.AUTO and colony.logistics.available_units(Resources.COPPER_INGOT) == 2
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

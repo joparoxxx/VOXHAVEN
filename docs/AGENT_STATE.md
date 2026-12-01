@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — copper processing full PASS; first equipment consumer, CI batched
+- Full Godot [46615355884](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46615355884) PASS on `f82b39a`, including Dressed Stone construction, Copper Ingot processing and prior regressions.
+- Small equipment slice: stable tool ID 4 Copper Pickaxe consumes two available Copper Ingots on equip; reclaim both on unequip/role change, no duplicate charge, no stock claim bypass, restore existing worker_tools ID without repayment/refund. Provisional mining duration multiplier .75 (fixed-step rounding applies; dig retains pickaxe penalty). Existing pickaxe visual variant, no new assets. Profile displays cost/available stock and disables unaffordable selection. Test paid equip, reservation exclusion, restore and reclaim.
+- Owner reiterated no Godot tests on minor updates. AGENTS.md records explicit [skip ci] policy; this incremental change NOT RUN, batch with next major milestone. No APK/downloads. Next complete copper equipment family and production/progression design; furnace/fuel and physical QA open.
+
 ## 2026-12-01 — copper processing prototype; validation pending
 - Stone construction CI 46615035687 still pending at audit; last full PASS e5ab606. Combined major validation covers both.
 - 5.1: append stable recipe 3 SMELT_COPPER and resource 105 Copper Ingot. Provisional 1 Copper ore -> 1 Copper Ingot in 4 simulated seconds using existing Builder/mallet and Hauler workshop pipeline. No fuel, furnace geometry or distinct smelter profession yet; no Silver/Gold processing or tool upgrade mechanic in this slice. One recipe at a time, typed reservation/refund, repeat target 12, inventory/filter and Production command. Recipe restoration uses registry membership with strict numeric bounds, retaining old save default. Regression covers filtered output, recipe isolation, transit reload/cancel, actual output delivery, repeat cap and invalid recipe.

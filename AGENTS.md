@@ -8,7 +8,8 @@ Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid col
 - Separate simulation, presentation and persistence. Bound planning, navigation and chunk workloads.
 - Target Android ARM64 and Compatibility rendering; profile before claiming performance.
 - Use development branches for gameplay. Do not merge or release without owner approval.
-- Run relevant tests and report actual outcomes; never hide errors or claim unverified builds.
+- Owner CI policy: use [skip ci] for small incremental updates; batch Godot validation at major milestones or failed-run repairs. Record skipped checks as NOT RUN, not PASS. Do not manually dispatch validation for minor updates or build APKs without owner request.
+- Run applicable tests under this CI policy and report actual outcomes; never hide errors or claim unverified builds.
 - Keep README and current documentation accurate. Preserve historical branches.
 
 ## Mandatory autonomous development continuity

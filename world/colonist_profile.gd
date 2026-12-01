@@ -3,6 +3,7 @@ extends AcceptDialog
 const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
+const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
 const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"]
@@ -273,11 +274,16 @@ func refresh() -> void:
 		role_selector.select(index)
 	var tool_index := Tools.IDS.find(worker.tool_id)
 	if tool_index >= 0 and tool_selector.selected != tool_index: tool_selector.select(tool_index)
+	var copper_index := Tools.IDS.find(Tools.COPPER_PICKAXE)
+	var copper_stock := colony.logistics.available_units(Resources.COPPER_INGOT)
+	tool_selector.set_item_disabled(copper_index,worker.tool_id != Tools.COPPER_PICKAXE and (worker.health <= 0.0 or copper_stock < Tools.COPPER_UPGRADE_COST))
+	tool_selector.set_item_text(copper_index,"Copper pickaxe (%d ingots; %d available)" % [Tools.COPPER_UPGRADE_COST,copper_stock])
 	if worker.tool_id == Tools.AUTO:
 		tool_description.text = "Role starter: " + Tools.label(Tools.default_for_role(worker.job_role)) + ". Free starter equipment."
 	else:
 		match worker.tool_id:
 			Tools.PICKAXE: tool_description.text = "Mines ore; digs ordinary terrain more slowly. Cannot build or chop."
+			Tools.COPPER_PICKAXE: tool_description.text = "25% shorter mining work duration than starter pickaxe (fixed-tick rounding applies). Returns 2 ingots on tool or role change."
 			Tools.AXE: tool_description.text = "Cuts trees. Cannot mine or build."
 			Tools.MALLET: tool_description.text = "Builds and clears common blocks. Cannot mine ore or chop."
 			_: tool_description.text = "Hauling needs no tool. Equip a suitable tool for other jobs."
