@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Owner-approved Colonist Development V2 — 2026-12-02
+
+Maintain mining/construction acceptance and extend colonists in order: P0 movement/repath/anti-stuck → bounded role job choice → manual movement and work zones → work presentation/feedback. Then P1 stats/skill XP, equipment gameplay (models delegated), individual schedules/housing/medical and personality/relationships; P2 recruitment/population cap and measured Android optimization. Do not expand population before reliability and device profiling. Local deterministic AI only. Baseline 7eeab39: Godot 46761899183 and Android export 46763363511 PASS; physical QA NOT RUN. First P0 slice implemented in source (see AGENT_STATE); current combined validation pending, automatic scaffolding and later systems remain open.
+
 ## Owner priority override — 2026-12-01: Mining and block placement (P0)
 
 The owner directs development to focus on reliable mining and terrain block placement before any unrelated gameplay or asset expansion. This is an acceptance gate, not a reset or deletion of the longer roadmap. Retain existing systems, save compatibility, 16x16 chunks and Android rendering policy.
