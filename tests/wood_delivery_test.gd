@@ -44,6 +44,7 @@ func _initialize() -> void:
  ok = ok and _side_build_test()
  ok = ok and _build_clearance_test()
  ok = ok and _batch_delivery_test()
+ ok = ok and _buried_drop_clearance_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -399,4 +400,41 @@ func _batch_delivery_test() -> bool:
  for drop in colony.mining.drops.values():
   if int(drop["block"]) == Resources.WOOD: total += int(drop["count"])
  ok = ok and total == 4 and stock.blueprint_reservations.is_empty() and stock.stock_claims.is_empty()
+ return ok
+
+# Construction must not bury a cancelled delivery beneath a finished wall.
+func _buried_drop_clearance_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(6):
+  for z in range(3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(0,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.builder.woodcut = null
+ var hauler = colony.colonists[0]
+ var builder = colony.colonists[1]
+ hauler.job_role = "Hauler"
+ builder.job_role = "Builder"
+ builder.position = Vector3i(2,50,1)
+ colony.colonists[2].health = 0
+ var target := Vector3i(3,50,1)
+ var jobs = colony.builder
+ var stock = colony.logistics
+ var ok: bool = jobs.designate(target,World.Block.OAK_PLANK)
+ jobs.delivered_wood[target] = 2
+ ok = ok and colony.mining.add_drop(target,Resources.WOOD,4)
+ ok = ok and jobs.reserve(builder)
+ # The first work stand is already adjacent to the proposed wall.
+ ok = ok and builder.route.is_empty() and jobs.complete(builder)
+ ok = ok and world.block_at(target) == World.Block.OAK_PLANK and not colony.mining.drops.has(target)
+ ok = ok and stock.unhauled_units() == 4 and colony.mining.drops.has(builder.position)
+ # Pickup directly from a walkable drop cell, including a single-cell landing.
+ hauler.position = builder.position
+ builder.position = Vector3i(2,50,2)
+ ok = ok and stock.reserve(hauler) and hauler.route.is_empty()
+ ok = ok and stock.progress(hauler) and int(stock.carried.get(hauler.id,{}).get("count",0)) == 4
+ ok = ok and stock.unhauled_units() == 0
  return ok
