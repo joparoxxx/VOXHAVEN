@@ -42,7 +42,7 @@ static func _ao_occupied(world: World, data: PackedByteArray, origin: Vector3i, 
 
 static func face_ao(world: World, data: PackedByteArray, origin: Vector3i, p: Vector3i, d: Vector3i, ceiling: int) -> PackedFloat32Array:
 	var u := Vector3i.UP if d.y == 0 else Vector3i.RIGHT
-	var v := d.cross(u)
+	var v := Vector3i(Vector3(d).cross(Vector3(u)))
 	var outside := p+d
 	var sides := [_ao_occupied(world,data,origin,outside-u,ceiling),_ao_occupied(world,data,origin,outside+u,ceiling),_ao_occupied(world,data,origin,outside-v,ceiling),_ao_occupied(world,data,origin,outside+v,ceiling)]
 	var values := PackedFloat32Array()
