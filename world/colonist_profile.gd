@@ -12,11 +12,14 @@ signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
 signal tool_changed(index: int)
+signal move_requested(index: int)
 
 var colony: Colony
 var selected_index := 0
 var name_label: Label
 var status_label: Label
+var move_button: Button
+var cancel_move_button: Button
 var role_selector: OptionButton
 var role_description: Label
 var tool_selector: OptionButton
@@ -102,6 +105,24 @@ func _ready() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(status_label)
+	var move_row := HBoxContainer.new()
+	contents.add_child(move_row)
+	move_button = Button.new()
+	move_button.text = "Move to…"
+	move_button.custom_minimum_size.y = 48
+	move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Frontier.decorate(move_button,"select","FrontierUtility")
+	move_button.pressed.connect(func():
+		move_requested.emit(selected_index))
+	move_row.add_child(move_button)
+	cancel_move_button = Button.new()
+	cancel_move_button.text = "Stop move"
+	cancel_move_button.custom_minimum_size.y = 48
+	cancel_move_button.pressed.connect(func():
+		if colony != null and selected_index < colony.colonists.size():
+			colony.cancel_move(colony.colonists[selected_index].id)
+			refresh())
+	move_row.add_child(cancel_move_button)
 	var needs_panel := PanelContainer.new()
 	needs_panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
 	contents.add_child(needs_panel)
@@ -292,7 +313,9 @@ func refresh() -> void:
 		return
 	var worker = colony.colonists[selected_index]
 	name_label.text = worker.display_name
-	status_label.text = "%s  •  %d / %d" % [worker.activity, selected_index+1, colony.colonists.size()]
+	status_label.text = "%s  •  %d / %d" % [colony.worker_status(worker), selected_index+1, colony.colonists.size()]
+	move_button.disabled = worker.health <= 0.0 or colony.logistics.has_job(worker.id) or colony.logistics.carried.has(worker.id)
+	cancel_move_button.visible = colony.manual_moves.has(worker.id)
 	for key in NEEDS:
 		var value := clampf(float(worker.get(key)),0.0,100.0)
 		needs_bars[key].value = value
