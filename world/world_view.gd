@@ -69,7 +69,7 @@ var last_inspected_at := 0
 var place_height_controls: HBoxContainer
 var place_height_label: Label
 var place_height := 1
-var dig_depth := 2
+var dig_depth := 1
 var depth_label: Label
 var depth_controls: HBoxContainer
 var selection_clear_button: Button
@@ -1293,7 +1293,7 @@ func _select_screen(screen: Vector2) -> void:
 	_record_selection(Vector3i((point-normal*0.01).floor()))
 
 func _mine_selected() -> void:
-	var result := WorkOrders.area(world,colony.mining,colony.woodcut,colony.dig,selection_first,selection_last,dig_depth)
+	var result := WorkOrders.area(world,colony.mining,colony.woodcut,colony.dig,selection_first,selection_last,dig_depth,true)
 	for tree in result["trees"]:
 		show_woodcut_marker(tree)
 	status.text = str(result["message"])
