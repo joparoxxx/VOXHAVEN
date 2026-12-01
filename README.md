@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); [Recovery-first CI PASS on 945f9bd](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600); [Farming CI PASS on c3527c2](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734); [Water collection CI PASS on ccfb828](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46592141846); [Rest and needs CI PASS on 2ced81a](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46594602109); [Survival balance CI PASS on d747fd0](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46596110957); [World clock CI PASS on c849675](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46597602122); schedule source pending validation.
+> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); [Recovery-first CI PASS on 945f9bd](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600); [Farming CI PASS on c3527c2](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734); [Water collection CI PASS on ccfb828](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46592141846); [Rest and needs CI PASS on 2ced81a](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46594602109); [Survival balance CI PASS on d747fd0](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46596110957); [World clock CI PASS on c849675](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46597602122); [Schedule CI PASS on 484c5d1](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46599992675); alerts and wildlife source pending combined validation.
 
 ## Frontier UI V1
 
@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `c849675`; schedule source pending CI.
+Audit: 2026-12-01; last full CI PASS `484c5d1`; alerts and wildlife pending combined CI.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -82,14 +82,14 @@ Audit: 2026-12-01; last full CI PASS `c849675`; schedule source pending CI.
 | 4.5 | Construction and blueprints | 62-component house and full CI PASS on 9596540; device and remaining lifecycle QA open |
 | 4.6 | Colonist equipment and tools | Gameplay, visual and hardness CI PASS 33cbb94; advanced progression and device QA pending |
 | 4.7 | Survival, food, farming and drinking | Automated baseline and balance CI PASS d747fd0; medical care, procedural and device QA open |
-| 4.8 | Day/night cycle | Clock, HUD and lighting CI PASS c849675; work/rest preference source pending CI; alerts and device QA open |
-| 4.9 | Animals and wildlife | Pending |
+| 4.8 | Day/night cycle | Clock/schedule CI PASS 484c5d1; alerts pending combined CI; device QA open |
+| 4.9 | Animals and wildlife | Passive meadow hare source pending CI; observation and device QA open |
 
-**Current position:** 4D-02 work/rest preference. Clock passed pinned CI; schedule source pending.
+**Current position:** 4W-01 passive wildlife. Schedule passed pinned CI; alerts and wildlife pending combined validation.
 
 **Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Clock CI PASS c849675; schedule source pending validation.
 
-**Next actions:** Verify existing schedule run; compact alerts source added with CI intentionally skipped for the small UI update. Batch validation with the next major 4W-01 passive wildlife slice. Preserve 16×16 chunks and streaming policy; physical QA remains open.
+**Next actions:** Validate combined alerts and passive wildlife, then 4W-02 peaceful observation. No new GLBs without approval. Preserve 16×16 chunks and streaming policy; physical QA open.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 

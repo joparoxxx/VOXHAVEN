@@ -6,6 +6,8 @@ const Resources = preload("res://colony/resource_types.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 const Balance = preload("res://colony/needs_balance.gd")
 const Clock = preload("res://colony/world_clock.gd")
+const Wildlife = preload("res://colony/wildlife.gd")
+const WildlifeView = preload("res://world/wildlife_view.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -63,7 +65,11 @@ func _initialize() -> void:
 		printerr("FAIL: work/rest timetable or supply override")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming, water, rest, balance, clock and schedule passed")
+	if not _wildlife_test():
+		printerr("FAIL: wildlife population, movement, streaming or visual prototype")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming, water, rest, balance, clock, schedule and wildlife passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -408,4 +414,42 @@ func _schedule_test() -> bool:
 	ok = ok and colony.clock.rest_window()
 	colony.clock.restore(600)
 	ok = ok and not colony.clock.rest_window()
+	return ok
+
+func _wildlife_test() -> bool:
+	var world := FlatWorld.new()
+	var keys: Array[Vector2i] = []
+	for x in range(4):
+		for z in range(4): keys.append(Vector2i(x,z))
+	for x in range(64):
+		for z in range(64): world.set_block(Vector3i(x,49,z),World.Block.GRASS)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	var wildlife := Wildlife.new()
+	wildlife.terrain = world
+	wildlife.sync_chunks(keys,Vector2i.ZERO,colony.colonists)
+	var other := Wildlife.new()
+	other.terrain = world
+	other.sync_chunks(keys,Vector2i.ZERO,colony.colonists)
+	var ok := wildlife.animals == other.animals and wildlife.animals.size() > 0 and wildlife.animals.size() <= Wildlife.MAX_ANIMALS
+	if wildlife.animals.is_empty(): return false
+	var key: Vector2i = wildlife.animals.keys()[0]
+	var p: Vector3i = wildlife.animals[key]["position"]
+	colony.colonists[0].position = p+Vector3i.LEFT
+	wildlife.advance(0.0,colony.colonists)
+	ok = ok and wildlife.animals[key]["position"] == p
+	wildlife.advance(0.5,colony.colonists)
+	var moved: Vector3i = wildlife.animals[key]["position"]
+	ok = ok and moved != p and world.chunk_of(moved) == key
+	ok = ok and wildlife.animals[key]["activity"] == "Fleeing"
+	var view := WildlifeView.new()
+	view._ready()
+	view.sync(wildlife.animals[key],0.5)
+	ok = ok and view.get_child_count() == 9 and view.position == Vector3(moved)+Vector3(0.5,0,0.5)
+	view.free()
+	world.set_block(moved,World.Block.STONE)
+	wildlife.advance(0.5,colony.colonists)
+	ok = ok and not wildlife.animals.has(key)
+	wildlife.sync_chunks([],Vector2i.ZERO,colony.colonists)
+	ok = ok and wildlife.animals.is_empty()
 	return ok

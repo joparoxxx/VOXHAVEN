@@ -46,13 +46,13 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.8 / 4D-02. Clock, persistence, HUD and lighting automated baseline PASS on `c849675`. Work/rest preference and schedule display source pending CI. Alerts and physical readability remain open.
+**Current position:** Phase 4.9 / 4W-01. Clock and scheduling full CI PASS `484c5d1`; compact HUD alerts source `e131aba` skipped minor CI. Original passive meadow hare source pending combined CI. Physical QA remains open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46597602122](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46597602122) PASS on `c849675`, including calendar and earlier regressions. Scheduling source pending CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46599992675](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46599992675) PASS on `484c5d1`, including schedule and survival. Alerts and wildlife pending combined CI.
 
-- Latest established full Godot CI PASS on c849675. Verify night rest, current-job completion, dawn resume and survival supply regression; then remaining 4D-03 alerts and readability. Permanent loss remains unapproved.
+- Latest established full Godot CI PASS on 484c5d1. Validate combined HUD alerts and passive wildlife, then peaceful observation. No hostile wildlife or permanent loss.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -146,8 +146,8 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
 | 4.7 / 4N | Automated baseline and sustained balance CI PASS d747fd0 | Medical care, crop/sleep visuals, procedural and physical QA |
-| 4.8 / 4D | Clock, persistence, HUD and lighting CI PASS c849675; schedule source pending CI | Alerts, editable shifts and physical readability |
-| 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
+| 4.8 / 4D | Clock and schedule CI PASS 484c5d1; compact alerts source pending combined CI | Physical readability, editable shifts, event history |
+| 4.9 / 4W | Passive meadow hare source pending combined CI | Peaceful observation, visual/device QA |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
 
 Evidence: `world/world_view.gd`, `world/world_save.gd`, `colony/colony_simulation.gd`, `navigation.gd`, `work_orders.gd`, `dig_planner.gd`, `mining_jobs.gd`, `resource_logistics.gd`, `resource_types.gd`, `colonist_state.gd`, `decision.gd`; regression tests `controls_test.gd`, `camera_controls_test.gd`, `selection_concurrency_test.gd`, `mining_refinement_test.gd`, `colonist_path_avoidance_test.gd` plus existing logistics/roles/save/terrain tests in pinned CI. New source: `colony/builder_jobs.gd`, `colony/resource_discovery.gd`, `world/colonist_profile.gd`; new tests: `builder_jobs_test.gd`, `worker_jobs_test.gd`, `colonist_profile_test.gd`, `hauling_queue_test.gd`, `resource_conservation_test.gd`, all in passing pinned CI. Full equipment, farming, clock, wildlife, crafting and event director remain pending. Visual architecture and prop libraries are not functional substitutes. Static water is not drinking; simulation speed is not a world clock.
@@ -227,12 +227,12 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 #### 4.8 — time, day/night and scheduling (P1)
 
 - [ ] **4D-01 World clock:** [automated baseline PASS c849675] 600s/day, 0.25s tick, 08:00 default, optional v1 clock, bounded catch-up, pause/speed and single-light transitions. Physical QA open.
-- [ ] **4D-02 Work/rest scheduling:** [source / CI pending] 06:00–21:00 work preference, 21:00–06:00 rest preference (70/95 stamina), finish active job first, low-stock Farmer/Hauler override, inspect live timetable. No curfew/danger. Editable shifts and actual sleep visuals remain open.
-- [ ] **4D-03 HUD:** [PARTIAL clock baseline PASS c849675; scheduling CI in progress; alerts source / batched CI pending] compact live alert count and actionable Events & alerts page, existing clock and timetable. Small UI commit skips CI by owner request; validate with next major gameplay update. Device readability and persistent event history open.
+- [ ] **4D-02 Work/rest scheduling:** [automated baseline PASS 484c5d1] 06:00–21:00 work preference, 21:00–06:00 rest, atomic jobs finish, low-stock override, live timetable. Individual shifts/sleep visuals open.
+- [ ] **4D-03 HUD:** [PARTIAL clock/schedule CI PASS 484c5d1; alerts pending combined CI] compact alert count and actionable page. Physical readability and persistent event history open.
 
 #### 4.9 — wildlife and animals (P1/P2)
 
-- [ ] **4W-01 Passive wildlife:** one original/approved existing animal species, bounded population, simple wander/flee behavior and chunk-local spawn/despawn; deterministic identity, no population explosion.
+- [ ] **4W-01 Passive wildlife:** [source / CI pending] original primitive meadow hare, six max, deterministic home chunk ID, grass spawn, bounded movement/flee, chunk despawn, no growth or collision. Existing model license unverified; actual visuals/device QA open.
 - [ ] **4W-02 Animal interaction:** peaceful observation and optional gathering/husbandry design; introduce food, enclosure or hunting only with explicit rules and nonlethal fallback where appropriate. No hostile wildlife or lethal combat in this first slice.
 
 Exit: stable spawn/save behavior, navigation separation from workers, bounded AI cost, no duplication across streaming.

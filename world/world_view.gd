@@ -27,6 +27,8 @@ var water_markers: Dictionary = {}
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const ColonyManagement = preload("res://world/colony_management.gd")
 const Alerts = preload("res://world/colony_alerts.gd")
+const Wildlife = preload("res://colony/wildlife.gd")
+const WildlifeView = preload("res://world/wildlife_view.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings","Farm","Collect Water"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
@@ -92,6 +94,8 @@ var _mesh_snapshot_revision := -1
 var _save_load_invalid := false
 var _new_world_dialog: ConfirmationDialog
 var chunks: Dictionary = {}
+var wildlife := Wildlife.new()
+var wildlife_views: Dictionary = {}
 var pending: Array[Vector2i] = []
 var focus := Vector3(8,28,8)
 var camera: Camera3D
@@ -183,6 +187,7 @@ func _ready() -> void:
 	update_camera()
 	refresh_chunks()
 	spawn_colony(spawn)
+	wildlife.terrain = world
 	colony.mining.terrain = world
 	colony.woodcut.terrain = world
 	colony.dig.terrain = world
@@ -547,6 +552,7 @@ func _refresh_management() -> void:
 			result = "\n".join(lines) if not lines.is_empty() else "No colonists currently at urgent wellbeing thresholds."
 		"Farming & animals":
 			var farm_lines := PackedStringArray(["Plots: %d / %d | Food: %d" % [colony.farm.plots.size(),FarmJobs.MAX_PLOTS,logistics.available_units(ResourceTypes.FOOD)]])
+			farm_lines.append("Meadow hares nearby: %d / %d (passive wildlife)" % [wildlife.animals.size(),Wildlife.MAX_ANIMALS])
 			for plot in colony.farm.plots: farm_lines.append("%s — %s" % [str(plot),colony.farm.stage_label(plot)])
 			result = "\n".join(farm_lines)
 		"Schedule":
@@ -1714,6 +1720,25 @@ func refresh_chunks() -> void:
 			if not chunks.has(key) and not (worker.is_started() and key == active_key and active_revision == revision): pending.append(key)
 	pending.sort_custom(func(a: Vector2i,b: Vector2i) -> bool: return a.distance_squared_to(center_chunk) < b.distance_squared_to(center_chunk))
 
+func _wildlife_exclusions() -> Dictionary:
+	var result := {}
+	for p in colony.farm.plots: result[p+Vector3i.UP] = true
+	for p in colony.water.sites: result[p] = true
+	for p in colony.builder.orders: result[p] = true
+	return result
+
+func _sync_wildlife_views(seconds: float) -> void:
+	for key in wildlife_views.keys():
+		if not wildlife.animals.has(key):
+			wildlife_views[key].queue_free()
+			wildlife_views.erase(key)
+	for key in wildlife.animals:
+		if not wildlife_views.has(key):
+			var view := WildlifeView.new()
+			add_child(view)
+			wildlife_views[key] = view
+		wildlife_views[key].sync(wildlife.animals[key],seconds)
+
 func _process(_delta: float) -> void:
 	# Gesture events are batched here, not applied separately at touch rate.
 	if camera_dirty:
@@ -1722,7 +1747,11 @@ func _process(_delta: float) -> void:
 	if chunk_check_dirty:
 		chunk_check_dirty = false
 		refresh_chunks()
+	var before := colony.elapsed
 	if simulation_speed > 0.0: colony.advance(_delta*simulation_speed)
+	if not wildlife.animals.is_empty():
+		wildlife.advance(colony.elapsed-before,colony.colonists,_wildlife_exclusions())
+	_sync_wildlife_views(_delta*simulation_speed)
 	metric_elapsed += _delta
 	if metric_elapsed >= 1.0:
 		metric_elapsed = fmod(metric_elapsed,1.0)
@@ -1733,6 +1762,7 @@ func _process(_delta: float) -> void:
 	hud_elapsed += _delta
 	if hud_elapsed >= HUD_UPDATE_INTERVAL:
 		hud_elapsed = 0.0
+		wildlife.sync_chunks(chunks.keys(),center_chunk,colony.colonists,_wildlife_exclusions())
 		update_info()
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
