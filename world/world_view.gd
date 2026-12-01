@@ -219,6 +219,7 @@ func _ready() -> void:
 			colony.set_role(colony.colonists[i].id,saved_roles[i])
 		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
 		colony.restore_worker_tools(Save.restore_worker_tools(SAVE_PATH))
+		colony.restore_worker_equipment(Save.restore_worker_equipment(SAVE_PATH))
 		colony.restore_worker_needs(Save.restore_worker_needs(SAVE_PATH))
 		colony.clock.restore(Save.restore_clock_ticks(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
@@ -229,6 +230,9 @@ func _ready() -> void:
 		for p in colony.woodcut.designations:
 			show_woodcut_marker(p)
 		show_build_markers(colony.builder.orders.keys())
+	# Playable worlds use Wood as the emergency/automatic starter tier;
+	# legacy tool IDs and paid equipment remain intact.
+	colony.enable_equipment_progression()
 	colony.enable_recovery(restored_ok and Save.restore_recovery_started(SAVE_PATH))
 	_update_daylight()
 	for p in world.furniture: show_furniture(p)
@@ -1015,7 +1019,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return

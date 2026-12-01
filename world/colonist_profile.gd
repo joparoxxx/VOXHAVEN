@@ -20,6 +20,7 @@ var role_selector: OptionButton
 var role_description: Label
 var tool_selector: OptionButton
 var tool_description: Label
+var repair_wood_button: Button
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
@@ -152,6 +153,12 @@ func _ready() -> void:
 	tool_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tool_description.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(tool_description)
+	repair_wood_button = Button.new()
+	repair_wood_button.text = "Repair Wood tool (2 Wood)"
+	repair_wood_button.custom_minimum_size.y = 48
+	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
+	repair_wood_button.pressed.connect(_repair_wood_tool)
+	contents.add_child(repair_wood_button)
 	refresh()
 
 func _add_need(parent: VBoxContainer, key: String) -> void:
@@ -251,6 +258,12 @@ func select_role(index: int) -> void:
 		job_changed.emit(selected_index)
 	refresh()
 
+func _repair_wood_tool() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.repair_wood_tool(colony.colonists[selected_index].id):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func select_tool(index: int) -> void:
 	if colony == null or selected_index >= colony.colonists.size() or index < 0 or index >= Tools.IDS.size(): return
 	if colony.set_tool(colony.colonists[selected_index].id,Tools.IDS[index]):
@@ -274,24 +287,33 @@ func refresh() -> void:
 		role_selector.select(index)
 	var tool_index := Tools.IDS.find(worker.tool_id)
 	if tool_index >= 0 and tool_selector.selected != tool_index: tool_selector.select(tool_index)
-	var copper_stock := colony.logistics.available_units(Resources.COPPER_INGOT)
-	for copper_id in Tools.COPPER_IDS:
-		var copper_index := Tools.IDS.find(copper_id)
-		var owned := Tools.is_copper(worker.tool_id)
-		tool_selector.set_item_disabled(copper_index,worker.tool_id != copper_id and (worker.health <= 0.0 or (not owned and copper_stock < Tools.COPPER_UPGRADE_COST)))
-		var label := Tools.label(copper_id)
-		tool_selector.set_item_text(copper_index,label + (" — paid upgrade" if owned else " — %d available" % copper_stock))
+	for paid_id in Tools.STONE_IDS + Tools.COPPER_IDS:
+		var paid_index := Tools.IDS.find(paid_id)
+		var item := Tools.material(paid_id)
+		var stock := colony.logistics.available_units(item)
+		var owned: bool = Tools.material(worker.tool_id) == item
+		tool_selector.set_item_disabled(paid_index,worker.tool_id != paid_id and (worker.health <= 0.0 or (not owned and stock < Tools.cost(paid_id))))
+		tool_selector.set_item_text(paid_index,Tools.label(paid_id) + (" — owned" if owned else " — %d available" % stock))
+	var effective: int = worker.effective_tool()
+	var maximum := Tools.max_durability(effective)
+	repair_wood_button.visible = Tools.is_wood(effective)
+	repair_wood_button.disabled = worker.health <= 0.0 or worker.wood_remaining >= Tools.WOOD_DURABILITY or colony.logistics.available_units(Resources.WOOD) < Tools.WOOD_REPAIR_COST
 	if worker.tool_id == Tools.AUTO:
-		tool_description.text = "Role starter: " + Tools.label(Tools.default_for_role(worker.job_role)) + ". Free starter equipment."
+		tool_description.text = "Role starter: " + Tools.label(effective if worker.tiered_equipment else Tools.default_for_role(worker.job_role)) + ". Free starter equipment."
 	else:
 		match worker.tool_id:
 			Tools.PICKAXE: tool_description.text = "Mines ore; digs ordinary terrain more slowly. Cannot build or chop."
-			Tools.COPPER_PICKAXE: tool_description.text = "25% shorter mining work duration than starter pickaxe. Copper variants exchange freely; reverting to starter gear returns 2 ingots."
-			Tools.COPPER_AXE: tool_description.text = "25% shorter tree-cutting duration. Cannot mine or build. Copper variants exchange freely; reverting returns 2 ingots."
-			Tools.COPPER_MALLET: tool_description.text = "25% shorter building, digging and workshop work duration. Cannot mine ore or chop. Copper variants exchange freely; reverting returns 2 ingots."
+			Tools.WOOD_PICKAXE, Tools.WOOD_AXE, Tools.WOOD_MALLET: tool_description.text = "Wood starter tier. Repair with 2 Wood; worn tools work more slowly."
+			Tools.STONE_PICKAXE, Tools.STONE_AXE, Tools.STONE_MALLET: tool_description.text = "Stone tier: 1.0 base work duration. Paid variants retain wear on exchange."
+			Tools.COPPER_PICKAXE: tool_description.text = "Copper mining tier: 0.75 base work duration. Exchange retains wear; salvage is proportional."
+			Tools.COPPER_AXE: tool_description.text = "25% shorter tree-cutting duration. Cannot mine or build. Copper variants exchange freely; salvage depends on remaining wear."
+			Tools.COPPER_MALLET: tool_description.text = "25% shorter building, digging and workshop work duration. Cannot mine ore or chop. Copper variants exchange freely; salvage depends on remaining wear."
 			Tools.AXE: tool_description.text = "Cuts trees. Cannot mine or build."
 			Tools.MALLET: tool_description.text = "Builds and clears common blocks. Cannot mine ore or chop."
 			_: tool_description.text = "Hauling needs no tool. Equip a suitable tool for other jobs."
+	if maximum > 0:
+		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
+		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"
 	match worker.job_role:
 		"Miner": role_description.text = "Searches nearby for reachable copper, silver and gold."
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."

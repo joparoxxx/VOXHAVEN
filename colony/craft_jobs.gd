@@ -222,6 +222,7 @@ func progress(c, seconds: float) -> bool:
 	if station != null: c.route = logistics._depot_route(c.position,c.id)
 	c.stamina = maxf(0.0,c.stamina-2.0)
 	c.activity = output_name() + " ready for hauling"
+	c.wear_tool()
 	return true
 
 func snapshot() -> Dictionary:

@@ -122,6 +122,31 @@ func _run() -> void:
 	ok = ok and mallet_copy.set_tool(1,Tools.COPPER_AXE) and mallet_copy.logistics.available_units(Resources.COPPER_INGOT) == 0
 	ok = ok and mallet_copy.set_tool(1,Tools.AUTO) and mallet_copy.logistics.available_units(Resources.COPPER_INGOT) == 2
 	ok = ok and colony.set_role(1,"Woodcutter") and colony.logistics.available_units(Resources.COPPER_INGOT) == 2
+	# Tiered runtime: AUTO is role-appropriate Wood, not a bypass.
+	colony.enable_equipment_progression()
+	ok = ok and colony.colonists[0].effective_tool() == Tools.WOOD_AXE
+	var worker = colony.colonists[0]
+	worker.wood_remaining = 1
+	worker.wear_tool()
+	ok = ok and worker.wood_remaining == 0 and worker.can_work("chop") and worker.tool_duration("chop",1.0) > 1.25
+	ok = ok and colony.set_tool(1,Tools.WOOD_PICKAXE) and worker.wood_remaining == 0
+	colony.logistics.inventory[Resources.WOOD] = 2
+	ok = ok and colony.repair_wood_tool(1) and worker.wood_remaining == Tools.WOOD_DURABILITY and colony.logistics.available_units(Resources.WOOD) == 0
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 2
+	ok = ok and colony.set_tool(1,Tools.STONE_AXE) and worker.paid_remaining == Tools.STONE_DURABILITY
+	worker.wear_tool()
+	ok = ok and colony.set_tool(1,Tools.STONE_MALLET) and worker.paid_remaining == Tools.STONE_DURABILITY-1
+	var equipment_copy := Colony.new()
+	equipment_copy.initialize(Vector3i(0,50,0))
+	ok = ok and Save.save(world,save_path,[],colony.logistics.snapshot(),{},{},colony.worker_roles(),{},colony.worker_names(),colony.worker_tools(),false,[],[],{},800,{},colony.worker_equipment())
+	equipment_copy.logistics.restore(Save.restore_logistics(save_path))
+	equipment_copy.restore_worker_tools(Save.restore_worker_tools(save_path))
+	equipment_copy.restore_worker_equipment(Save.restore_worker_equipment(save_path))
+	ok = ok and equipment_copy.colonists[0].paid_remaining == Tools.STONE_DURABILITY-1 and equipment_copy.colonists[0].tiered_equipment
+	ok = ok and equipment_copy.set_tool(1,Tools.WOOD_MALLET) and equipment_copy.logistics.available_units(Resources.DRESSED_STONE) == 1
+	worker.paid_remaining = 1
+	worker.wear_tool()
+	ok = ok and worker.tool_id == Tools.WOOD_MALLET and worker.paid_remaining == 0 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

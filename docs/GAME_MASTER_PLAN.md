@@ -46,7 +46,7 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 5.1. Last full CI PASS f82b39a; copper equipment source pending batched CI. Owner-directed equipment tier progression starts with Wood, then Stone, Copper, Iron, optional Gold, Diamond and final alloy (working name Havensteel). See [Equipment progression](EQUIPMENT_PROGRESSION.md).
+**Current position:** Phase 5.1. Last full CI PASS f82b39a; Wood/Stone/Copper equipment and durability source pending batched CI. Tier prerequisites, Iron, optional Gold, Diamond and final alloy remain open. See [Equipment progression](EQUIPMENT_PROGRESSION.md).
 
 ### Next execution and acceptance gates
 

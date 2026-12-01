@@ -22,15 +22,46 @@ var actions: Array[String] = []
 # assigns a distinct role to each of its three workers.
 var job_role: String = "Generalist"
 var tool_id: int = Tools.AUTO
+# Legacy simulation saves retain AUTO behavior until explicitly migrated.
+var tiered_equipment := false
+var wood_remaining := Tools.WOOD_DURABILITY
+var paid_remaining := 0
 var activity := "Idle"
 var resting := false
 var next_decision := 0.0
 
+func effective_tool() -> int:
+	if tiered_equipment:
+		if tool_id == Tools.AUTO: return Tools.wood_for(Tools.default_for_role(job_role))
+		if tool_id in [Tools.PICKAXE,Tools.AXE,Tools.MALLET]: return Tools.wood_for(tool_id)
+	return tool_id
+
 func can_work(work: String) -> bool:
-	return Tools.allows(tool_id,work)
+	return Tools.allows(effective_tool(),work)
+
+func durability() -> int:
+	var tool := effective_tool()
+	if Tools.is_wood(tool): return wood_remaining
+	if Tools.material(tool) != 0: return paid_remaining
+	return 0
+
+func wear_multiplier() -> float:
+	return Tools.WORN_WOOD_MULTIPLIER if Tools.is_wood(effective_tool()) and wood_remaining == 0 else 1.0
 
 func tool_duration(work: String, base: float) -> float:
-	return base*Tools.duration_multiplier(tool_id,work)
+	return base*Tools.duration_multiplier(effective_tool(),work)*wear_multiplier()
+
+# Only successful completed work calls this. Worn wood remains a slower
+# emergency tool; paid equipment breaks into the worker's wood fallback.
+func wear_tool() -> void:
+	var tool := effective_tool()
+	if Tools.is_wood(tool):
+		wood_remaining = maxi(0,wood_remaining-1)
+	elif Tools.material(tool) != 0:
+		paid_remaining = maxi(0,paid_remaining-1)
+		if paid_remaining == 0:
+			tool_id = Tools.wood_for(tool)
+			activity = "Tool worn out — using Wood"
 
 func remember(p: Vector3i) -> void:
 	memory.erase(p)

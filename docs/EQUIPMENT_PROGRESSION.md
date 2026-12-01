@@ -9,15 +9,15 @@ Optional speed branch: Iron → Gold; return to Iron path or upgrade to Diamond 
 
 | Material | Work duration multiplier (Stone = 1) | Durability (completed actions) | Color direction | Status |
 |---|---:|---:|---|---|
-| Wood | 1.25 | 40 | warm brown, carved head | planned first visual and gameplay baseline |
-| Stone | 1.00 | 120 | cool grey, chipped head | planned |
-| Copper | 0.75 | 250 | muted copper orange, riveted head | equipment source exists, durability/visuals pending |
+| Wood | 1.25 | 40 | warm brown, carved head | gameplay source implemented; external visual pending |
+| Stone | 1.00 | 120 | cool grey, chipped head | gameplay source implemented; external visual pending |
+| Copper | 0.75 | 250 | muted copper orange, riveted head | equipment and durability source implemented; external visual pending |
 | Iron | 0.65 | 550 | slate silver, reinforced head | ore/recipe/tool planned |
 | Gold | 0.40 | 60 | warm gold, compact head | optional; existing raw gold terrain, processed recipe planned |
 | Diamond | 0.60 | 1400 | muted teal crystal, socketed head | ore/recipe/tool planned |
 | Havensteel | 0.50 | 2400 | graphite with muted teal inlay, layered alloy head | working name; source and recipe planned |
 
-All quantities and multipliers are provisional tuning, not implemented stats. Fixed 0.25s simulation step can collapse nominal differences; benchmark actual completed actions and refine within budget to ensure Gold retains fastest effective work where measurable. Apply tool-family permissions (pickaxe ore/dig, axe chop, mallet dig/build/craft); not a universal tool. Existing role starter tools remain compatible with old saves during migration.
+Quantities and multipliers remain provisional. Wood/Stone/Copper stats now have source implementations pending batched validation; later tiers remain planned. Fixed 0.25s simulation step can collapse nominal differences; benchmark actual completed actions and refine within budget to ensure Gold retains fastest effective work where measurable. Apply tool-family permissions (pickaxe ore/dig, axe chop, mallet dig/build/craft); not a universal tool. Existing role starter tools remain compatible with old saves during migration.
 
 ## Implementation order
 
@@ -39,3 +39,6 @@ Catalog lists Quaternius Cube World Tools/Axe_Wood.gltf, Pickaxe_Wood.gltf, matc
 Asset ID: wood_pickaxe; type: prop/equipment; use: starter Miner; proposed width 0.50 block (8 source px), height 0.75 block (12 px), depth 0.1875 block (3 px); Y up, bottom-center source pivot, explicit hand-grip offset verified in Godot. Original carved straight handle, asymmetric two-ended wooden head with squared/stepped end, restrained dark binding strip; silhouette distinct from Minecraft tools. Warm walnut shaft, lighter head and muted binding, 2–3 shades; 16×16 or 32×32 texture. No standalone animation; colonist uses existing five clips. Target ≤100 triangles, one material. Editable source .bbmodel or deterministic generator, texture, preview, source/license manifest and Godot/Android check statuses. Proposed canonical equipment subcategory needs registration/layout update before export; do not create binary until approved. Asset manifest status: EXTERNAL HANDOFF; source/model/texture/preview not yet created; import, animation grip and device QA NOT RUN.
 
 No new GLB, APK, downloads, gameplay implementation, Godot CI, or catalog changes in this checkpoint.
+
+## Wood/Stone gameplay checkpoint
+Append tool IDs 7–9 Wood and 10–12 Stone (Pickaxe/Axe/Mallet order); preserve 0–6. Playable worlds enable role-based Wood AUTO and map legacy free explicit starters to Wood behavior without changing saved IDs. Headless legacy fixtures retain baseline until opted in. Shared Wood wear per worker persists across role/tool changes; zero wear is a slower emergency tool (extra 1.5 duration multiplier), repair 2 Wood. Stone costs 2 Dressed Stone, Copper costs 2 Copper Ingots; same-material variant exchange preserves remaining wear; salvage floor(cost × remaining/max) on exit; depleted paid gear falls back to corresponding Wood without refund. Successful mine/chop/build/craft consumes one wear; movement/failed tasks do not. Optional worker_equipment v1 dictionary; legacy paid tools default full wear. Existing visuals unchanged. Godot tests NOT RUN per owner incremental policy. Tier prerequisite gates and later metals remain open.

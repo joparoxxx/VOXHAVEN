@@ -460,11 +460,12 @@ func execute(c: Colonist) -> void:
 		c.work_progress += STEP
 		var target: Vector3i = mining.assignments[c.id]
 		var block := terrain.block_at(target)
-		var break_duration := Tools.mining_duration(c.tool_id,block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)
+		var break_duration := Tools.mining_duration(c.effective_tool(),block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
 		if mining.complete(c):
+			c.wear_tool()
 			# The one-second idle retry limit is for failed searches, not completed work.
 			_next_job_search.erase(c.id)
 			return
@@ -475,6 +476,7 @@ func execute(c: Colonist) -> void:
 			return
 		c.work_progress = 0.0
 		if woodcut.complete(c):
+			c.wear_tool()
 			return
 	if builder.has_assignment(c.id):
 		c.activity = "Building"
@@ -488,6 +490,7 @@ func execute(c: Colonist) -> void:
 			return
 		c.work_progress = 0.0
 		if builder.complete(c):
+			c.wear_tool()
 			return
 	if farm.has_assignment(c.id):
 		farm.progress(c,logistics,STEP)
@@ -759,7 +762,8 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
 		# Recover paid equipment before the existing role-starter reset.
-		if Tools.is_copper(c.tool_id): _reclaim_copper_tool()
+		_reclaim_paid_tool(c)
+		c.paid_remaining = 0
 		c.job_role = new_role
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
@@ -767,8 +771,28 @@ func set_role(worker_id: int, new_role: String) -> bool:
 	return false
 
 # Changing a tool releases the old work through normal reservation APIs.
-func _reclaim_copper_tool() -> void:
-	logistics.inventory[Resources.COPPER_INGOT] = int(logistics.inventory.get(Resources.COPPER_INGOT,0))+Tools.COPPER_UPGRADE_COST
+func _reclaim_paid_tool(c: Colonist) -> void:
+	var item := Tools.material(c.tool_id)
+	if item == 0: return
+	# Salvage only intact material-equivalent units; spent wear is never reset
+	# by switching to a cheaper tool or changing jobs.
+	var count := floori(float(Tools.cost(c.tool_id)*c.paid_remaining)/float(Tools.max_durability(c.tool_id)))
+	if count > 0: logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
+
+func enable_equipment_progression() -> void:
+	for c in colonists: c.tiered_equipment = true
+
+func repair_wood_tool(worker_id: int) -> bool:
+	for c in colonists:
+		if c.id != worker_id: continue
+		if c.health <= 0.0 or not Tools.is_wood(c.effective_tool()) or c.wood_remaining >= Tools.WOOD_DURABILITY: return false
+		if logistics.available_units(Resources.WOOD) < Tools.WOOD_REPAIR_COST: return false
+		var remaining := int(logistics.inventory.get(Resources.WOOD,0))-Tools.WOOD_REPAIR_COST
+		if remaining == 0: logistics.inventory.erase(Resources.WOOD)
+		else: logistics.inventory[Resources.WOOD] = remaining
+		c.wood_remaining = Tools.WOOD_DURABILITY
+		return true
+	return false
 
 func set_tool(worker_id: int, tool: int) -> bool:
 	return _change_tool(worker_id,tool,false)
@@ -780,18 +804,21 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		if c.id != worker_id: continue
 		if c.tool_id == tool: return true
 		if not restoring:
-			var had_copper := Tools.is_copper(c.tool_id)
-			var wants_copper := Tools.is_copper(tool)
-			if wants_copper and c.health <= 0.0: return false
-			# Equal-cost copper variants exchange the already paid material
-			# without touching stock or another worker's claim.
-			if wants_copper and not had_copper:
-				if logistics.available_units(Resources.COPPER_INGOT) < Tools.COPPER_UPGRADE_COST: return false
-				var remaining := int(logistics.inventory.get(Resources.COPPER_INGOT,0))-Tools.COPPER_UPGRADE_COST
-				if remaining == 0: logistics.inventory.erase(Resources.COPPER_INGOT)
-				else: logistics.inventory[Resources.COPPER_INGOT] = remaining
-			elif had_copper and not wants_copper:
-				_reclaim_copper_tool()
+			var old_material := Tools.material(c.tool_id)
+			var new_material := Tools.material(tool)
+			if new_material != 0 and c.health <= 0.0: return false
+			# Same-material variants exchange without resetting their wear.
+			if old_material != new_material:
+				if new_material != 0:
+					var cost := Tools.cost(tool)
+					if logistics.available_units(new_material) < cost: return false
+					var remaining := int(logistics.inventory.get(new_material,0))-cost
+					if remaining == 0: logistics.inventory.erase(new_material)
+					else: logistics.inventory[new_material] = remaining
+				_reclaim_paid_tool(c)
+				c.paid_remaining = Tools.max_durability(tool) if new_material != 0 else 0
+		else:
+			c.paid_remaining = Tools.max_durability(tool) if Tools.material(tool) != 0 else 0
 		mining.release(c.id)
 		woodcut.release(c.id)
 		builder.release(c.id)
@@ -819,10 +846,31 @@ func worker_tools() -> Dictionary:
 func restore_worker_tools(saved: Dictionary) -> void:
 	for c in colonists:
 		var value = saved.get(str(c.id),Tools.AUTO)
-		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.COPPER_MALLET and Tools.valid(int(value)):
+		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.STONE_MALLET and Tools.valid(int(value)):
 			_change_tool(c.id,int(value),true)
 		else:
 			_change_tool(c.id,Tools.AUTO,true)
+
+func worker_equipment() -> Dictionary:
+	var result := {}
+	for c in colonists:
+		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining}
+	return result
+
+func restore_worker_equipment(saved: Dictionary) -> void:
+	for c in colonists:
+		var row = saved.get(str(c.id),{})
+		if not row is Dictionary: continue
+		var tiered = row.get("tiered",false)
+		c.tiered_equipment = tiered is bool and tiered
+		var wood = row.get("wood",Tools.WOOD_DURABILITY)
+		if (wood is int or wood is float) and is_finite(float(wood)) and float(wood) == floor(float(wood)):
+			c.wood_remaining = int(clampf(float(wood),0.0,float(Tools.WOOD_DURABILITY)))
+		var max_paid := Tools.max_durability(c.tool_id) if Tools.material(c.tool_id) != 0 else 0
+		var paid = row.get("paid",max_paid)
+		if (paid is int or paid is float) and is_finite(float(paid)) and float(paid) == floor(float(paid)):
+			c.paid_remaining = int(clampf(float(paid),0.0,float(max_paid)))
+		if max_paid > 0 and c.paid_remaining == 0: c.tool_id = Tools.wood_for(c.tool_id)
 
 func rename_colonist(id: int, proposed: String) -> bool:
 	var clean := Names.validated(proposed)

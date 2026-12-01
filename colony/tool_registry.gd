@@ -1,5 +1,6 @@
 extends RefCounted
 const World = preload("res://world/voxel_world.gd")
+const Resources = preload("res://colony/resource_types.gd")
 ## Stable primary-tool IDs. AUTO preserves the original role starter kit.
 ## Starter tools are free; copper upgrade is backed by stored ingots. Tool IDs are not item IDs.
 const AUTO := -1
@@ -10,11 +11,25 @@ const MALLET := 3
 const COPPER_PICKAXE := 4
 const COPPER_AXE := 5
 const COPPER_MALLET := 6
+const WOOD_PICKAXE := 7
+const WOOD_AXE := 8
+const WOOD_MALLET := 9
+const STONE_PICKAXE := 10
+const STONE_AXE := 11
+const STONE_MALLET := 12
+const WOOD_IDS := [WOOD_PICKAXE,WOOD_AXE,WOOD_MALLET]
+const STONE_IDS := [STONE_PICKAXE,STONE_AXE,STONE_MALLET]
+const WOOD_DURABILITY := 40
+const STONE_DURABILITY := 120
+const COPPER_DURABILITY := 250
+const WOOD_REPAIR_COST := 2
+const WOOD_WORK_MULTIPLIER := 1.25
+const WORN_WOOD_MULTIPLIER := 1.5
 const COPPER_UPGRADE_COST := 2
 const COPPER_WORK_MULTIPLIER := 0.75
 const COPPER_MINING_MULTIPLIER := COPPER_WORK_MULTIPLIER
 const COPPER_IDS := [COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET]
-const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET]
+const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET,WOOD_PICKAXE,WOOD_AXE,WOOD_MALLET,STONE_PICKAXE,STONE_AXE,STONE_MALLET]
 
 static func valid(id: int) -> bool:
 	return id in IDS
@@ -22,11 +37,38 @@ static func valid(id: int) -> bool:
 static func is_copper(id: int) -> bool:
 	return id in COPPER_IDS
 
+static func is_wood(id: int) -> bool:
+	return id in WOOD_IDS
+
+static func is_stone(id: int) -> bool:
+	return id in STONE_IDS
+
+static func material(id: int) -> int:
+	if is_copper(id): return Resources.COPPER_INGOT
+	if is_stone(id): return Resources.DRESSED_STONE
+	return 0
+
+static func cost(id: int) -> int:
+	return 2 if material(id) != 0 else 0
+
+static func max_durability(id: int) -> int:
+	if is_wood(id): return WOOD_DURABILITY
+	if is_stone(id): return STONE_DURABILITY
+	if is_copper(id): return COPPER_DURABILITY
+	return 0
+
+static func wood_for(id: int) -> int:
+	match base_tool(id):
+		PICKAXE: return WOOD_PICKAXE
+		AXE: return WOOD_AXE
+		MALLET: return WOOD_MALLET
+		_: return HANDS
+
 static func base_tool(id: int) -> int:
 	match id:
-		COPPER_PICKAXE: return PICKAXE
-		COPPER_AXE: return AXE
-		COPPER_MALLET: return MALLET
+		COPPER_PICKAXE, WOOD_PICKAXE, STONE_PICKAXE: return PICKAXE
+		COPPER_AXE, WOOD_AXE, STONE_AXE: return AXE
+		COPPER_MALLET, WOOD_MALLET, STONE_MALLET: return MALLET
 		_: return id
 
 static func default_for_role(role: String) -> int:
@@ -40,6 +82,12 @@ static func label(id: int) -> String:
 	match id:
 		AUTO: return "Automatic starter kit"
 		PICKAXE: return "Starter pickaxe"
+		WOOD_PICKAXE: return "Wood pickaxe"
+		WOOD_AXE: return "Wood axe"
+		WOOD_MALLET: return "Wood mallet"
+		STONE_PICKAXE: return "Stone pickaxe (2 dressed stone)"
+		STONE_AXE: return "Stone axe (2 dressed stone)"
+		STONE_MALLET: return "Stone mallet (2 dressed stone)"
 		COPPER_PICKAXE: return "Copper pickaxe (2 ingots)"
 		COPPER_AXE: return "Copper axe (2 ingots)"
 		COPPER_MALLET: return "Copper mallet (2 ingots)"
@@ -63,7 +111,9 @@ static func duration_multiplier(id: int, work: String) -> float:
 	# All automatic/default work times remain the verified baseline.
 	var base := base_tool(id)
 	var multiplier := 1.5 if base == PICKAXE and work == "dig" else 1.0
-	if is_copper(id) and allows(id,work): multiplier *= COPPER_WORK_MULTIPLIER
+	if allows(id,work):
+		if is_copper(id): multiplier *= COPPER_WORK_MULTIPLIER
+		elif is_wood(id): multiplier *= WOOD_WORK_MULTIPLIER
 	return multiplier
 
 # Hardness is an additive time adjustment in simulated seconds. Keep the
