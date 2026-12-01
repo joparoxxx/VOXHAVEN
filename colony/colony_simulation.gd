@@ -90,6 +90,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	logistics.builder_ref = weakref(builder)
 	builder.woodcut = woodcut
 	builder.mining = mining
+	mining.build_stands = builder.work_positions
+	mining.chop_stands = woodcut.work_positions
 	dig.mining = mining
 	colonists.clear()
 	elapsed = 0.0
@@ -253,7 +255,7 @@ func advance(delta: float) -> void:
 			planner_refresh_elapsed += STEP
 			if planner_refresh_elapsed >= 1.0:
 				planner_refresh_elapsed = 0.0
-				dig.schedule()
+				dig.schedule(true)
 		else:
 			planner_refresh_elapsed = 0.0
 		var targets := _mining_clearance_targets()
