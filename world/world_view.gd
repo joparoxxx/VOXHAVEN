@@ -553,6 +553,10 @@ func _refresh_management() -> void:
 		"Farming & animals":
 			var farm_lines := PackedStringArray(["Plots: %d / %d | Food: %d" % [colony.farm.plots.size(),FarmJobs.MAX_PLOTS,logistics.available_units(ResourceTypes.FOOD)]])
 			farm_lines.append("Meadow hares nearby: %d / %d (passive wildlife)" % [wildlife.animals.size(),Wildlife.MAX_ANIMALS])
+			for key in wildlife.animals:
+				var animal: Dictionary = wildlife.animals[key]
+				farm_lines.append("Hare %s — %s | %s" % [str(key),animal["activity"],str(animal["position"])])
+			farm_lines.append("Use Inspect to observe a visible hare. No capture or hunting.")
 			for plot in colony.farm.plots: farm_lines.append("%s — %s" % [str(plot),colony.farm.stage_label(plot)])
 			result = "\n".join(farm_lines)
 		"Schedule":
@@ -1233,6 +1237,26 @@ func select_action(action: String) -> void:
 			clear_selection()
 			status.text = "Collect Water: tap dry ground beside water. Assign a Hauler."
 
+# Inspect only visible ambient animals ahead of the terrain ray hit.
+# Other modes retain their existing terrain selection.
+func _inspect_wildlife(screen: Vector2, hit: Dictionary) -> bool:
+	if camera == null or wildlife.animals.is_empty(): return false
+	var origin := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	var best := origin.distance_to(Vector3(hit["position"])) if not hit.is_empty() else 200.0
+	var selected: Variant = null
+	for key in wildlife.animals:
+		if not wildlife_views.has(key) or not chunks.has(key): continue
+		var view: Node3D = wildlife_views[key]
+		var distance := WildlifeView.inspect_distance(origin,direction,view.global_position+Vector3(0,0.37,0))
+		if distance >= 0.0 and distance < best:
+			best = distance
+			selected = key
+	if selected == null: return false
+	var row: Dictionary = wildlife.animals[selected]
+	status.text = "Meadow hare | Passive | %s | %s" % [row["activity"],str(row["position"])]
+	return true
+
 func pick_block(screen: Vector2) -> void:
 	if action_mode == "Pan":
 		return
@@ -1240,6 +1264,7 @@ func pick_block(screen: Vector2) -> void:
 		_select_screen(screen)
 		return
 	var hit := _ray_hit(screen)
+	if action_mode == "Inspect" and _inspect_wildlife(screen,hit): return
 	if hit.is_empty():
 		return
 	var collider = hit.get("collider",null)

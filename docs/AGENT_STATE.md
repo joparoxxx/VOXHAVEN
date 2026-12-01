@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — peaceful wildlife observation source; small UI CI skipped
+- Combined wildlife and HUD CI 46601867021 pending at audit; do not claim PASS.
+- 4W-02 baseline: existing Inspect mode selects a rendered hare using bounded read-only ray/sphere check before terrain occlusion; reports species, passive disposition, activity and cell. No colliders or interaction with mining, camera or orders. Farming & animals lists loaded hare IDs/activities/positions and reuses existing Inspect command. Ray miss/behind/hit regression added. No new assets, resource production, enclosure, capture or hunting; those remain design-gated.
+- Minor observation update intentionally skips CI per owner; combined test at next major feature. Physical device and actual visual QA remain open. Next inspect Phase 5 production dependencies after confirming wildlife CI.
+
 ## 2026-12-01 — schedule CI PASS; passive wildlife source pending
 - Full pinned Godot [run 46599992675](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46599992675) PASS on `484c5d1`, including scheduling and prior survival regression. Small HUD alert commit `e131aba` intentionally skipped CI; included in next major validation.
 - 4W-01 source: original meadow hare prototype, nine shared box meshes, four shared materials, 108 triangles before import/render optimizations, no physics collision, shadows, external texture, new GLB or animal resource production. Catalogued Cube World sheep exists with Idle/Walk but its bundled license is absent, so do not activate it until provenance verified. Manifest: ID meadow_hare; source world/wildlife_view.gd, simulation colony/wildlife.gd; generated original in-engine geometry for VOXHAVEN, author project AI implementation, repository license policy; status source / CI pending.

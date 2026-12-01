@@ -53,3 +53,15 @@ func sync(row: Dictionary, seconds: float) -> void:
 	var direction: Vector3i = row["direction"]
 	if direction != Vector3i.ZERO:
 		rotation.y = atan2(float(direction.x),float(direction.z))
+
+# Read-only inspection sphere around the rendered body; no physics collider.
+static func inspect_distance(origin: Vector3, direction: Vector3, center: Vector3) -> float:
+	var offset := origin-center
+	var ray := direction.normalized()
+	var b := offset.dot(ray)
+	var discriminant := b*b-offset.length_squared()+0.42*0.42
+	if discriminant < 0.0 or direction.is_zero_approx(): return -1.0
+	var near := -b-sqrt(discriminant)
+	var far := -b+sqrt(discriminant)
+	if far < 0.0: return -1.0
+	return maxf(0.0,near)

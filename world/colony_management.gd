@@ -63,7 +63,8 @@ const PAGES := {
 	"Farming & animals": [
 		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],
 		["Harvest / irrigation","Farmers automatically harvest ripe plots; irrigation is planned.","water",""],
-		["Animal management","Wildlife, pens, feeding and animal products.","grass",""]],
+		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
+		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
 		["Workstations","Select workshops and processing stations.","crafting",""],
 		["Recipes & crafting","Inputs, outputs and craft queue.","checklist",""],

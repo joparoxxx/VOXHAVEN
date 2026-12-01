@@ -447,6 +447,10 @@ func _wildlife_test() -> bool:
 	view.sync(wildlife.animals[key],0.5)
 	ok = ok and view.get_child_count() == 9 and view.position == Vector3(moved)+Vector3(0.5,0,0.5)
 	view.free()
+	var ray_center := Vector3(0,0.37,0)
+	ok = ok and WildlifeView.inspect_distance(Vector3(0,0.37,-3),Vector3.BACK,ray_center) > 2.0
+	ok = ok and WildlifeView.inspect_distance(Vector3(0,0.37,-3),Vector3.FORWARD,ray_center) < 0.0
+	ok = ok and WildlifeView.inspect_distance(Vector3(2,0.37,-3),Vector3.BACK,ray_center) < 0.0
 	world.set_block(moved,World.Block.STONE)
 	wildlife.advance(0.5,colony.colonists)
 	ok = ok and not wildlife.animals.has(key)

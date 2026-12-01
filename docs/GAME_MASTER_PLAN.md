@@ -46,7 +46,7 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.9 / 4W-01. Clock and scheduling full CI PASS `484c5d1`; compact HUD alerts source `e131aba` skipped minor CI. Original passive meadow hare source pending combined CI. Physical QA remains open.
+**Current position:** Phase 4.9 / 4W-02. Clock and scheduling full CI PASS `484c5d1`; compact HUD alerts source `e131aba` skipped minor CI. Original passive meadow hare pending combined CI; observation source pending batched CI. Physical QA remains open.
 
 ### Next execution and acceptance gates
 
@@ -147,7 +147,7 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
 | 4.7 / 4N | Automated baseline and sustained balance CI PASS d747fd0 | Medical care, crop/sleep visuals, procedural and physical QA |
 | 4.8 / 4D | Clock and schedule CI PASS 484c5d1; compact alerts source pending combined CI | Physical readability, editable shifts, event history |
-| 4.9 / 4W | Passive meadow hare source pending combined CI | Peaceful observation, visual/device QA |
+| 4.9 / 4W | Passive meadow hare and peaceful observation source pending CI | Visual/device QA and design-gated husbandry |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
 
 Evidence: `world/world_view.gd`, `world/world_save.gd`, `colony/colony_simulation.gd`, `navigation.gd`, `work_orders.gd`, `dig_planner.gd`, `mining_jobs.gd`, `resource_logistics.gd`, `resource_types.gd`, `colonist_state.gd`, `decision.gd`; regression tests `controls_test.gd`, `camera_controls_test.gd`, `selection_concurrency_test.gd`, `mining_refinement_test.gd`, `colonist_path_avoidance_test.gd` plus existing logistics/roles/save/terrain tests in pinned CI. New source: `colony/builder_jobs.gd`, `colony/resource_discovery.gd`, `world/colonist_profile.gd`; new tests: `builder_jobs_test.gd`, `worker_jobs_test.gd`, `colonist_profile_test.gd`, `hauling_queue_test.gd`, `resource_conservation_test.gd`, all in passing pinned CI. Full equipment, farming, clock, wildlife, crafting and event director remain pending. Visual architecture and prop libraries are not functional substitutes. Static water is not drinking; simulation speed is not a world clock.
@@ -233,7 +233,7 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 #### 4.9 — wildlife and animals (P1/P2)
 
 - [ ] **4W-01 Passive wildlife:** [source / CI pending] original primitive meadow hare, six max, deterministic home chunk ID, grass spawn, bounded movement/flee, chunk despawn, no growth or collision. Existing model license unverified; actual visuals/device QA open.
-- [ ] **4W-02 Animal interaction:** peaceful observation and optional gathering/husbandry design; introduce food, enclosure or hunting only with explicit rules and nonlethal fallback where appropriate. No hostile wildlife or lethal combat in this first slice.
+- [ ] **4W-02 Animal interaction:** [peaceful observation source / batched CI pending] existing Inspect selects visible hare without collision; live identity, activity and position on Farming & animals page. Gathering, husbandry, enclosure and hunting remain design-gated. No hostile wildlife.
 
 Exit: stable spawn/save behavior, navigation separation from workers, bounded AI cost, no duplication across streaming.
 
