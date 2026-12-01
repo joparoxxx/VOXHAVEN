@@ -85,7 +85,7 @@ func reserve(c: Colonist, logistics = null) -> bool:
 	for wanted in [RIPE,PREPARED,QUEUED]:
 		if wanted == RIPE and logistics != null and not harvest_allowed(logistics): continue
 		for p in plots:
-			if int(plots[p]["stage"]) != wanted or claims.has(p) or not valid_site(p): continue
+			if not c.allows_work_at(p) or int(plots[p]["stage"]) != wanted or claims.has(p) or not valid_site(p): continue
 			var stand: Vector3i = p+Vector3i.UP
 			if occupied.has(stand): continue
 			var route := Nav.route(terrain,c.position,stand,occupied)
