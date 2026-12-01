@@ -1312,20 +1312,21 @@ func _place_selected() -> void:
 		return
 	var block := area_material_selector.get_selected_id()
 	var base_y := selection_first.y + 1
+	var area_group: int = colony.builder.begin_area()
 	var queued := 0
 	var markers: Array[Vector3i] = []
 	var skipped := 0
 	for z in range(mini(selection_first.z,selection_last.z),maxi(selection_first.z,selection_last.z)+1):
 		for x in range(mini(selection_first.x,selection_last.x),maxi(selection_first.x,selection_last.x)+1):
 			var base := Vector3i(x,base_y,z)
-			if not colony.builder.designate(base,block,true):
+			if not colony.builder.designate(base,block,true,area_group):
 				skipped += place_height
 				continue
 			queued += 1
 			markers.append(base)
 			for level in range(1,place_height):
 				var target := base + Vector3i.UP*level
-				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN,true):
+				if not colony.builder.designate_above(target,block,target+Vector3i.DOWN,true,area_group):
 					skipped += place_height-level
 					break
 				queued += 1
