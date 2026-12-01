@@ -262,7 +262,9 @@ func work_route(start: Vector3i, p: Vector3i, block: int, worker_id: int, prefer
 		for direction in OFFSETS:
 			for dy in [0,1,-1]:
 				var next: Vector3i = cell+direction+Vector3i.UP*dy
-				if blocked.has(next) or not Nav.can_step(terrain,cell,next): continue
+				# Occupied cells are not legal work stands, but a temporary
+				# occupant may yield on a walking route. Execution owns collision checks.
+				if not Nav.can_step(terrain,cell,next): continue
 				var cost := int(costs[cell])+1
 				if cost >= int(costs.get(next,1000000)): continue
 				if not costs.has(next) and costs.size() >= MAX_REACH_SEARCH: continue
