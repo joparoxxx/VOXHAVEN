@@ -100,6 +100,7 @@ func _farm_test() -> bool:
 	colony.farm.terrain = world
 	colony.set_role(1,"Farmer")
 	colony.set_role(2,"Hauler")
+	colony.set_role(3,"Builder") # persisted playable roles, even for inactive fixture worker
 	colony.colonists[1].position = Vector3i(0,50,1)
 	colony.colonists[2].health = 0
 	var ok: bool = colony.farm.designate(plot) and not colony.farm.designate(plot)
