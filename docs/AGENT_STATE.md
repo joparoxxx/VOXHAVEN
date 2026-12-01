@@ -1,6 +1,7 @@
 # VOXHAVEN agent checkpoint
 
 ## 2026-12-01 — enforce exact mining depth
+- Final integration: retain existing adjacent work reach (no long-range shaft extraction); discard conflicting lower-layer designations on fresh/revised requests and restore, and keep the current floor protected when cancelling a pending plan. Adopt restored active jobs for cancellation. Consolidated regression uses actual mining completion at x1, autonomous discovery, stale reservation, persisted limit and explicit deeper reauthorization; tests authored but NOT RUN.
 - Depth limit fix: a confirmed manual excavation stores the lowest allowed block Y per column, even after completion. Mining designation, reservation and final break reject deeper targets; previously queued deeper jobs are cancelled. The optional manual_bottoms field in dig state persists the limit through save/load. An explicit new selection can authorize another layer; reconfirming a pending column with a different depth replaces its bounds from the current surface. Default depth is 1. Old saves without completed limits cannot reconstruct historical intent. New depth-1, stale-job, autonomous ore, re-confirmation and reload regressions are authored; Godot and Android NOT RUN for this batch.
 - No APK, new assets, chunk or role changes. Source/test commits c74daa2 through 351edda; CI deferred under owner policy.
 
