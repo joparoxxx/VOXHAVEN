@@ -11,7 +11,7 @@ class FlatWorld extends "res://world/voxel_world.gd":
 
 func _initialize() -> void:
  var world := FlatWorld.new()
- for x in range(5):
+ for x in range(-2,5):
   for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
  var colony := Colony.new()
  colony.initialize(Vector3i(0,50,0))
@@ -32,7 +32,7 @@ func _initialize() -> void:
  stock.carried[hauler.id] = {"block":Resources.WOOD,"count":2}
  ok = ok and not jobs.accept_wood_delivery(hauler,p)
  hauler.job_role = "Hauler"
- hauler.position = Vector3i(0,50,0)
+ hauler.position = Vector3i(-2,50,0)
  ok = ok and not jobs.accept_wood_delivery(hauler,p)
  hauler.position = p + Vector3i.LEFT
  stock.carried[hauler.id] = {"block":Resources.WOOD,"count":2}
