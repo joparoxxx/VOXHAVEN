@@ -2,7 +2,7 @@
 
 ## 2026-12-01 — Haven Beacon first gameplay slice
 - Owner requested a beacon-like colony structure. Initial source: one player-designated beacon for 4 Dressed Stone and 2 Copper Ingots; remove returns those materials. Within horizontal radius 8 and vertical range 8, mining/chopping/building work duration multiplier 0.5; existing fixed simulation tick still quantizes timing. Procedural non-colliding beam, no new GLB. Coordinates persisted in optional v1 beacon field. Not a copy of third-party art; no tiered bases or selectable effects.
-- Focused tests added; CI pending, Android NOT RUN. Buff and marker should deactivate if site becomes invalid. Physical feedback and balancing remain open.
+- Initial Godot run 46626661561 FAIL at controls catalog: new beacon_site was missing from the test allowlist. It did not reach beacon_test. Add the legitimate implemented command to the allowlist; full rerun pending, Android NOT RUN. Buff and marker should deactivate if site becomes invalid. Physical feedback and balancing remain open.
 
 ## 2026-12-01 — Hauler bag capacity and rank initial source
 - Added +0..+10 per-worker bag rank, 16 + 2 per rank ordinary drop-trip cap, two available Wood per upgrade, profile button, and optional worker_equipment save field. Starting cap is new; material tiers, visuals and glint remain pending. Water and blueprint transfers unchanged; existing claims stay unchanged across upgrade.
