@@ -12,6 +12,7 @@ const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
 const Craft = preload("res://colony/craft_jobs.gd")
 const Recipes = preload("res://colony/recipe_registry.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func surface_at(_x: int, _z: int) -> int: return 49
@@ -95,7 +96,11 @@ func _initialize() -> void:
 		printerr("FAIL: copper processing, recipe isolation, repeat target or typed material recovery")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, crafting, wood/stone construction and copper processing passed")
+	if not _equipment_work_test():
+		printerr("FAIL: completed-action equipment wear or emergency fallback")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, crafting, construction, copper processing and equipment work wear passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -770,3 +775,49 @@ func _copper_processing_test() -> bool:
 	if colony.logistics.inventory.get(Resources.WOOD,0) != 5 or colony.logistics.inventory.get(World.Block.STONE,0) != 3: return false
 	copy.craft.restore({"recipe":999,"queued":5,"transit":true})
 	return copy.craft.queued == 0 and copy.craft.recipe_id == Recipes.SAW_PLANKS and copy.logistics.inventory.get(World.Block.COPPER,0) == 14
+
+func _equipment_work_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,10):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.enable_equipment_progression()
+	var builder = colony.colonists[0]
+	builder.position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	builder.wood_remaining = 2
+	colony.advance(Colony.STEP)
+	var target := Vector3i(5,50,-2)
+	colony.logistics.inventory[World.Block.STONE] = 1
+	if Tools.asset_id(builder.effective_tool()) != "wood_mallet": return false
+	if not colony.builder.designate(target,World.Block.STONE): return false
+	# Raw material cannot satisfy a processed construction order; waiting
+	# and failed searches do not use durability.
+	for tick in range(20): colony.advance(Colony.STEP)
+	if builder.wood_remaining != 2 or world.block_at(target) != World.Block.AIR: return false
+	if not colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	for tick in range(320):
+		colony.advance(Colony.STEP)
+		if world.block_at(target) == World.Block.STONE: break
+	# One successful craft plus one placement = exactly two wear.
+	if world.block_at(target) != World.Block.STONE or colony.craft.queued != 0 or builder.wood_remaining != 0: return false
+	if colony.logistics.supply_units(Resources.DRESSED_STONE) != 0 or not builder.can_work("build"): return false
+	colony.logistics.inventory[Resources.WOOD] = 2
+	if not colony.repair_wood_tool(1) or builder.wood_remaining != Tools.WOOD_DURABILITY: return false
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 2
+	if not colony.set_tool(1,Tools.STONE_MALLET): return false
+	if Tools.asset_id(builder.effective_tool()) != "stone_mallet": return false
+	builder.paid_remaining = 1
+	var second := Vector3i(6,50,2)
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(second,World.Block.DIRT): return false
+	for tick in range(160):
+		colony.advance(Colony.STEP)
+		if world.block_at(second) == World.Block.DIRT: break
+	if world.block_at(second) != World.Block.DIRT or builder.tool_id != Tools.WOOD_MALLET or builder.paid_remaining != 0: return false
+	return builder.wood_remaining == Tools.WOOD_DURABILITY and colony.logistics.available_units(Resources.DRESSED_STONE) == 0 and colony.logistics.available_units(World.Block.DIRT) == 0

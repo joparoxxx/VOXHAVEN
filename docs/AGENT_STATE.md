@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — equipment work regression and external model IDs, CI deferred
+- Concurrent branch commit f13712c implemented Wood/Stone/Copper equipment and wear; preserve its changes. Add actual-work regression for successful craft and placement wear, no wear while waiting, emergency fallback, repair and spent Stone tool fallback. Stable Tools.asset_id(effective_tool) names for nine tier/family pairs, no model files.
+- [skip ci], Godot NOT RUN per owner policy. Last full PASS f82b39a. Next tier prerequisites and Iron ore/recipe audit; no APK/downloads, no models.
+
 ## 2026-12-01 — Wood/Stone tiers and durability source, CI deferred
 - Wood IDs 7–9, Stone IDs 10–12, preserve prior IDs. Playable AUTO and legacy free selections use Wood efficiency; legacy standalone fixtures retain original AUTO unless opted in. Wood shared 40 wear, worn emergency tool 1.5 additional duration multiplier, repair 2 Wood. Stone 120 wear for 2 Dressed Stone; Copper 250 wear for 2 ingots. Equal-material exchange preserves wear, exit salvages floor(cost × remaining/max), break falls back to wood without refund. Consume wear on successful mine/chop/build/craft only. Optional worker_equipment save field, legacy defaults, profile wear/repair and regression tests.
 - No new model or texture files; existing placeholders. Incremental [skip ci], Godot NOT RUN; last full PASS f82b39a. Need validate lifecycle and actual work cadence, add tier prerequisites and Iron ore/recipe, optional Gold and later tiers. No APK/downloads.

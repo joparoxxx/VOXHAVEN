@@ -71,6 +71,20 @@ static func base_tool(id: int) -> int:
 		COPPER_MALLET, WOOD_MALLET, STONE_MALLET: return MALLET
 		_: return id
 
+# Stable identifier for externally supplied standalone equipment assets.
+# Empty for legacy/free selection IDs; pass the worker's effective_tool().
+static func asset_id(id: int) -> String:
+	var tier := ""
+	if is_wood(id): tier = "wood"
+	elif is_stone(id): tier = "stone"
+	elif is_copper(id): tier = "copper"
+	else: return ""
+	match base_tool(id):
+		PICKAXE: return tier+"_pickaxe"
+		AXE: return tier+"_axe"
+		MALLET: return tier+"_mallet"
+	return ""
+
 static func default_for_role(role: String) -> int:
 	match role:
 		"Miner": return PICKAXE
