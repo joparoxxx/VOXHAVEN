@@ -27,6 +27,9 @@ func _initialize() -> void:
 	colony.dig.terrain = world
 	colony.woodcut.terrain = world
 	colony.logistics.terrain = world
+	# The live world distributes workers after initialize; this fixture must too.
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].position = Vector3i(0,50,-1)
 	var failures: Array[String] = []
 	var ok := _check(colony.mining.workers.size() == 3,"live worker registration",failures)
 	for i in colony.colonists.size():
@@ -37,24 +40,34 @@ func _initialize() -> void:
 	ok = _check(not colony.mining.designate(deep),"cannot designate below occupied support",failures) and ok
 	var command: Dictionary = WorkOrders.single(world,colony.mining,colony.woodcut,colony.dig,support,1)
 	ok = _check(str(command["job"]) == "none","unified Mine refuses protected block",failures) and ok
-	ok = _check(colony.dig.request_area(support,support,2) == 0,"area dig skips worker column",failures) and ok
 	for tick in range(8):
 		colony.advance(Colony.STEP)
-	ok = _check(colony.colonists[0].position == feet,"worker stays at original feet with gravity removed",failures) and ok
+	ok = _check(colony.colonists[0].position == feet,"rejected direct mine does not move worker",failures) and ok
 	ok = _check(world.block_at(support) == World.Block.STONE,"support remains solid",failures) and ok
+	# Area orders deliberately retain temporarily occupied columns; they must
+	# not designate or remove a block until its occupants have safely left.
+	ok = _check(colony.dig.request_area(support,support,2) == 1,"occupied area stays pending for clearance",failures) and ok
+	ok = _check(not colony.mining.designations.has(support) and colony.dig.clearance_targets.has(Vector2i.ZERO),"occupied floor cannot be designated",failures) and ok
+	colony.advance(Colony.STEP)
+	ok = _check(not colony.mining.is_worker_above(support) and world.block_at(support) == World.Block.STONE and world.block_at(deep) == World.Block.STONE,"safe clearance before breaking either layer",failures) and ok
+	ok = _check(colony.dig.cancel_area(support,support) == 1 and colony.mining.designations.is_empty(),"cancel clearance plan without removing floor",failures) and ok
 	# A previous mining assignment is not enough: the completion phase checks
 	# the current occupants after the work animation, just before set_block.
-	for c in colony.colonists:
-		c.position = nearby
 	var miner = colony.colonists[0]
-	ok = _check(colony.mining.designate(support),"safe block may be designated",failures) and ok
+	miner.position = nearby
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].position = Vector3i(0,50,-1)
+	# Cancellation preserves the old depth boundary; a fresh explicit order
+	# is required to authorize this block again.
+	var fresh := WorkOrders.single(world,colony.mining,colony.woodcut,colony.dig,support,1)
+	ok = _check(fresh["job"] == "mine","safe block may be explicitly designated again",failures) and ok
 	ok = _check(colony.mining.reserve(miner),"miner reserves reachable safe block",failures) and ok
 	colony.colonists[1].position = feet
 	ok = _check(not colony.mining.complete(miner),"occupied target cannot complete mining",failures) and ok
 	ok = _check(world.block_at(support) == World.Block.STONE,"completion guard preserves block",failures) and ok
 	ok = _check(colony.mining.designations.has(support),"blocked job stays pending",failures) and ok
 	ok = _check(not colony.mining.has_assignment(miner.id),"blocked reservation released",failures) and ok
-	colony.colonists[1].position = nearby
+	colony.colonists[1].position = Vector3i(0,50,1)
 	ok = _check(colony.mining.reserve(miner),"job can restart when occupant leaves",failures) and ok
 	ok = _check(colony.mining.complete(miner),"safe unoccupied target can be mined",failures) and ok
 	ok = _check(world.block_at(support) == World.Block.AIR,"successful mine removes only safe target",failures) and ok
