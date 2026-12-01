@@ -6,12 +6,12 @@ static func standable(world: World,p: Vector3i) -> bool:
 
 # A step up one voxel is a jump. Check headroom above the launch cell and
 # two free landing cells, not just the existence of a solid floor.
-static func can_step(world: World, from: Vector3i, to: Vector3i) -> bool:
-	var delta := to-from
+static func can_step(world: World, start_cell: Vector3i, end_cell: Vector3i) -> bool:
+	var delta := end_cell-start_cell
 	if absi(delta.x)+absi(delta.z) != 1 or absi(delta.y) > 1: return false
-	if not standable(world,to): return false
+	if not standable(world,end_cell): return false
 	if delta.y == 1:
-		var overhead := from+Vector3i.UP*2
+		var overhead := start_cell+Vector3i.UP*2
 		if world.block_at(overhead) != World.Block.AIR or world.furniture_blocks(overhead): return false
 	return true
 
