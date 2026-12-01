@@ -217,6 +217,12 @@ func work_route(start: Vector3i, p: Vector3i, block: int, worker_id: int, prefer
 		if c.id != worker_id and c.health > 0.0: blocked[c.position] = true
 	for id in work_positions:
 		if int(id) != worker_id: blocked[work_positions[id]] = true
+	if mining != null:
+		for id in mining.work_positions:
+			if int(id) != worker_id: blocked[mining.work_positions[id]] = true
+	if woodcut != null:
+		for id in woodcut.work_positions:
+			if int(id) != worker_id: blocked[woodcut.work_positions[id]] = true
 	var open: Array[Vector3i] = [start]
 	var costs := {start:0}
 	var parent := {}
