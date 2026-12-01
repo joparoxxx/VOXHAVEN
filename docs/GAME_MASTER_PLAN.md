@@ -2,6 +2,22 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Owner priority override — 2026-12-01: Mining and block placement (P0)
+
+The owner directs development to focus on reliable mining and terrain block placement before any unrelated gameplay or asset expansion. This is an acceptance gate, not a reset or deletion of the longer roadmap. Retain existing systems, save compatibility, 16x16 chunks and Android rendering policy.
+
+| Priority | Acceptance work | Current evidence |
+|---|---|---|
+| P0-1 | Verify the combined depth-limit, occupied 3x4 fill and one-block jump regressions; fix failures before expanding scope | Godot run 46643815165 in progress when recorded; device NOT RUN |
+| P0-2 | Mining: exact 1–8 layers per column, uneven surfaces, safe top-down order, no autonomous over-dig, no digging protected floors, explicit revised/cancelled orders, saved remaining depth | Source exists; current integration unverified |
+| P0-3 | Navigation: reachable work faces, safe jump up/down, deep pit access by player-designated stairs/ramps or safe staging; no trapping, clipping or teleporting; blocked reason if no legal route | One-block jump source exists; deep access pending |
+| P0-4 | Placement: exact rectangular footprint and height, support-first order, occupied cells wait, workers exit before closure, clear unsupported/invalid feedback; test 1x1, 3x4, multi-layer and uneven terrain | Area fill and clearance source exists; complete end-to-end QA pending |
+| P0-5 | Multi-worker traffic, reservation fairness, prompt next jobs, mining/build overlap, cancellation/revision of dependent upper orders, resource conservation and save/load | Baseline exists; targeted stress tests and dependency lifecycle pending |
+| P0-6 | HUD: clear preview dimensions, depth/height, queued/completed/blocked counts, materials and specific reasons; explicit confirm/cancel; no accidental command from camera gestures | Baseline exists; richer feedback and physical touch QA pending |
+| P0-7 | Batch Godot tests and representative Android gameplay/FPS QA: no occupied placement, protected-floor removal, duplicate consumption, stale orders, or avoidable stalls | Device NOT RUN; APK only on owner request |
+
+Next: resolve current validation, then harden dependent-order cancellation and blocked-depth/placement diagnostics, then deep access and stress regressions. Small updates use [skip ci]; batch validation at meaningful milestones or failed-run repairs. Do not start new tool tiers, wildlife, combat, research or unrelated features while this gate is open unless the owner changes priority. Existing unrelated systems must not be removed. Do not claim device acceptance from CI alone.
+
 ## Current approved direction — 2026-11-26
 Voxhaven is a fully offline Minecraft-inspired 3D colony simulator for Android. KayKit humanoid characters replace Cubots as the primary colonists; exact character selection follows rig and animation tests. Preserve legacy branches and plans for reference, but do not treat robot batteries, charging, robot manufacturing or mechanical slots as current requirements. No Gemini, cloud AI, API keys, external LLM or mandatory network service. Use Godot 4 and local deterministic simulation.
 
