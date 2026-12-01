@@ -66,10 +66,11 @@ const PAGES := {
 		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
 		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
-		["Queue planks","1 Wood → 2 Planks; Builder processes at stockpile, Hauler collects output.","crafting","craft_planks"],
+		["Designate workshop","Choose a reachable ground cell away from the depot. Tap again to remove.","crafting","craft_site"],
+		["Queue planks","1 Wood → 2 Planks; Hauler delivers, Builder processes, Hauler collects output.","crafting","craft_planks"],
 		["Toggle repeat to stock target","Produce up to 12 total Planks including drops and cargo.","inventory","craft_repeat"],
 		["Cancel crafting","Clear queued batches and release unconsumed input reservations.","checklist","craft_cancel"],
-		["Supply chains","Planks are preferred for wood construction; raw Wood remains a fallback. Dedicated stations are planned.","haul",""]],
+		["Supply chains","Planks are preferred for wood construction; raw Wood remains a fallback. Workshop is optional; old saves retain depot processing.","haul",""]],
 	"Equipment": [
 		["Tools & weapons","Equipment catalog; weapon systems are not approved gameplay.","equipment",""],
 		["Clothing & armor","Outfit and protection slots.","slot_empty",""],

@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — dedicated workshop source; combined CI pending
+- Plank construction run 46607949617 was still running at audit. Last established full PASS 2cf8b84. Major workshop validation also covers that integration.
+- 5.1: single optional noncolliding workshop ground designation via Production. Hauler reserves one Wood at depot, physically walks to workshop with tracked transit; input buffered, Builder processes using existing recipe, output ordinary drop/haul. One active craft worker; cancel/reassign/invalid site refunds transit and buffer to depot. Station coordinates, buffer and transit snapshot persisted; reload returns in-flight input to depot, queued work retained. Old saves use original stockpile fallback. Marker uses one primitive, no new GLB.
+- Provisional one station/one input buffer; no constructed furniture model, input transport visual uses activity text, no specialized occupation. Placement checks terrain and existing farm/water/build orders, rechecks support at simulation cadence. Dedicated station test covers delivery, processing, active-job exclusivity, transit reload and cancel. Combined major CI pending; no APK/downloads. Next verify then stone processing and metal chain. Device QA NOT RUN.
+
 ## 2026-12-01 — crafting CI PASS; crafted plank construction source pending
 - Full pinned Godot [run 46605442529](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46605442529) PASS on `2cf8b84`, including strict save boolean validation, wildlife observation, crafting and earlier regression.
 - 5.1 construction consumer: Hauler prefers four Planks per wood component when enough stock, otherwise original two Wood. Each batch homogeneous, up to existing two nearby sites; no split item recipe. Delivery records actual item plus legacy equivalent units. Cancels/reset/invalid saved site refund exact type; completed jobs consume once. Optional seventh build row field for Planks, legacy raw Wood rows unchanged. Existing demolition yields two Wood, equal value of four Planks, preventing profitable build/demolish loops. Doors, beds and house retain same geometry and old raw stock compatibility.

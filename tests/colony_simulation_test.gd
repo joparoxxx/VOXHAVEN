@@ -78,7 +78,11 @@ func _initialize() -> void:
 		printerr("FAIL: crafted plank construction, delivery or refund")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, observation, crafting and plank construction passed")
+	if not _workshop_test():
+		printerr("FAIL: dedicated workshop delivery, processing or recovery")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, crafting, plank construction and workshop passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -578,4 +582,44 @@ func _plank_build_test() -> bool:
 		colony.advance(Colony.STEP)
 		if world.block_at(second) == World.Block.OAK_PLANK: break
 	ok = ok and world.block_at(second) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
+	return ok
+
+func _workshop_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,10):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[0].position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.advance(Colony.STEP)
+	var site := Vector3i(5,50,2)
+	colony.logistics.inventory[Resources.WOOD] = 3
+	var ok: bool = not colony.craft.set_station(Vector3i(0,50,0)) and colony.craft.set_station(site) and colony.craft.enqueue()
+	var saw_delivery := false
+	var saw_processing := false
+	for tick in range(280):
+		colony.advance(Colony.STEP)
+		saw_delivery = saw_delivery or colony.craft.in_transit
+		saw_processing = saw_processing or (colony.craft.buffered == 1 and colony.craft.has_assignment(1))
+		for worker in colony.colonists: ok = ok and colony.active_job_count(worker.id) <= 1
+		if colony.logistics.inventory.get(Resources.PLANKS,0) == 2: break
+	ok = ok and saw_delivery and saw_processing and colony.craft.queued == 0 and colony.logistics.inventory.get(Resources.WOOD,0) == 2 and colony.logistics.inventory.get(Resources.PLANKS,0) == 2
+	ok = ok and colony.craft.enqueue()
+	for tick in range(120):
+		colony.advance(Colony.STEP)
+		if colony.craft.in_transit: break
+	ok = ok and colony.craft.in_transit
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.logistics.restore(colony.logistics.snapshot())
+	copy.craft.restore(colony.craft.snapshot())
+	ok = ok and copy.craft.station == site and copy.craft.queued == 1 and copy.logistics.inventory.get(Resources.WOOD,0) == 2 and not copy.craft.in_transit
+	colony.craft.cancel()
+	ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 2 and colony.craft.worker_id == 0
+	ok = ok and colony.craft.set_station(null)
 	return ok

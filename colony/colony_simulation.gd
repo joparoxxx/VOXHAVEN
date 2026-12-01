@@ -241,6 +241,7 @@ func advance(delta: float) -> void:
 	while accumulator >= STEP and steps < MAX_STEPS:
 		farm.tick(STEP)
 		water.tick()
+		craft.tick()
 		# Existing jobs continue every 0.25 s; only poll for stale external
 		# excavation edits once a second. New mined blocks schedule immediately.
 		if not dig.columns.is_empty():
@@ -445,7 +446,7 @@ func execute(c: Colonist) -> void:
 		elif water.has_assignment(c.id):
 			c.activity="Walking to water"
 		elif craft.has_assignment(c.id):
-			c.activity="Walking to workshop"
+			c.activity="Carrying workshop Wood" if craft.in_transit else "Walking to workshop"
 		else:
 			c.activity="Walking"
 		c.remember(c.position)
@@ -558,6 +559,7 @@ func execute(c: Colonist) -> void:
 				if not water.sites.is_empty() and logistics.available_units(Resources.DRINKING_WATER) < living_workers()*Balance.LOW_PER_WORKER and water.reserve(c,logistics):
 					c.activity = "Going to collect water"
 					return
+				if craft.reserve_delivery(c): return
 				if logistics.reserve_blueprint(c) or logistics.reserve(c):
 					return
 				if water.reserve(c,logistics):

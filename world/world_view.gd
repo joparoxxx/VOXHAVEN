@@ -22,6 +22,7 @@ const FarmJobs = preload("res://colony/farm_jobs.gd")
 const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 var farm_markers: Dictionary = {}
+var workshop_marker: MeshInstance3D
 const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
 const ColonistProfile = preload("res://world/colonist_profile.gd")
@@ -475,6 +476,7 @@ func _management_command(command: String) -> void:
 		"profile": _open_colonist_profile()
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
+		"craft_site": select_action("Workshop")
 		"craft_planks":
 			status.text = "Plank order queued" if colony.craft.enqueue() else "Craft queue full"
 		"craft_repeat":
@@ -541,7 +543,7 @@ func _refresh_management() -> void:
 		"Storage":
 			result = "Stored: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
 		"Production":
-			result = "Stockpile workshop | Builder with mallet\n1 Wood → 2 Planks | 2 simulation seconds\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable Wood: %d | Stored Planks: %d | Total Planks: %d\n%s" % [colony.craft.queued,"ON" if colony.craft.repeat else "OFF",logistics.available_units(ResourceTypes.WOOD),int(logistics.inventory.get(ResourceTypes.PLANKS,0)),logistics.supply_units(ResourceTypes.PLANKS),colony.craft.issue()]
+			result = "%s | Builder with mallet\n1 Wood → 2 Planks | 2 simulation seconds\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable Wood: %d | Stored Planks: %d | Total Planks: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered Wood: %d" % [str(colony.craft.station),colony.craft.buffered],colony.craft.queued,"ON" if colony.craft.repeat else "OFF",logistics.available_units(ResourceTypes.WOOD),int(logistics.inventory.get(ResourceTypes.PLANKS,0)),logistics.supply_units(ResourceTypes.PLANKS),colony.craft.issue()]
 		"Construction":
 			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS)]
 		"Zones":
@@ -980,6 +982,7 @@ func _update_daylight() -> void:
 
 func update_info() -> void:
 	_update_daylight()
+	_refresh_workshop_marker()
 	active_alerts = Alerts.current(colony)
 	if alerts_button != null:
 		alerts_button.text = "Alerts %d" % active_alerts.size()
@@ -1225,7 +1228,7 @@ func select_action(action: String) -> void:
 				_cancel_area()
 				return
 	if action != "Place": clear_build_preview()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -1241,6 +1244,9 @@ func select_action(action: String) -> void:
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap an order, block or door. Tap a door to open or close it."
 		"Cancel": status.text = "Cancel: tap a designation to remove"
+		"Workshop":
+			clear_selection()
+			status.text = "Workshop: tap clear reachable ground away from depot; tap current site to remove."
 		"Farm":
 			clear_selection()
 			status.text = "Farm: tap grass or dirt to add/remove a plot. Assign Farmer in Profile."
@@ -1288,6 +1294,16 @@ func pick_block(screen: Vector2) -> void:
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
+		"Workshop":
+			var stand := p+Vector3i.UP
+			if colony.craft.station != null and stand == colony.craft.station:
+				colony.craft.set_station(null)
+				status.text = "Workshop removed; materials returned; stockpile fallback"
+			elif hit.normal.y < 0.9 or not Nav.standable(world,stand) or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
+				status.text = "Choose clear reachable ground outside stockpile, farms and orders"
+			elif colony.craft.set_station(stand):
+				status.text = "Workshop designated: Hauler delivers Wood; Builder processes"
+			_refresh_workshop_marker()
 		"Collect Water":
 			var stand := p+Vector3i.UP
 			if colony.water.cancel(stand):
@@ -1312,6 +1328,9 @@ func pick_block(screen: Vector2) -> void:
 			else:
 				status.text = "No free seed allotment (8 plots maximum)"
 		"Inspect":
+			if colony.craft.station != null and p+Vector3i.UP == colony.craft.station:
+				status.text = "Workshop: " + colony.craft.issue()
+				return
 			if colony.water.sites.has(p+Vector3i.UP):
 				status.text = "Water collection shore — Hauler refills stock up to 18"
 				return
@@ -1663,6 +1682,24 @@ func remove_woodcut_marker(p: Vector3i) -> void:
 		woodcut_markers.erase(p)
 
 # Eight lightweight stage markers, no new asset or collision objects.
+func _refresh_workshop_marker() -> void:
+	if colony.craft.station == null:
+		if is_instance_valid(workshop_marker): workshop_marker.queue_free()
+		workshop_marker = null
+		return
+	if not is_instance_valid(workshop_marker):
+		workshop_marker = MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.8,0.04,0.8)
+		workshop_marker.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("c1975b")
+		workshop_marker.material_override = mat
+		workshop_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(workshop_marker)
+	workshop_marker.position = Vector3(colony.craft.station)+Vector3(0.5,0.025,0.5)
+	workshop_marker.visible = chunks.has(world.chunk_of(colony.craft.station)) and colony.craft.valid_station(colony.craft.station)
+
 func _refresh_farm_marker(p: Vector3i) -> void:
 	if farm_markers.has(p):
 		var old: MeshInstance3D = farm_markers[p]
@@ -1761,6 +1798,7 @@ func _wildlife_exclusions() -> Dictionary:
 	for p in colony.farm.plots: result[p+Vector3i.UP] = true
 	for p in colony.water.sites: result[p] = true
 	for p in colony.builder.orders: result[p] = true
+	if colony.craft.station != null: result[colony.craft.station] = true
 	return result
 
 func _sync_wildlife_views(seconds: float) -> void:

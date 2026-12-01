@@ -4,6 +4,7 @@ extends RefCounted
 const Recipes = preload("res://colony/recipe_registry.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Nav = preload("res://colony/navigation.gd")
+const World = preload("res://world/voxel_world.gd")
 const MAX_QUEUE := 16
 const STOCK_TARGET := 12
 var logistics
@@ -12,11 +13,16 @@ var queued := 0
 var repeat := false
 var worker_id := 0
 var stand := Vector3i.ZERO
+var station: Variant = null # optional designated work cell
+var buffered := 0 # one Wood delivered to the workshop
+var delivering := false
+var in_transit := false
 
 func reset() -> void:
 	cancel()
 	queued = 0
 	repeat = false
+	station = null
 
 func enqueue() -> bool:
 	if queued >= MAX_QUEUE: return false
@@ -29,7 +35,11 @@ func has_assignment(id: int) -> bool:
 func release(id: int) -> void:
 	if not has_assignment(id): return
 	worker_id = 0
-	if logistics != null: logistics.release_stock(id)
+	if logistics != null:
+		logistics.release_stock(id)
+		if in_transit: logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+1
+	in_transit = false
+	delivering = false
 	for c in workers:
 		if c.id == id:
 			c.route.clear()
@@ -40,6 +50,27 @@ func cancel() -> void:
 	if worker_id != 0: release(worker_id)
 	queued = 0
 	repeat = false
+	_refund_buffer()
+
+func _refund_buffer() -> void:
+	if buffered > 0 and logistics != null:
+		logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+buffered
+	buffered = 0
+
+func valid_station(p: Vector3i) -> bool:
+	return logistics != null and logistics.terrain != null and Nav.standable(logistics.terrain,p) and not logistics._near_depot(p)
+
+func set_station(p: Variant) -> bool:
+	if p != null and (not p is Vector3i or not valid_station(p)): return false
+	if worker_id != 0: release(worker_id)
+	_refund_buffer()
+	station = p
+	return true
+
+func tick() -> void:
+	if station != null and not valid_station(station):
+		if worker_id != 0: release(worker_id)
+		_refund_buffer()
 
 func _recipe() -> Dictionary:
 	return Recipes.recipe(Recipes.SAW_PLANKS)
@@ -50,18 +81,76 @@ func wants_work() -> bool:
 
 func issue() -> String:
 	if not wants_work(): return "Target reached or no orders"
-	if worker_id != 0: return "Processing assigned"
+	if station != null and not valid_station(station): return "Workshop blocked — choose another site"
+	if worker_id != 0: return "Hauler delivering Wood" if delivering else "Processing assigned"
+	if station != null and buffered == 0: return "Waiting for Wood delivery" if logistics.available_units(Resources.WOOD) > 0 else "Waiting for Wood"
 	var r := _recipe()
-	if logistics.available_units(int(r["input"])) < int(r["input_count"]): return "Waiting for Wood"
+	if buffered == 0 and logistics.available_units(int(r["input"])) < int(r["input_count"]): return "Waiting for Wood"
 	if not logistics.accepts(int(r["output"])): return "Storage filter blocks Planks"
-	if logistics.free_units()+int(r["input_count"]) < int(r["output_count"]): return "Waiting for storage capacity"
+	if logistics.free_units()+(int(r["input_count"]) if station == null else 0) < int(r["output_count"]): return "Waiting for storage capacity"
 	return "Waiting for available Builder with mallet and reachable stockpile"
+
+func reserve_delivery(c) -> bool:
+	if station == null or worker_id != 0 or buffered != 0 or not wants_work() or c.job_role != "Hauler" or logistics.has_job(c.id): return false
+	if not valid_station(station) or logistics._occupied(station,c.id) or not logistics.accepts(Resources.PLANKS): return false
+	if logistics.available_units(Resources.WOOD) < 1 or logistics.free_units()+1 < 2: return false
+	var route: Array[Vector3i] = logistics._depot_route(c.position,c.id)
+	if route.is_empty() and not logistics._near_depot(c.position): return false
+	var from: Vector3i = c.position if route.is_empty() else route[-1]
+	var delivery_route := Nav.route(logistics.terrain,from,station)
+	if delivery_route.is_empty(): return false
+	if not logistics.reserve_stock(c.id,Resources.WOOD,1): return false
+	worker_id = c.id
+	delivering = true
+	in_transit = false
+	c.route = route
+	c.actions.clear()
+	c.work_progress = 0.0
+	c.activity = "Getting workshop Wood"
+	return true
+
+func _finish_delivery(c) -> bool:
+	if station == null or not valid_station(station) or c.job_role != "Hauler" or not wants_work():
+		release(c.id)
+		return false
+	if not in_transit:
+		if not logistics._near_depot(c.position):
+			release(c.id)
+			return false
+		var route := Nav.route(logistics.terrain,c.position,station)
+		if route.is_empty() or not logistics.consume_stock(c.id,Resources.WOOD,1):
+			release(c.id)
+			return false
+		in_transit = true
+		c.route = route
+		c.activity = "Carrying workshop Wood"
+		return true
+	if c.position != station:
+		release(c.id)
+		return false
+	buffered = 1
+	in_transit = false
+	release(c.id)
+	c.route = logistics._depot_route(c.position,c.id)
+	c.activity = "Delivered workshop Wood"
+	return true
 
 func reserve(c) -> bool:
 	if worker_id != 0 or not wants_work() or logistics.terrain == null or logistics.has_job(c.id): return false
 	var r := _recipe()
 	if c.job_role != r["role"] or not c.can_work(str(r["work"])): return false
-	if logistics.available_units(int(r["input"])) < int(r["input_count"]) or not logistics.accepts(int(r["output"])) or logistics.free_units()+int(r["input_count"]) < int(r["output_count"]): return false
+	if not logistics.accepts(int(r["output"])): return false
+	if station != null:
+		if buffered != 1 or not valid_station(station) or logistics._occupied(station,c.id) or logistics.free_units() < int(r["output_count"]): return false
+		var path := Nav.route(logistics.terrain,c.position,station)
+		if path.is_empty() and c.position != station: return false
+		worker_id = c.id
+		stand = station
+		c.route = path
+		c.actions.clear()
+		c.work_progress = 0.0
+		return true
+	if logistics.available_units(int(r["input"])) < int(r["input_count"]) or logistics.free_units()+int(r["input_count"]) < int(r["output_count"]): return false
 	var route: Array[Vector3i] = logistics._depot_route(c.position,c.id)
 	if route.is_empty() and not logistics._near_depot(c.position): return false
 	var target: Vector3i = c.position if route.is_empty() else route[-1]
@@ -76,15 +165,16 @@ func reserve(c) -> bool:
 
 func progress(c, seconds: float) -> bool:
 	if not has_assignment(c.id): return false
+	if delivering: return _finish_delivery(c)
 	var r := _recipe()
-	if c.job_role != r["role"] or not c.can_work(str(r["work"])) or c.position != stand or not logistics._near_depot(stand) or not Nav.standable(logistics.terrain,stand) or not wants_work():
+	if c.job_role != r["role"] or not c.can_work(str(r["work"])) or c.position != stand or (not logistics._near_depot(stand) if station == null else (stand != station or buffered != 1)) or not Nav.standable(logistics.terrain,stand) or not wants_work():
 		release(c.id)
 		return false
 	var input_id := int(r["input"])
 	var output_id := int(r["output"])
 	var input_count := int(r["input_count"])
 	var output_count := int(r["output_count"])
-	if not logistics.accepts(output_id) or logistics.free_units()+input_count < output_count:
+	if not logistics.accepts(output_id) or logistics.free_units()+(input_count if station == null else 0) < output_count:
 		release(c.id)
 		c.activity = "Crafting blocked: storage"
 		return false
@@ -93,22 +183,26 @@ func progress(c, seconds: float) -> bool:
 	if c.work_progress < float(r["seconds"]): return true
 	# Consume and create output in the same fixed tick. If the bounded drop
 	# registry cannot accept the output, refund exactly the consumed input.
-	if not logistics.consume_stock(c.id,input_id,input_count):
+	if station == null and not logistics.consume_stock(c.id,input_id,input_count):
 		release(c.id)
 		return false
 	if not logistics.add_drop(stand,output_id,output_count):
-		logistics.inventory[input_id] = int(logistics.inventory.get(input_id,0))+input_count
+		if station == null: logistics.inventory[input_id] = int(logistics.inventory.get(input_id,0))+input_count
 		release(c.id)
 		c.activity = "Crafting blocked: output"
 		return false
+	if station != null: buffered = 0
 	if queued > 0: queued -= 1
 	release(c.id)
+	if station != null: c.route = logistics._depot_route(c.position,c.id)
 	c.stamina = maxf(0.0,c.stamina-2.0)
 	c.activity = "Planks ready for hauling"
 	return true
 
 func snapshot() -> Dictionary:
-	return {"queued":queued,"repeat":repeat}
+	var data := {"queued":queued,"repeat":repeat,"buffered":buffered,"transit":in_transit}
+	if station != null: data["station"] = [station.x,station.y,station.z]
+	return data
 
 func restore(data: Dictionary) -> void:
 	reset()
@@ -117,3 +211,17 @@ func restore(data: Dictionary) -> void:
 		queued = clampi(int(count),0,MAX_QUEUE)
 	var saved_repeat = data.get("repeat",false)
 	repeat = saved_repeat is bool and saved_repeat
+	var coords = data.get("station",[])
+	if coords is Array and coords.size() == 3:
+		var valid := true
+		for value in coords:
+			if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)) or absf(float(value)) > 1000000.0: valid = false
+		if valid and int(coords[1]) > 0 and int(coords[1]) < World.HEIGHT-1:
+			station = Vector3i(int(coords[0]),int(coords[1]),int(coords[2]))
+	var stock = data.get("buffered",0)
+	if (stock is int or stock is float) and float(stock) == 1.0:
+		buffered = 1
+		if station == null: _refund_buffer()
+	var transit = data.get("transit",false)
+	if transit is bool and transit and logistics != null:
+		logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+1
