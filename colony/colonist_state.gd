@@ -43,10 +43,10 @@ func _init(identifier: int, label: String, spawn: Vector3i) -> void:
 	curiosity = 0.8+float(identifier%3)*0.2
 	next_decision = float(identifier%3)
 
-func tick(seconds: float) -> void:
+func tick(seconds: float, recovery_grace: bool = false) -> void:
 	if health <= 0.0 or seconds <= 0.0: return
 	hunger = minf(100.0,hunger+seconds*0.12)
 	thirst = minf(100.0,thirst+seconds*0.18)
-	if hunger >= 100.0 or thirst >= 100.0:
+	if not recovery_grace and (hunger >= 100.0 or thirst >= 100.0):
 		health = maxf(0.0,health-seconds*0.25)
 	happiness = clampf(happiness-seconds*0.02 if hunger > 75.0 or thirst > 75.0 else happiness,0.0,100.0)

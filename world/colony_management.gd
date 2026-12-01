@@ -56,7 +56,7 @@ const PAGES := {
 		["Residential / restricted zones","Rooms, access rules and safe areas.","house",""]],
 	"Needs & health": [
 		["Wellbeing profiles","Live health, stamina, hunger, thirst and happiness.","health","profile"],
-		["Meals & drinking","Food and drinking-water access.","food",""],
+		["Meals & drinking","Workers automatically consume available stockpile supplies between jobs. Starter supplies are finite; farming and water collection are planned.","food","storage"],
 		["Rest & shelter","Beds, housing and recovery.","rest",""],
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
 	"Farming & animals": [

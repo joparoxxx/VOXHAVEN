@@ -202,6 +202,7 @@ func _ready() -> void:
 		for p in colony.woodcut.designations:
 			show_woodcut_marker(p)
 		show_build_markers(colony.builder.orders.keys())
+	colony.enable_recovery(restored_ok and Save.restore_recovery_started(SAVE_PATH))
 	for p in world.furniture: show_furniture(p)
 	stockpile_view = StockpileView.new()
 	add_child(stockpile_view)
@@ -477,7 +478,7 @@ func _refresh_management() -> void:
 			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
-			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD]:
+			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
@@ -488,6 +489,9 @@ func _refresh_management() -> void:
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Needs & health", "Events & alerts":
 			var lines := PackedStringArray()
+			lines.append("Food: %d | Drinking water: %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER)])
+			if logistics.available_units(ResourceTypes.FOOD) == 0 or logistics.available_units(ResourceTypes.DRINKING_WATER) == 0:
+				lines.append("Starter supplies low or exhausted. Farming and collection are planned; starvation damage is paused.")
 			for worker in colony.colonists:
 				if worker.health <= 25.0 or worker.stamina <= 25.0 or worker.hunger >= 75.0 or worker.thirst >= 75.0:
 					lines.append("%s — HP %d | Energy %d | Hunger %d | Thirst %d" % [worker.display_name, int(worker.health), int(worker.stamina), int(worker.hunger), int(worker.thirst)])
@@ -536,7 +540,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter = OptionButton.new()
 	storage_filter.custom_minimum_size.y = 48
 	storage_filter.add_item("All resources",0)
-	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD]:
+	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
 	body.add_child(storage_filter)
 	storage_filter.item_selected.connect(_set_storage_filter)
@@ -900,7 +904,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled)
 
 func _new_world_with_backup() -> void:
 	if debug_active: return

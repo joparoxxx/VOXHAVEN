@@ -1,5 +1,13 @@
 extends SceneTree
 const Colony = preload("res://colony/colony_simulation.gd")
+const World = preload("res://world/voxel_world.gd")
+const Save = preload("res://world/world_save.gd")
+const Resources = preload("res://colony/resource_types.gd")
+const Needs = preload("res://colony/needs_recovery.gd")
+class FlatWorld extends "res://world/voxel_world.gd":
+	func _init() -> void: super(42)
+	func surface_at(_x: int, _z: int) -> int: return 49
+	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
 func _initialize() -> void:
 	var colony := Colony.new()
@@ -23,5 +31,54 @@ func _initialize() -> void:
 	if colony.colonists[0].health != 0.0 or colony.colonists[0].hunger != 100.0:
 		quit(1)
 		return
-	print("Colony simulation passed")
+	if not _recovery_test():
+		printerr("FAIL: recovery, finite provisions or migration")
+		quit(1)
+		return
+	print("Colony simulation and starter recovery passed")
 	quit(0)
+
+func _recovery_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,7):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.enable_recovery()
+	colony.enable_recovery()
+	colony.set_role(1,"Hauler")
+	colony.colonists[1].health = 0
+	colony.colonists[2].health = 0
+	var c = colony.colonists[0]
+	c.position = Vector3i(5,50,0)
+	c.hunger = 80.0
+	c.thirst = 90.0
+	var ok: bool = colony.logistics.inventory.get(Resources.FOOD,0) == Needs.START_FOOD
+	ok = ok and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Needs.START_WATER
+	for tick in range(40):
+		colony.advance(Colony.STEP)
+		if c.hunger < 55.0 and c.thirst < 55.0: break
+	ok = ok and c.hunger < 55.0 and c.thirst < 55.0
+	ok = ok and colony.logistics.inventory.get(Resources.FOOD,0) == Needs.START_FOOD-1
+	ok = ok and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Needs.START_WATER-1
+	ok = ok and colony.logistics.stock_claims.is_empty() and colony.active_job_count(c.id) == 0
+	# Empty stock stays empty on reload; grace preserves health while supply
+	# production is still pending. Legacy no-grace tests remain unchanged.
+	colony.logistics.inventory.clear()
+	c.hunger = 100.0
+	c.thirst = 100.0
+	var health: float = c.health
+	colony.advance(1.0)
+	ok = ok and c.health == health and colony.logistics.inventory.is_empty()
+	var path := "user://voxhaven-recovery-test.json"
+	ok = ok and Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],{},{},{},true)
+	ok = ok and Save.restore_recovery_started(path)
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.logistics.restore(Save.restore_logistics(path))
+	restored.enable_recovery(Save.restore_recovery_started(path))
+	ok = ok and restored.recovery_enabled and restored.logistics.inventory.is_empty()
+	ok = ok and Save.save(world,path) and not Save.restore_recovery_started(path)
+	DirAccess.remove_absolute(path)
+	return ok

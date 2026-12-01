@@ -1,6 +1,8 @@
 extends RefCounted
 const Colonist = preload("res://colony/colonist_state.gd")
 const Tools = preload("res://colony/tool_registry.gd")
+const Needs = preload("res://colony/needs_recovery.gd")
+const Resources = preload("res://colony/resource_types.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
@@ -51,6 +53,8 @@ var _clearance_retry: Dictionary = {}
 var _build_clearance_retry: Dictionary = {}
 var _passages: Dictionary = {}
 var _idle_yields: Dictionary = {}
+var recovery_enabled := false
+var _needs_retry: Dictionary = {}
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Release old transports before clearing their drops and depot stock.
@@ -82,6 +86,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_build_clearance_retry.clear()
 	_passages.clear()
 	_idle_yields.clear()
+	_needs_retry.clear()
+	recovery_enabled = false
 	job_search_count = 0
 	var starting_names := Names.initial_names(name_seed,3)
 	for i in 3:
@@ -89,6 +95,36 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	# Preserve live colonist occupancy from the no-gravity mining safety system.
 	mining.workers = colonists
 	builder.workers = colonists
+
+# Called once after the playable world's stockpile has been restored.
+# A persisted marker prevents reloading an empty pantry to regenerate supplies.
+func enable_recovery(already_provisioned: bool = false) -> void:
+	if recovery_enabled: return
+	recovery_enabled = true
+	if not already_provisioned:
+		logistics.inventory[Resources.FOOD] = int(logistics.inventory.get(Resources.FOOD,0))+Needs.START_FOOD
+		logistics.inventory[Resources.DRINKING_WATER] = int(logistics.inventory.get(Resources.DRINKING_WATER,0))+Needs.START_WATER
+
+# Recovery never interrupts a claimed delivery or active work. A bounded
+# depot search runs at most every two seconds per idle, hungry worker.
+func _try_recover(c: Colonist) -> bool:
+	if not recovery_enabled or active_job_count(c.id) != 0: return false
+	var item := Needs.next_item(c,logistics)
+	if item == 0: return false
+	if logistics._near_depot(c.position):
+		if Needs.consume(c,logistics,item):
+			_needs_retry.erase(c.id)
+			c.actions.clear()
+			return true
+		return false
+	if elapsed < float(_needs_retry.get(c.id,0.0)): return false
+	_needs_retry[c.id] = elapsed+Needs.RETRY_SECONDS
+	var route := logistics._depot_route(c.position,c.id)
+	if route.is_empty(): return false
+	c.route = route
+	c.actions.clear()
+	c.activity = "Going for food" if item == Resources.FOOD else "Going for water"
+	return true
 
 func advance(delta: float) -> void:
 	mining.terrain = terrain
@@ -116,7 +152,7 @@ func advance(delta: float) -> void:
 		for p in builder.orders:
 			for cell in builder.job_footprint(p,int(builder.orders[p])): build_targets[cell] = true
 		for colonist in colonists:
-			colonist.tick(STEP)
+			colonist.tick(STEP,recovery_enabled)
 			if terrain != null and colonist.health>0.0:
 				if not _settle_unsupported(colonist) and not _clear_mining_floor(colonist,targets) and not _clear_build_site(colonist,build_targets):
 					execute(colonist)
@@ -324,6 +360,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if builder.complete(c):
 			return
+	if _try_recover(c): return
 	if c.stamina >= 15.0 and active_job_count(c.id) == 0 and elapsed >= float(_next_job_search.get(c.id,0.0)):
 		# Unreachable orders previously triggered A* route attempts 4 times/s
 		# per idle worker, even while the camera and world were stationary.

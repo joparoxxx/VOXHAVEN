@@ -43,16 +43,16 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools and visuals CI PASS 038bb31; hardness source pending | Device QA, equipment visuals/progression, later systems pending |
-| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on 038bb31; hardness pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 recovery source pending | Device QA, equipment visuals/progression, later systems pending |
+| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on 33cbb94; recovery pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.6 / 4T-01. House, primary equipment gameplay and visual integration full CI PASS on `038bb31`. Resource hardness and Inspect timing implemented in source, pending CI. Advanced tools wait for the production chain; device and grip QA remain open.
+**Current position:** Phase 4.7 / 4N-01. House, equipment gameplay, visuals and hardness full CI PASS on `33cbb94`. Finite starter supplies, depot consumption and survival grace are implemented in source, pending CI. Advanced tools wait for production; device and grip QA remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46584845765](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765) PASS on `038bb31`, including tool attachment and animation. Resource hardness source pending CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46586296628](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628) PASS on `33cbb94`, including resource hardness. 4N-01 recovery source pending.
 
-- Latest established full Godot CI PASS on 038bb31. Verify resource hardness and work-tick regressions; advance recovery-first 4N-01 after CI. Defer improved tools until production chain exists.
+- Latest established full Godot CI PASS on 33cbb94. Verify recovery-first finite supplies, consumption and migration; then farm/water production. Defer improved tools until production chain exists.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -144,8 +144,8 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4L-02 (4.4) | Partial / CI PASS: 1024-unit single depot, all/single-item filter, free +512 expansion, persisted settings and non-destructive old-save overflow | Multiple zones, paid storage construction, device QA |
 | 4L-03 (4.4) | Partial / prior CI PASS: incoming claims, split pickup, tracked Wood delivery, bounded two-order construction batches | Narrow passage handoff, multiple destinations, device QA |
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
-| 4.6 / 4T | Equipment gameplay and visuals CI PASS 038bb31; hardness and Inspect timing source pending CI | Hardness validation, production progression, grip/appearance and physical QA |
-| 4.7 / 4N | Partial needs prototype only; farming/drinking/recovery pending | Existing hunger/thirst damage needs recovery; food/water collection, rest/health, explicit needs save state |
+| 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
+| 4.7 / 4N | Partial recovery source: finite starter food/water, depot consumption, grace and v1 marker; CI pending | Farming, water collection, balance, persistent needs, rest/health and device QA |
 | 4.8 / 4D | Pending clock/day-night; existing simulation speed and elapsed ticks are foundations | Persisted day/time, lighting and schedules |
 | 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
@@ -209,14 +209,14 @@ Exit: starting colony gathers materials and constructs one structure through rea
 
 #### 4.6 — equipment and tools (P1)
 
-- [ ] **4T-01 Tool/equipment registry:** [gameplay and visual CI PASS 038bb31; hardness source pending] stable primary tools, compatibility, timing, Profile, v1 saves and existing tool visuals. Centralized resource hardness and Inspect duration added; CI and visual/device QA pending.
+- [ ] **4T-01 Tool/equipment registry:** [automated baseline PASS 33cbb94; physical QA open] primary tools, compatibility, timing, Profile, v1 saves, existing visuals and hardness/Inspect verified; grip and device QA pending.
 - [ ] **4T-02 Progression:** pickaxe, axe and basic building tool; introduce improved tools only when production chain exists. Durability and repair are optional later tuning; if introduced, provide repair/replacement before tools can permanently block jobs. Store stable item/equipment IDs and test missing tool, tool replacement, invalid old-save IDs and reservation cleanup.
 
 Exit: correct tool enables work, wrong/missing tool gives actionable reason, upgraded tool effect is measurable, save round trip succeeds.
 
 #### 4.7 — food, farming, drinking and needs (P1)
 
-- [ ] **4N-01 Recovery first:** [PARTIAL needs prototype; recovery pending] audit existing hunger/thirst damage, update cadence and save state. Introduce accessible starting food/water, eating, drinking and resting actions, warnings and grace. Do not increase damage or persist lethal state before recovery is proven; permanent death remains separate approval.
+- [ ] **4N-01 Recovery first:** [PARTIAL source / CI pending] finite starter stock (12 food,18 water), threshold 55, relief 45, depot walk and atomic consumption between jobs, shortage warning, nonlethal playable grace and one-time v1 provisioning marker. Existing rest retained; renewable sources and warning balance remain pending.
 - [ ] **4N-02 Farm zone:** valid soil and reachable plots; farmer occupation; prepare → sow → grow → harvest → haul → store → eat. Use deterministic growth ticks, cap active plots and support cancellation/blocked harvest. Starter seeds and recipe prevent bootstrap lock. Add only basic crops initially.
 - [ ] **4N-03 Water loop:** existing water ID 10 is static, non-solid and not currently drinkable. Define safe shore collection spot, container or storage, hauling and consumption. Water availability affects needs only once the loop works. No fluid propagation required.
 - [ ] **4N-04 Rest and health:** accessible bed/rest spot, stamina recovery, visible needs and work interruption/resume. Health recovery with bounded rates and reachable care supplies. Persist needs, health and relevant activity safely with defaults for old saves.
