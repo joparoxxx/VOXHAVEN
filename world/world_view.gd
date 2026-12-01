@@ -203,7 +203,7 @@ func _ready() -> void:
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
 	home_focus = focus
 	atlas = Atlas.build_lookup()
-	var terrain_texture := load(Atlas.TEXTURE_PATH) as Texture2D
+	var terrain_texture := Atlas.texture_with_mipmaps()
 	water_material.shader = preload("res://world/water_surface.gdshader")
 	# Original textures use the existing owner-approved soft palette.
 	material.shader = preload("res://world/terrain_soft_palette.gdshader")

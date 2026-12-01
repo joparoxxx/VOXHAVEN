@@ -1,7 +1,7 @@
 extends RefCounted
 # BL-R4: stable runtime IDs, four coordinate-selected variants for terrain.
 const World = preload("res://world/voxel_world.gd")
-const TEXTURE_PATH := "res://assets/block_library/shared/textures/bl_r4_oak_runtime_atlas.png"
+const TEXTURE_PATH := "res://assets/block_library/shared/textures/bl_v1_detail_atlas.png"
 const ATLAS_SIZE := 512
 const TILE_SIZE := 32
 const PADDING := 4
@@ -48,3 +48,12 @@ static func build_lookup() -> Dictionary:
 				else:
 					lookup[key] = PackedVector2Array([Vector2(lo.x,hi.y),hi,Vector2(hi.x,lo.y),lo])
 	return lookup
+
+static func texture_with_mipmaps() -> Texture2D:
+	var texture := load(TEXTURE_PATH) as Texture2D
+	if texture == null: return null
+	var pixels := texture.get_image()
+	if pixels == null or pixels.is_empty() or pixels.has_mipmaps(): return texture
+	if pixels.is_compressed() and pixels.decompress() != OK: return texture
+	if pixels.generate_mipmaps() != OK: return texture
+	return ImageTexture.create_from_image(pixels)
