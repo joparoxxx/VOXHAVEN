@@ -1,8 +1,8 @@
 # VOXHAVEN agent checkpoint
 
-## 2026-12-01 Builder block-breaking pace — validation pending
+## 2026-12-01 Builder block-breaking pace — focused CI PASS
 - Base `de82433`; current task: reduce Builder pauses between breaking blocks. Builder breaks non-ore blocks in 0.5 s instead of 0.75 s; each costs 1 stamina instead of 4. Successful breaks clear the idle-search cooldown, while failed job searches remain throttled. Miner timing and cost are unchanged. Existing occupancy, tree and drop-capacity guards remain in force.
-- Added a low-stamina two-block regression to mining_refinement_test. Exact-revision pinned Godot CI pending; local Godot, Android and physical device NOT RUN. The pre-existing 62-part house staircase deadlock remains unresolved; previous pinned run 46573765507 failed that integration test.
+- Added a low-stamina two-block regression to mining_refinement_test. Pinned Godot 4.5.1 run 46576309969: mining refinement (including new low-stamina pace regression), mining clearance and excavation depth PASS; full CI FAIL in the pre-existing 62-part house staircase deadlock (43/62), and later colony regression group was skipped. Local Godot, Android and physical device NOT RUN.
 - Next: inspect the mining regression and complete pinned CI, fix confirmed regressions, then investigate the documented house passage blocker. No APK generated or downloaded.
 
 ## 2026-12-01 verified roadmap sync — house passage blocker
