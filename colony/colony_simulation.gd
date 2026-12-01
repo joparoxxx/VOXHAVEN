@@ -475,6 +475,7 @@ func worker_status(c: Colonist) -> String:
 	var target = work_target(c.id)
 	if target != null: return c.activity+" • "+str(target)
 	if active_job_count(c.id) > 0 or not c.route.is_empty() or c.activity not in ["Idle","Searching for ore","Searching for trees"]: return c.activity
+	if c.work_zone_radius > 0: return "Waiting for eligible work in assigned zone"
 	if c.stamina < 15.0: return "Waiting for stamina"
 	match c.job_role:
 		"Miner":
@@ -1015,6 +1016,27 @@ func upgrade_hauling_bag(id: int) -> bool:
 		c.bag_rank += 1
 		return true
 	return false
+
+# Zone changes apply to future assignments, allowing existing work and
+# carried cargo to finish. Returning to a depot/rest area is unrestricted.
+func set_worker_zone(worker_id: int,radius: int) -> bool:
+	if radius < 0 or radius > Colonist.MAX_WORK_RADIUS: return false
+	for c in colonists:
+		if c.id != worker_id or c.health <= 0.0: continue
+		c.set_work_zone(Vector2i(c.position.x,c.position.z),radius)
+		_next_job_search.erase(c.id)
+		return true
+	return false
+
+func worker_settings() -> Dictionary:
+	var result := {}
+	for c in colonists: result[str(c.id)] = c.work_settings()
+	return result
+
+func restore_worker_settings(saved: Dictionary) -> void:
+	for c in colonists:
+		var row = saved.get(str(c.id),{})
+		if row is Dictionary: c.restore_work_settings(row)
 
 func worker_equipment() -> Dictionary:
 	var result := {}
