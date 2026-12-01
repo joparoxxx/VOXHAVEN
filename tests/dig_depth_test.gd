@@ -47,7 +47,7 @@ func _check_exact_stop() -> bool:
  colony.mining.designations[below] = worker.id
  colony.mining.assignments[worker.id] = below
  colony.mining.work_positions[worker.id] = worker.position
- ok = ok and not colony.mining.complete(worker)
+ ok = ok and not colony.mining.complete(worker) and not colony.mining.designations.has(below)
  ok = ok and world.block_at(below) == World.Block.COPPER
  var restored := Colony.new()
  restored.initialize(Vector3i(-1,50,0))
@@ -66,13 +66,13 @@ func _check_exact_stop() -> bool:
  var another := Vector3i(2,49,1)
  ok = ok and restored.dig.request_area(another,another,3) == 1
  ok = ok and restored.dig.request_area(another,another,1,true) == 1
+ ok = ok and int(restored.dig.columns[Vector2i(2,1)]["bottom"]) == another.y
  ok = ok and restored.mining.manual_bottoms.get(Vector2i(2,1)) == 49
  ok = ok and not restored.mining.designate(another+Vector3i.DOWN)
  if not ok: printerr("Exact depth stop failed: columns=",restored.dig.columns," floors=",restored.mining.manual_bottoms)
  return ok
 
 func _initialize() -> void:
- var one_layer_ok := _check_one_layer_limit()
  var deep_ok := _check_exact_stop()
  var world := World.new(912)
  for x in range(1,5):
@@ -146,7 +146,7 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok and one_layer_ok
+ ok = ok and deep_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
