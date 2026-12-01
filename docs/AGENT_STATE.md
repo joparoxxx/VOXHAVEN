@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — workshop combined CI failed at house preview; correction pending
+- [Godot run 46608512192](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46608512192) FAIL at World persistence test, House shell build and access. Log 0/62, no pending orders, all 124 Wood retained. The house UI regression expects "including door and bed", lost in the updated plank price copy. Its false result short-circuits subsequent fixture setup, so the log does not prove an actual construction/pathfinding failure.
+- Restore the player-facing furniture disclosure while keeping 124 Wood / 248 Planks pricing. Preserve the original assertion, check both prices, and fail early with an explicit UI error instead of misleading empty construction output.
+- Plank-only run 46607949617 was cancelled by the combined push. Full combined rerun required (including actual workshop tests that were not reached). Last full PASS 2cf8b84. No APK/downloads.
+
 ## 2026-12-01 — dedicated workshop source; combined CI pending
 - Plank construction run 46607949617 was still running at audit. Last established full PASS 2cf8b84. Major workshop validation also covers that integration.
 - 5.1: single optional noncolliding workshop ground designation via Production. Hauler reserves one Wood at depot, physically walks to workshop with tracked transit; input buffered, Builder processes using existing recipe, output ordinary drop/haul. One active craft worker; cancel/reassign/invalid site refunds transit and buffer to depot. Station coordinates, buffer and transit snapshot persisted; reload returns in-flight input to depot, queued work retained. Old saves use original stockpile fallback. Marker uses one primitive, no new GLB.

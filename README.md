@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `2cf8b84`; plank construction and dedicated workshop pending combined CI.
+Audit: 2026-12-01; last full CI PASS `2cf8b84`; combined plank/workshop CI 46608512192 FAIL at house preview text; correction pending full validation.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |

@@ -1452,7 +1452,7 @@ func _place_house_shell(origin: Vector3i) -> void:
 		var access: Dictionary = colony.builder.preview_access(origin,World.Block.OAK_PLANK)
 		show_house_preview(origin,preview_positions,true,bool(access["warning"]))
 		var available: int = colony.logistics.available_units(ResourceTypes.WOOD)
-		status.text = "House: 62 components, 124 Wood or 248 Planks (mix allowed by component). Stock: %d Wood / %d Planks. %s" % [available,colony.logistics.available_units(ResourceTypes.PLANKS),str(access["message"])]
+		status.text = "House: 62 components including door and bed. 124 Wood or 248 Planks (mix allowed by component). Stock: %d Wood / %d Planks. %s" % [available,colony.logistics.available_units(ResourceTypes.PLANKS),str(access["message"])]
 	elif HouseShell.queue(colony.builder,origin):
 		clear_build_preview()
 		show_build_markers(positions)

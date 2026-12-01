@@ -46,7 +46,7 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 5.1. Initial crafting and observation full CI PASS `2cf8b84`; crafted Planks construction and dedicated workshop source pending combined CI. Stone/metal processing remains open.
+**Current position:** Phase 5.1. Initial crafting and observation full CI PASS `2cf8b84`; crafted Planks construction and dedicated workshop combined CI FAIL 46608512192 at house preview text regression; correction pending full validation. Stone/metal processing remains open.
 
 ### Next execution and acceptance gates
 

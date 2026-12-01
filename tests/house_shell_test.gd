@@ -31,6 +31,10 @@ func _initialize() -> void:
  var origin := Vector3i(3,50,-1)
  var cells := House.cells(origin)
  var ui_ok := _ui_preview_test(world,origin)
+ if not ui_ok:
+  printerr("House preview UI regression")
+  quit(1)
+  return
  var unique := {}
  for p in cells: unique[p] = true
  var ok: bool = ui_ok and cells.size() == House.BLOCK_COUNT and unique.size() == House.BLOCK_COUNT and House.WOOD_COST == 124
@@ -114,6 +118,7 @@ func _ui_preview_test(world: FlatWorld, origin: Vector3i) -> bool:
  view._place_house_shell(origin)
  var ok: bool = view.build_preview_active and view.house_preview != null and view.house_preview.multimesh.instance_count == House.PREVIEW_COUNT
  ok = ok and view.colony.builder.orders.is_empty() and "including door and bed" in view.status.text
+ ok = ok and "124 Wood or 248 Planks" in view.status.text
  view.select_action("Cancel")
  ok = ok and not view.build_preview_active and view.colony.builder.orders.is_empty()
  view._place_house_shell(origin)
