@@ -43,7 +43,7 @@ static func single(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, p: 
 		return {"job":"dig","message":"Excavation queued: %d layers" % depth}
 	return {"job":"none","message":"No valid excavation here"}
 
-static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first: Vector3i, last: Vector3i, depth: int) -> Dictionary:
+static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first: Vector3i, last: Vector3i, depth: int, revise_depth: bool = false) -> Dictionary:
 	var x0 := mini(first.x,last.x)
 	var x1 := maxi(first.x,last.x)
 	var z0 := mini(first.z,last.z)
@@ -60,8 +60,8 @@ static func area(world: World, mining: Mining, woodcut: Woodcut, dig: Dig, first
 				var tree := ground + Vector3i.UP
 				if woodcut.designate(tree):
 					marked_trees.append(tree)
-	var columns := dig.request_area(first,last,depth)
-	var message := "Mine queued: %d new columns, %d trees, %d layers deep" % [columns,marked_trees.size(),depth]
+	var columns := dig.request_area(first,last,depth,revise_depth)
+	var message := "Mine queued: %d columns, %d trees, %d layers deep" % [columns,marked_trees.size(),depth]
 	if columns == 0 and marked_trees.is_empty():
 		message = "No new work: area already queued, blocked, or queue full"
 	return {"columns":columns,"trees":marked_trees,"message":message}
