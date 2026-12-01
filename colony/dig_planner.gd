@@ -103,7 +103,7 @@ func _next_solid(key: Vector2i) -> Vector3i:
    return p
  return Vector3i(key.x,-1,key.y)
 
-func schedule() -> void:
+func schedule(rotate_pending: bool = false) -> void:
  if terrain == null or mining == null:
   return
  clearance_targets.clear()
@@ -148,9 +148,29 @@ func schedule() -> void:
    owned.erase(target)
    active.erase(key)
    unqueued.emit(target)
+ # Rotate a few unreachable/unassigned slots at the existing one-second
+ # refresh, never release a worker's reservation or exceed the active cap.
+ var deferred := {}
+ if rotate_pending and active.size() >= MAX_ACTIVE:
+  var waiting := 0
+  for entry in pending:
+   var target: Vector3i = entry["next"]
+   if target.y == highest_remaining and not active.has(entry["key"]) and not mining.is_protected(target): waiting += 1
+  var slots := mini(4,waiting)
+  for key in active.keys():
+   if slots <= 0: break
+   var target: Vector3i = active[key]
+   if int(mining.designations.get(target,-1)) != 0: continue
+   mining.cancel(target)
+   owned.erase(target)
+   active.erase(key)
+   unqueued.emit(target)
+   deferred[key] = true
+   slots -= 1
  for entry in pending:
   if active.size() >= MAX_ACTIVE:
    break
+  if deferred.has(entry["key"]): continue
   if Vector3i(entry["next"]).y != highest_remaining:
    continue
   var key: Vector2i = entry["key"]
