@@ -31,6 +31,7 @@ var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
 var clearance_targets: Dictionary = {}
 var excavation_columns: Dictionary = {} # live planner bounds
+var priority_columns: Dictionary = {} # live explicit player priorities
 var manual_bottoms: Dictionary = {} # lowest authorized removable Y per column
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
@@ -244,13 +245,14 @@ func reserve(c: Colonist) -> bool:
  var inspected := 0
  var keys := designations.keys()
  var blocked := _blocked_stands(c)
+ var candidates: Array[Vector3i] = []
+ var next_cursor := scan_cursor
  for offset in keys.size():
-  if inspected >= MAX_JOB_SCAN:
-   break
+  if inspected >= MAX_JOB_SCAN: break
   var index := (scan_cursor + offset) % keys.size()
   var key = keys[index]
   # Advance the next search even when the current candidate is unreachable.
-  var next_cursor := (index + 1) % keys.size()
+  next_cursor = (index + 1) % keys.size()
   var p: Vector3i = key
   if not c.allows_work_at(p): continue
   if int(designations[p]) != 0:
@@ -270,6 +272,16 @@ func reserve(c: Colonist) -> bool:
   if is_protected(p):
    continue
   inspected += 1
+  candidates.append(p)
+ if not keys.is_empty(): scan_cursor = next_cursor
+ # Search at most MAX_JOB_SCAN eligible targets. Priority first, then
+ # proximity, with the rotating window protecting distant queued jobs.
+ candidates.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+  var pa := priority_columns.has(Vector2i(a.x,a.z))
+  var pb := priority_columns.has(Vector2i(b.x,b.z))
+  if pa != pb: return pa
+  return Nav.heuristic(c.position,a)+absi(c.position.y-a.y) < Nav.heuristic(c.position,b)+absi(c.position.y-b.y))
+ for p in candidates:
   var chosen := Vector3i.ZERO
   var route: Array[Vector3i] = []
   var found := false
@@ -306,13 +318,7 @@ func reserve(c: Colonist) -> bool:
    work_positions[c.id] = chosen
    c.route = route
    c.actions.clear()
-   scan_cursor = next_cursor
    return true
-  if inspected >= MAX_JOB_SCAN:
-   scan_cursor = next_cursor
-   return false
- if not keys.is_empty():
-  scan_cursor = (scan_cursor + 1) % keys.size()
  return false
 
 func complete(c: Colonist) -> bool:
