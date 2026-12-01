@@ -59,9 +59,9 @@ var area_material_selector: OptionButton
 var selection_actions: HFlowContainer
 var main_bar: HFlowContainer
 var area_intent := ""
-var area_shape := TerrainPlan.Shape.AREA
-var area_mine_mode := TerrainPlan.MineMode.EXCAVATE
-var area_build_mode := TerrainPlan.BuildMode.FILL
+var area_shape: int = TerrainPlan.Shape.AREA
+var area_mine_mode: int = TerrainPlan.MineMode.EXCAVATE
+var area_build_mode: int = TerrainPlan.BuildMode.FILL
 var area_shape_selector: OptionButton
 var area_mine_selector: OptionButton
 var area_build_selector: OptionButton
@@ -640,7 +640,9 @@ func _reset_area_options() -> void:
 	if area_shape_selector != null: area_shape_selector.select(0)
 	if area_mine_selector != null: area_mine_selector.select(0)
 	if area_build_selector != null: area_build_selector.select(0)
-	if area_edit_button != null: area_edit_button.set_pressed_no_signal(false)
+	if area_edit_button != null:
+		area_edit_button.set_pressed_no_signal(false)
+		area_edit_button.text = "Edit cells"
 
 func _required_area_shape() -> int:
 	if area_intent == "Mine" and area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP,TerrainPlan.MineMode.TUNNEL]: return TerrainPlan.Shape.LINE
@@ -671,10 +673,11 @@ func _on_area_shape(index: int) -> void:
 
 func _apply_required_shape() -> void:
 	var required := _required_area_shape()
-	if required >= 0:
+	if required >= 0 and required != area_shape:
 		area_shape = required
 		if area_shape_selector != null: area_shape_selector.select(required)
-	area_cell_edits.clear()
+		area_cell_edits.clear()
+	if not _allows_cell_edit(): area_cell_edits.clear()
 	_on_area_edit(false)
 	update_selection_preview()
 	_selection_status()
@@ -692,7 +695,10 @@ func _on_area_edit(enabled: bool) -> void:
 	if area_edit_button != null:
 		area_edit_button.set_pressed_no_signal(area_editing)
 		area_edit_button.text = "Done editing" if area_editing else "Edit cells"
-	if status != null and area_editing: status.text = "Tap cells to add/remove them; tap Done editing before Confirm"
+	_update_action_buttons()
+	if status != null:
+		if area_editing: status.text = "Tap cells to add/remove them; tap Done editing before Confirm"
+		else: _selection_status()
 
 func _selection_columns() -> Array[Vector2i]:
 	return TerrainPlan.columns(selection_first,selection_last,area_shape,area_cell_edits)
@@ -1393,11 +1399,11 @@ func _update_cell_preview() -> void:
 		selection_cells_preview = MultiMeshInstance3D.new()
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3.ONE
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.use_colors = true
-		batch.mesh = mesh
-		selection_cells_preview.multimesh = batch
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_colors = true
+		multi.mesh = mesh
+		selection_cells_preview.multimesh = multi
 		var paint := StandardMaterial3D.new()
 		paint.vertex_color_use_as_albedo = true
 		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1440,7 +1446,10 @@ func _record_selection(p: Vector3i) -> void:
 		if selected.size() >= colony.dig.MAX_COLUMNS and not selected.has(key):
 			if status != null: status.text = "Selection limited to 64 cells; remove one first"
 			return
-		area_cell_edits[key] = not selected.has(key)
+		var wanted := not selected.has(key)
+		var baseline := TerrainPlan.columns(selection_first,selection_last,area_shape)
+		if baseline.has(key) == wanted: area_cell_edits.erase(key)
+		else: area_cell_edits[key] = wanted
 		update_selection_preview()
 		_selection_status()
 		return
