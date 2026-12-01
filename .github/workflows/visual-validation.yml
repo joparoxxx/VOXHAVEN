@@ -13,7 +13,7 @@ permissions:
 jobs:
   visual-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       GODOT_VERSION: '4.5.1'
       LIBGL_ALWAYS_SOFTWARE: '1'
@@ -23,6 +23,10 @@ jobs:
         with:
           path: ~/.cache/voxhaven/godot
           key: godot-linux-x64-4.5.1
+      - uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: godot-import-4.5.1-${{ runner.os }}-${{ hashFiles('assets/**', '**/*.import', 'project.godot') }}
       - name: Install Godot and virtual display
         run: |
           set -euo pipefail
@@ -34,12 +38,19 @@ jobs:
             install /tmp/godot/Godot* "$binary"
           fi
           sudo install "$binary" /usr/local/bin/godot
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          if ! dpkg -s xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers libvulkan1
+          fi
+      - name: Configure software Vulkan for editor import
+        run: |
+          set -euo pipefail
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$icd"
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
       - name: Import project resources
         run: |
           set -o pipefail
-          timeout 600 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
+          timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' visual-import.log; then exit 1; fi
       - name: Isolated visual material and geometry suite
         run: |
