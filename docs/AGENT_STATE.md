@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — owner-directed P0 focus
+- Pause unrelated feature expansion; mining and terrain block placement are the active acceptance gate. See owner priority override in GAME_MASTER_PLAN.md and AGENTS.md. Existing gameplay remains intact.
+- Verified run 46643815165 was in progress, asset import underway; no new validation started. After result: address any failures, then dependency cancellation/blocked feedback, deep excavation access, multi-worker stress and device QA. APK only on request.
+- Source audit: cancelling a support order currently erases only that order and its own prerequisites, leaving dependent upper orders waiting indefinitely unless support is restored. Deep excavation still depends on reachable work faces; one-block jumping is not sufficient for vertical shafts. These are open items, not claimed fixes.
+
 ## 2026-12-01 — jump movement and occupied construction clearance
 - One-block jumps now use shared navigation/headroom and landing validation during path search, clearance and movement execution; the existing model gets a procedural 0.25-second lift/landing (no new GLB or clip). Area terrain placement queues temporarily occupied base and upper cells instead of skipping them. Builders prefer work stands outside pending footprints; idle workers clear the footprint using bounded searches, including upward steps. Placement still requires actual empty space, support, material and valid occupancy at completion. New fixed-step regressions cover all 12 cells of a 3x4 fill, final-cell escape via one-block jump, and low-ceiling rejection. Two-block walls, gap jumping and fully enclosed sites without safe exits are not supported; blocked orders remain pending. Godot validation requested by combined test commit 87d6917; result unverified at checkpoint. Android NOT RUN; no APK.
 
