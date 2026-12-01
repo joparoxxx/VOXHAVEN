@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 construction drop recovery — pending CI
+- Godot 4.5.1 [run 46579873181](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46579873181) FAIL on `91286ff`: house reached 60/62, only door and bed pending, both workers idle on roof, no stock, four Wood in a drop at (6,52,-1), a completed wall cell. Import, mining/excavation, registry, voxel and chunk mesh checks passed; later colony regressions skipped.
+- Commits `251a898`, `7c9b325`: construction plans bounded local relocation of footprint drops to a compatible standable work cell before placement; applies moves only after successful construction, preserving counts and the existing claim revalidation. Same-cell resource pickup is now supported. If no safe compatible cell exists, the build stays queued. No save format changes.
+- Test commit `778cb51` checks wall construction with four Wood at the build site, conservation and pickup from the relocated stand. Original house test remains 62 components / 4,000 ticks; no weakening. Existing already-buried drops in old saves are not migrated by this change.
+- Exact-head Godot CI pending verification; local Godot, Android APK and device QA NOT RUN. Next: check full CI and confirm 62/62, zero Wood left in drops, door/bed and access. No APK or file downloads.
+
 ## 2026-12-01 staircase idle-blocker recovery — pending CI
 - Confirmed Godot 4.5.1 [run 46578721258](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46578721258) FAIL on `371031f` in World persistence / house shell, not compilation. Progress improved from 43 to 45 of 62; Hauler at (1,52,0) yielding to idle Builder at (2,53,0), stock empty with 34 Wood in three drops. Later colony tests skipped.
 - Runtime `7952432` adds bounded idle-worker clearance when no alternate occupied-cell route exists: only unassigned stationary workers move, use the existing 96-cell safe-step search, exclude the approaching worker's destination and wait up to two simulated seconds before taking new work. Existing no-refuge timeout and resource release remain unchanged.
