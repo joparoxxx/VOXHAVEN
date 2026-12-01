@@ -2,6 +2,7 @@ extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
+const Nav = preload("res://colony/navigation.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
  func surface_at(_x: int,_z: int) -> int: return 49
@@ -72,8 +73,70 @@ func _check_exact_stop() -> bool:
  if not ok: printerr("Exact depth stop failed: columns=",restored.dig.columns," floors=",restored.mining.manual_bottoms)
  return ok
 
+func _check_deep_area() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-3,6):
+  for z in range(-3,7):
+   for y in range(41,50): world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ colony.set_role(1,"Builder")
+ colony.set_role(2,"Builder")
+ colony.colonists[1].position = Vector3i(3,50,3)
+ colony.colonists[2].health = 0.0
+ var mined_layers: Array[int] = []
+ colony.mining.mined.connect(func(p: Vector3i,_block: int) -> void: mined_layers.append(p.y))
+ if colony.dig.request_area(Vector3i(0,49,0),Vector3i(2,49,3),8) != 12: return false
+ var safe := true
+ for tick in range(1600):
+  colony.advance(Colony.STEP)
+  var first = colony.colonists[0]
+  var second = colony.colonists[1]
+  safe = safe and first.position != second.position and Nav.standable(world,first.position) and Nav.standable(world,second.position)
+  if colony.dig.columns.is_empty(): break
+ var ok := safe and mined_layers.size() == 96 and colony.dig.columns.is_empty() and colony.mining.designations.is_empty()
+ for i in range(1,mined_layers.size()):
+  ok = ok and mined_layers[i] <= mined_layers[i-1]
+ for x in range(3):
+  for z in range(4):
+   for y in range(42,50): ok = ok and world.block_at(Vector3i(x,y,z)) == World.Block.AIR
+   ok = ok and world.block_at(Vector3i(x,41,z)) == World.Block.STONE
+ var total := 0
+ for cell in colony.mining.drops:
+  total += int(colony.mining.drops[cell]["count"])
+  ok = ok and Nav.standable(world,cell)
+ ok = ok and total == 96
+ if not ok: printerr("FAIL: 3x4 x8 actual excavation: mined=",mined_layers.size()," safe=",safe," drops=",total," pending=",colony.dig.columns)
+ return ok
+
+func _check_fair_rotation() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-2,5):
+  for z in range(-2,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ colony.colonists[1].health = 0.0
+ colony.colonists[2].health = 0.0
+ if colony.dig.request_area(Vector3i(0,49,0),Vector3i(3,49,3),1) != 16: return false
+ if not colony.mining.reserve(colony.colonists[0]): return false
+ var assigned: Vector3i = colony.mining.assignments[1]
+ var later := Vector3i(3,49,3)
+ var ok := not colony.mining.designations.has(later)
+ colony.dig.schedule(true)
+ ok = ok and colony.mining.designations.has(later) and colony.mining.assignments.get(1) == assigned and colony.dig.active.size() <= colony.dig.MAX_ACTIVE
+ if not ok: printerr("FAIL: bounded excavation slot rotation")
+ return ok
+
 func _initialize() -> void:
  var deep_ok := _check_exact_stop()
+ var actual_deep_ok := _check_deep_area()
+ var fair_ok := _check_fair_rotation()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
@@ -146,7 +209,7 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok
+ ok = ok and deep_ok and actual_deep_ok and fair_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
