@@ -59,6 +59,8 @@ var selection_actions: HFlowContainer
 var main_bar: HFlowContainer
 var area_intent := ""
 var area_confirm: Button
+var area_cancel_orders_button: Button
+var area_cancel_dialog: ConfirmationDialog
 var area_mode_buttons: Dictionary = {}
 var exit_tool_button: Button
 var quick_bar: HFlowContainer
@@ -288,6 +290,15 @@ func _ready() -> void:
 	Frontier.decorate(_new_world_dialog.get_ok_button(), "new_world", "FrontierDanger")
 	Frontier.decorate(_new_world_dialog.get_cancel_button(), "close")
 	_new_world_dialog.confirmed.connect(_new_world_with_backup)
+	area_cancel_dialog = ConfirmationDialog.new()
+	area_cancel_dialog.title = "Cancel queued orders?"
+	area_cancel_dialog.dialog_text = "Remove mining, timber and construction orders in the selected columns? This is different from cancelling a preview."
+	area_cancel_dialog.ok_button_text = "Cancel orders"
+	area_cancel_dialog.theme = frontier_theme
+	layer.add_child(area_cancel_dialog)
+	Frontier.decorate(area_cancel_dialog.get_ok_button(),"cancel_order","FrontierDanger")
+	Frontier.decorate(area_cancel_dialog.get_cancel_button(),"back")
+	area_cancel_dialog.confirmed.connect(_confirm_cancel_area_orders)
 	# Split information and interaction into separate edge-docked bands.
 	# The transparent root ignores input so the world remains touchable.
 	var hud := Control.new()
@@ -423,6 +434,7 @@ func _ready() -> void:
 	manage_button.hide()
 	diagnostics_button.hide()
 	if debug_badge != null: debug_badge.hide()
+	heading.hide()
 	selection_actions = HFlowContainer.new()
 	selection_actions.add_theme_constant_override("h_separation", 6)
 	selection_actions.add_theme_constant_override("v_separation", 6)
@@ -452,6 +464,7 @@ func _ready() -> void:
 	quick_bar.add_child(selection_clear_button)
 	Frontier.decorate(selection_clear_button, "clear_selection", "FrontierUtility")
 	selection_clear_button.pressed.connect(_cancel_hud_preview)
+	area_cancel_orders_button = _add_hud_button(quick_bar,"Cancel orders…","cancel_order",_request_cancel_area_orders)
 	depth_controls = HBoxContainer.new()
 	depth_controls.add_theme_constant_override("separation", 4)
 	controls.add_child(depth_controls)
@@ -566,6 +579,17 @@ func _on_hud_menu_selected(id: int) -> void:
 			if debug_dialog != null: _open_debug_dialog()
 		_: _on_tool_selected(id)
 
+func _request_cancel_area_orders() -> void:
+	if area_cancel_dialog != null and selection_stage == 2 and not camera_control_enabled:
+		_reset_touch_gesture()
+		area_cancel_dialog.popup_centered(Vector2i(480,220))
+
+func _confirm_cancel_area_orders() -> void:
+	if selection_stage != 2 or camera_control_enabled: return
+	_cancel_area()
+	action_mode = "Pan"
+	_update_action_buttons()
+
 func _cancel_hud_preview() -> void:
 	select_action("Pan")
 	status.text = "Selection cleared; existing work orders kept"
@@ -578,6 +602,10 @@ func _choose_area_intent(intent: String) -> void:
 
 func _confirm_area_intent() -> void:
 	if selection_stage != 2 or camera_control_enabled or area_intent not in ["Mine","Place"]: return
+	if selection_count() > colony.dig.MAX_COLUMNS: return
+	if area_intent == "Place" and selection_count()*place_height > BuilderJobs.MAX_ORDERS-colony.builder.orders.size():
+		_selection_status()
+		return
 	select_action(area_intent)
 
 func _open_alerts() -> void:
@@ -1129,6 +1157,7 @@ func update_info() -> void:
 	if storage_dialog != null and storage_dialog.visible:
 		_refresh_storage_dialog()
 	_refresh_management()
+	if selection_stage == 2 and area_confirm != null: _update_action_buttons()
 	if info == null: return
 	info.text = ("DEBUG | " if debug_active else "") + "Pop %d  •  Wood %d  •  Stone %d  •  Food %d  •  Water %d" % [colony.colonists.size(),colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(World.Block.STONE),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER)]
 	if diagnostics == null or not diagnostics.visible:
@@ -1378,6 +1407,7 @@ func _update_action_buttons() -> void:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
 	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
 	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or action_mode != "Pan"
+	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
