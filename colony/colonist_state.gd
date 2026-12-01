@@ -1,4 +1,5 @@
 extends RefCounted
+const Tools = preload("res://colony/tool_registry.gd")
 ## Deterministic simulation state, independent of rendering.
 var id: int
 var display_name: String
@@ -19,8 +20,15 @@ var actions: Array[String] = []
 # Generalist is retained as the legacy/test default; the playable colony
 # assigns a distinct role to each of its three workers.
 var job_role: String = "Generalist"
+var tool_id: int = Tools.AUTO
 var activity := "Idle"
 var next_decision := 0.0
+
+func can_work(work: String) -> bool:
+	return Tools.allows(tool_id,work)
+
+func tool_duration(work: String, base: float) -> float:
+	return base*Tools.duration_multiplier(tool_id,work)
 
 func remember(p: Vector3i) -> void:
 	memory.erase(p)

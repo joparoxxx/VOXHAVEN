@@ -195,6 +195,7 @@ func _ready() -> void:
 		for i in mini(saved_roles.size(),colony.colonists.size()):
 			colony.set_role(colony.colonists[i].id,saved_roles[i])
 		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
+		colony.restore_worker_tools(Save.restore_worker_tools(SAVE_PATH))
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
@@ -222,6 +223,7 @@ func _ready() -> void:
 	colonist_profile.colonist_selected.connect(_on_profile_selected)
 	colonist_profile.job_changed.connect(_on_profile_job_changed)
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
+	colonist_profile.tool_changed.connect(_on_profile_tool_changed)
 	_make_storage_dialog(layer,frontier_theme)
 	colony_management = ColonyManagement.new()
 	colony_management.theme = frontier_theme
@@ -836,6 +838,15 @@ func _on_profile_job_changed(index: int) -> void:
 	var selected = colony.colonists[index]
 	status.text = "%s assigned: %s" % [selected.display_name,selected.job_role]
 
+func _on_profile_tool_changed(index: int) -> void:
+	_on_profile_selected(index)
+	if debug_active:
+		status.text = "Debug tool changed"
+	elif save_colony():
+		status.text = "Colonist tool saved"
+	else:
+		status.text = "Tool changed; save failed"
+
 func _on_profile_name_changed(index: int) -> void:
 	_on_profile_selected(index)
 	if debug_active:
@@ -888,7 +899,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return

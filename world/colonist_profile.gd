@@ -2,12 +2,14 @@ extends AcceptDialog
 ## Job selection uses existing stable save IDs; unfinished roles stay disabled.
 const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
 const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
+signal tool_changed(index: int)
 
 var colony: Colony
 var selected_index := 0
@@ -15,6 +17,8 @@ var name_label: Label
 var status_label: Label
 var role_selector: OptionButton
 var role_description: Label
+var tool_selector: OptionButton
+var tool_description: Label
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
@@ -133,6 +137,19 @@ func _ready() -> void:
 	role_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	role_description.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(role_description)
+	var tool_label := Label.new()
+	tool_label.text = "PRIMARY TOOL"
+	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
+	contents.add_child(tool_label)
+	tool_selector = OptionButton.new()
+	tool_selector.custom_minimum_size.y = 48
+	for tool in Tools.IDS: tool_selector.add_item(Tools.label(tool),tool+1)
+	tool_selector.item_selected.connect(select_tool)
+	contents.add_child(tool_selector)
+	tool_description = Label.new()
+	tool_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tool_description.add_theme_color_override("font_color", Frontier.MUTED)
+	contents.add_child(tool_description)
 	refresh()
 
 func _add_need(parent: VBoxContainer, key: String) -> void:
@@ -232,6 +249,12 @@ func select_role(index: int) -> void:
 		job_changed.emit(selected_index)
 	refresh()
 
+func select_tool(index: int) -> void:
+	if colony == null or selected_index >= colony.colonists.size() or index < 0 or index >= Tools.IDS.size(): return
+	if colony.set_tool(colony.colonists[selected_index].id,Tools.IDS[index]):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func refresh() -> void:
 	if name_label == null or colony == null or colony.colonists.is_empty() or selected_index >= colony.colonists.size():
 		return
@@ -247,6 +270,16 @@ func refresh() -> void:
 	var index := ROLE_IDS.find(worker.job_role)
 	if index >= 0 and role_selector.selected != index:
 		role_selector.select(index)
+	var tool_index := Tools.IDS.find(worker.tool_id)
+	if tool_index >= 0 and tool_selector.selected != tool_index: tool_selector.select(tool_index)
+	if worker.tool_id == Tools.AUTO:
+		tool_description.text = "Role starter: " + Tools.label(Tools.default_for_role(worker.job_role)) + ". Free starter equipment."
+	else:
+		match worker.tool_id:
+			Tools.PICKAXE: tool_description.text = "Mines ore; digs ordinary terrain more slowly. Cannot build or chop."
+			Tools.AXE: tool_description.text = "Cuts trees. Cannot mine or build."
+			Tools.MALLET: tool_description.text = "Builds and clears common blocks. Cannot mine ore or chop."
+			_: tool_description.text = "Hauling needs no tool. Equip a suitable tool for other jobs."
 	match worker.job_role:
 		"Miner": role_description.text = "Searches nearby for reachable copper, silver and gold."
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."

@@ -229,7 +229,7 @@ func has_assignment(worker: int) -> bool:
 	return assignments.has(worker)
 
 func reserve(c) -> bool:
-	if terrain == null or logistics == null or assignments.has(c.id) or not Nav.standable(terrain,c.position): return false
+	if terrain == null or logistics == null or assignments.has(c.id) or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
 	var keys := orders.keys()
 	var checked := 0
 	for offset in mini(keys.size(),MAX_SCAN):
@@ -259,6 +259,9 @@ func reserve(c) -> bool:
 
 func complete(c) -> bool:
 	if not assignments.has(c.id) or terrain == null or logistics == null: return false
+	if not c.can_work("build"):
+		release(c.id)
+		return false
 	var p: Vector3i = assignments[c.id]
 	if not orders.has(p) or not _valid_site(p):
 		if not cancel(p): release(c.id)

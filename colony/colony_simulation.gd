@@ -1,5 +1,6 @@
 extends RefCounted
 const Colonist = preload("res://colony/colonist_state.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const World = preload("res://world/voxel_world.gd")
 const Nav = preload("res://colony/navigation.gd")
@@ -292,7 +293,9 @@ func execute(c: Colonist) -> void:
 		# Hold a real work phase at the target: no instantaneous one-step mining.
 		c.activity = "Mining"
 		c.work_progress += STEP
-		var break_duration := BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION
+		var target: Vector3i = mining.assignments[c.id]
+		var ore: bool = terrain.block_at(target) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
+		var break_duration := c.tool_duration("ore" if ore else "dig",BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
@@ -303,7 +306,7 @@ func execute(c: Colonist) -> void:
 	if woodcut.has_assignment(c.id):
 		c.activity = "Chopping"
 		c.work_progress += STEP
-		if c.work_progress < WOODCUT_DURATION:
+		if c.work_progress < c.tool_duration("chop",WOODCUT_DURATION):
 			return
 		c.work_progress = 0.0
 		if woodcut.complete(c):
@@ -314,7 +317,7 @@ func execute(c: Colonist) -> void:
 		var is_wood: bool = builder.is_wood_job(int(builder.orders.get(build_pos,World.Block.AIR)))
 		if is_wood: c.work_progress = float(builder.wood_progress.get(build_pos,0.0))
 		c.work_progress += STEP
-		var duration := WOOD_BUILD_DURATION if is_wood else MINING_DURATION
+		var duration := c.tool_duration("build",WOOD_BUILD_DURATION if is_wood else MINING_DURATION)
 		if is_wood: builder.wood_progress[build_pos] = c.work_progress
 		if c.work_progress < duration:
 			return
@@ -328,6 +331,9 @@ func execute(c: Colonist) -> void:
 		job_search_count += 1
 		match c.job_role:
 			"Miner":
+				if not c.can_work("ore"):
+					c.activity = "Equip a pickaxe"
+					return
 				if mining.reserve(c):
 					c.activity = "Going to mine"
 					return
@@ -341,6 +347,9 @@ func execute(c: Colonist) -> void:
 					c.activity = "Searching for ore"
 					return
 			"Woodcutter":
+				if not c.can_work("chop"):
+					c.activity = "Equip an axe"
+					return
 				if woodcut.reserve(c):
 					c.activity = "Going to chop"
 					return
@@ -353,6 +362,9 @@ func execute(c: Colonist) -> void:
 					c.activity = "Searching for trees"
 					return
 			"Builder":
+				if not c.can_work("build") and not c.can_work("dig"):
+					c.activity = "Equip a building mallet"
+					return
 				if builder.reserve(c):
 					c.activity = "Going to build"
 					return
@@ -550,9 +562,45 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
 		c.job_role = new_role
+		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
 		return true
 	return false
+
+# Changing a tool releases the old work through normal reservation APIs.
+func set_tool(worker_id: int, tool: int) -> bool:
+	if not Tools.valid(tool): return false
+	for c in colonists:
+		if c.id != worker_id: continue
+		if c.tool_id == tool: return true
+		mining.release(c.id)
+		woodcut.release(c.id)
+		builder.release(c.id)
+		logistics.release(c.id,c.position)
+		c.route.clear()
+		c.actions.clear()
+		c.work_progress = 0.0
+		c.path_wait = 0.0
+		_next_job_search.erase(c.id)
+		_passages.erase(c.id)
+		_idle_yields.erase(c.id)
+		c.tool_id = tool
+		c.activity = "Idle"
+		return true
+	return false
+
+func worker_tools() -> Dictionary:
+	var result := {}
+	for c in colonists: result[str(c.id)] = c.tool_id
+	return result
+
+func restore_worker_tools(saved: Dictionary) -> void:
+	for c in colonists:
+		var value = saved.get(str(c.id),Tools.AUTO)
+		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.MALLET:
+			set_tool(c.id,int(value))
+		else:
+			set_tool(c.id,Tools.AUTO)
 
 func rename_colonist(id: int, proposed: String) -> bool:
 	var clean := Names.validated(proposed)

@@ -1,6 +1,7 @@
 extends SceneTree
 const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
 
@@ -53,15 +54,21 @@ func _run() -> void:
 	ok = ok and colony.colonists[1].job_role == "Hauler" and colony.colonists[0].job_role == "Miner"
 	profile.select_role(3)
 	ok = ok and colony.colonists[1].job_role == "Builder" and not profile.role_selector.is_item_disabled(3)
+	profile.select_tool(Tools.IDS.find(Tools.PICKAXE))
+	ok = ok and colony.colonists[1].tool_id == Tools.PICKAXE and profile.tool_selector.selected == Tools.IDS.find(Tools.PICKAXE)
 	var world := World.new(123)
 	var save_path := "user://voxhaven-profile-test.json"
 	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles())
 	ok = ok and Save.restore_worker_roles(save_path) == ["Miner","Builder","Hauler"]
 	ok = ok and Save.restore_worker_names(save_path).is_empty()
-	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles(),{},colony.worker_names())
+	ok = ok and Save.save(world,save_path,[],{},{},{},colony.worker_roles(),{},colony.worker_names(),colony.worker_tools())
 	var restored := Colony.new()
 	restored.initialize(Vector3i(0,50,0),0)
 	restored.restore_worker_names(Save.restore_worker_names(save_path))
+	restored.restore_worker_tools(Save.restore_worker_tools(save_path))
+	ok = ok and restored.worker_tools() == colony.worker_tools()
+	restored.restore_worker_tools({"1":999,"2":"invalid","3":0})
+	ok = ok and restored.colonists[0].tool_id == Tools.AUTO and restored.colonists[1].tool_id == Tools.AUTO and restored.colonists[2].tool_id == Tools.HANDS
 	ok = ok and restored.worker_names() == colony.worker_names() and restored.colonists[0].id == 1
 	restored.restore_worker_names({"1":"", "2":123, "3":"x".repeat(25)})
 	ok = ok and restored.worker_names() == colony.worker_names()

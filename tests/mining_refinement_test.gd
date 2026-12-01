@@ -2,6 +2,7 @@ extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Orders = preload("res://colony/work_orders.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void:
@@ -52,6 +53,7 @@ func _initialize() -> void:
 	_check(colony.mining.reserve(worker),"restored job resumes once worker moves away")
 	_check_clearance()
 	_check_builder_break_pace()
+	_check_tool_gate()
 	print("Mining refinement: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -175,3 +177,30 @@ func _check_builder_break_pace() -> void:
 			break
 	_check(first_tick >= 0 and second_tick >= 0 and second_tick-first_tick <= 6,"Builder resumes nearby break promptly even at low stamina")
 	_check(not colony.mining.is_worker_above(left) and not colony.mining.is_worker_above(right),"faster Builder still preserves occupied-block safety")
+
+func _check_tool_gate() -> void:
+	var world := FlatWorld.new()
+	for x in range(-2,3):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var target := Vector3i(1,50,0)
+	world.set_block(target,World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0
+	colony.colonists[2].health = 0
+	var worker = colony.colonists[0]
+	_check(colony.mining.designate(target),"tool fixture queues a block")
+	_check(colony.set_tool(1,Tools.HANDS) and not colony.mining.reserve(worker),"empty hands cannot reserve digging")
+	_check(colony.set_tool(1,Tools.PICKAXE) and colony.mining.reserve(worker),"pickaxe can reserve common terrain")
+	_check(worker.tool_duration("dig",Colony.BUILDER_BREAK_DURATION) == 0.75,"alternate tool has measurable work-time penalty")
+	_check(colony.set_tool(1,Tools.AXE) and not colony.mining.has_assignment(1) and colony.mining.designations.has(target),"changing tool releases reservation without cancelling order")
+	_check(not colony.mining.reserve(worker),"wrong tool cannot reserve digging")
+	_check(colony.set_tool(1,Tools.MALLET) and colony.mining.reserve(worker),"building mallet restores work")
+	for tick in 12:
+		colony.advance(Colony.STEP)
+		if world.block_at(target) == World.Block.AIR: break
+	_check(world.block_at(target) == World.Block.AIR,"correct equipment completes the existing order")
+	_check(colony.set_role(1,"Miner") and worker.tool_id == Tools.AUTO,"role changes bootstrap the correct starter kit")

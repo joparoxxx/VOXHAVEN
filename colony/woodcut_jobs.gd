@@ -61,7 +61,7 @@ func has_assignment(worker: int) -> bool:
 	return assignments.has(worker)
 
 func reserve(c: Colonist) -> bool:
-	if terrain == null or assignments.has(c.id) or not Nav.standable(terrain,c.position):
+	if terrain == null or assignments.has(c.id) or not c.can_work("chop") or not Nav.standable(terrain,c.position):
 		return false
 	var scanned := 0
 	for key in designations.keys():
@@ -107,6 +107,9 @@ func reserve(c: Colonist) -> bool:
 
 func complete(c: Colonist) -> bool:
 	if not assignments.has(c.id) or terrain == null or logistics == null:
+		return false
+	if not c.can_work("chop"):
+		release(c.id)
 		return false
 	var p: Vector3i = assignments[c.id]
 	if not designations.has(p) or c.position != work_positions[c.id] or not tree_exists(p) or not Nav.standable(terrain,c.position):

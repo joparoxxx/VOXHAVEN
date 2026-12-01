@@ -160,6 +160,8 @@ func reserve(c: Colonist) -> bool:
   var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
   if (c.job_role == "Miner" and not is_ore) or (c.job_role == "Builder" and is_ore):
    continue
+  if not c.can_work("ore" if is_ore else "dig"):
+   continue
   # Keep saved/pending jobs, but do not reserve them while occupied.
   if is_protected(p):
    continue
@@ -208,6 +210,10 @@ func complete(c: Colonist) -> bool:
   return false
  var p: Vector3i = assignments[c.id]
  if not designations.has(p) or c.position != work_positions[c.id] or not Nav.standable(terrain, c.position):
+  release(c.id)
+  return false
+ var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
+ if not c.can_work("ore" if is_ore else "dig"):
   release(c.id)
   return false
  if terrain.furniture.has(p):

@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — house CI PASS; 4T-01 starter equipment source pending
+- Verified full Godot 4.5.1 [run 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including all 62 house components, door/bed, access, 4,000-step bound and later colony/rendering suites. No new APK or device check.
+- Next eligible slice 4T-01: stable primary-tool IDs -1 automatic, 0 hands, 1 pickaxe, 2 axe, 3 mallet. Free bootstrap starter tools, no stock consumption or durability. Auto retains existing behavior and timing; explicit pickaxe digging uses a provisional 1.5x duration, other correct tools preserve baseline. Explicit incompatible tools cannot reserve or complete work. Changing equipment releases claims through existing APIs; role changes restore automatic starter. Profile selection saves optional v1 worker_tools by stable worker ID, invalid IDs fall back to automatic. No new GLB or changes to terrain, camera or chunk policy.
+- Regression coverage added to existing CI tests for empty/wrong/correct tools, assignment release, timing, profile selection and saved IDs. New source CI pending. Resource hardness, approved visual attachment, progression and device acceptance remain open; no claim of completion. Next: verify exact commit CI before further work.
+
 ## 2026-12-01 furniture work-stand handoff — pending CI
 - Confirmed Godot 4.5.1 [run 46581117607](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46581117607) FAIL on `778cb51`: house reached 61/62, door installed, bed at (5,51,0) pending. Hauler idle at (4,51,0), Builder idle outside at (4,50,-2), stock and drops empty. This matches a delivered bed with its only legal work stand occupied by the Hauler; exact escrow not printed in that run. Prior buried-material failure no longer appeared.
 - Runtime `d0e224e`: after the final furniture delivery in a batch, Hauler takes the ordinary route back toward the depot instead of remaining on the furniture work stand. No teleportation, recipe, save ID, footprint or test-bound change; if no depot route exists, the normal idle recovery remains.
