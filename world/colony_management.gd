@@ -60,8 +60,8 @@ const PAGES := {
 		["Rest & shelter","Beds, housing and recovery.","rest",""],
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
 	"Farming & animals": [
-		["Crop catalog","Choose crops, seed sources and sowing plans.","farm",""],
-		["Harvest / irrigation","Harvest plans and water supply.","water",""],
+		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],
+		["Harvest / irrigation","Farmers automatically harvest ripe plots; water collection and irrigation are planned.","water",""],
 		["Animal management","Wildlife, pens, feeding and animal products.","grass",""]],
 	"Production": [
 		["Workstations","Select workshops and processing stations.","crafting",""],

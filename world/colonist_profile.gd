@@ -5,7 +5,7 @@ const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
-const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder"]
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
@@ -131,6 +131,7 @@ func _ready() -> void:
 	role_selector.add_icon_item(Frontier.icon("woodcut"), "Timber (Woodcutter)",1)
 	role_selector.add_icon_item(Frontier.icon("haul"), "Hauler",2)
 	role_selector.add_icon_item(Frontier.icon("build"), "Builder",3)
+	role_selector.add_icon_item(Frontier.icon("farm"), "Farmer",4)
 	role_selector.item_selected.connect(select_role)
 	contents.add_child(role_selector)
 	role_description = Label.new()
@@ -285,4 +286,5 @@ func refresh() -> void:
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."
 		"Hauler": role_description.text = "Collects and delivers reachable resource drops."
 		"Builder": role_description.text = "Digs marked terrain and builds queued dirt blocks using stored dirt."
+		"Farmer": role_description.text = "Prepares, sows and harvests farm plots. A Hauler brings food to stockpile."
 		_: role_description.text = "Job is not available in this profile yet."

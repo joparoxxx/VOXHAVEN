@@ -7,7 +7,7 @@ const Nav = preload("res://colony/navigation.gd")
 const World = preload("res://world/voxel_world.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const MAX_COLONISTS := 16
-const ROLES := ["Miner","Woodcutter","Hauler","Builder"]
+const ROLES := ["Miner","Woodcutter","Hauler","Builder","Farmer"]
 const STOCK_ITEMS := [World.Block.DIRT,World.Block.STONE,Resources.WOOD,World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
 
 static func available() -> bool:

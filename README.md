@@ -4,7 +4,7 @@
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.
 
-> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); recovery-first source pending validation.
+> **Development preview — not a finished game.** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Primary equipment gameplay [Godot CI PASS on ec144cf](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46583540935); [CL1/KayKit tool presentation CI PASS on 038bb31](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46584845765); [Resource hardness CI PASS on 33cbb94](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46586296628); [Recovery-first CI PASS on 945f9bd](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600); farm source pending validation.
 
 ## Frontier UI V1
 
@@ -70,7 +70,7 @@ These entries describe **prototype functionality**, supported by passing automat
 
 ## Roadmap — current Phase 4 focus
 
-Audit: 2026-12-01; last full CI PASS `33cbb94`; starter recovery pending CI.
+Audit: 2026-12-01; last full CI PASS `945f9bd`; farming source pending CI.
 
 | Phase | Milestone | Status / remaining acceptance |
 | --- | --- | --- |
@@ -81,15 +81,15 @@ Audit: 2026-12-01; last full CI PASS `33cbb94`; starter recovery pending CI.
 | 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
 | 4.5 | Construction and blueprints | 62-component house and full CI PASS on 9596540; device and remaining lifecycle QA open |
 | 4.6 | Colonist equipment and tools | Gameplay, visual and hardness CI PASS 33cbb94; advanced progression and device QA pending |
-| 4.7 | Survival, food, farming and drinking | Starter recovery source / CI pending; renewable supply, needs persistence and rest/health pending |
+| 4.7 | Survival, food, farming and drinking | Starter recovery CI PASS 945f9bd; farm source pending CI; water, needs persistence, rest/health pending |
 | 4.8 | Day/night cycle | Pending |
 | 4.9 | Animals and wildlife | Pending |
 
-**Current position:** 4N-01 recovery-first needs. House and starter equipment/hardness passed pinned CI. New starter recovery source pending CI.
+**Current position:** 4N-02 farming. Starter recovery passed pinned CI; Farmer and farm plots source pending CI.
 
-**Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Equipment and hardness CI PASS 33cbb94; starter recovery pending validation.
+**Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Starter recovery CI PASS 945f9bd; farming source pending validation.
 
-**Next actions:** Verify finite starter supplies, consumption and migration; then farm and water collection. Improved tools wait for production chains. Preserve 16×16 chunks and streaming policy. Device QA remains open.
+**Next actions:** Verify farm lifecycle, hauling, invalidation and save persistence. Then implement water collection. Preserve 16×16 chunks and streaming policy; device QA remains open.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 

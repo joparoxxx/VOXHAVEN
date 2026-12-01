@@ -4,6 +4,7 @@ const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
+const Farm = preload("res://colony/farm_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func surface_at(_x: int, _z: int) -> int: return 49
@@ -35,7 +36,11 @@ func _initialize() -> void:
 		printerr("FAIL: recovery, finite provisions or migration")
 		quit(1)
 		return
-	print("Colony simulation and starter recovery passed")
+	if not _farm_test():
+		printerr("FAIL: farming lifecycle, hauling or persistence")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery and farming passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -80,5 +85,45 @@ func _recovery_test() -> bool:
 	restored.enable_recovery(Save.restore_recovery_started(path))
 	ok = ok and restored.recovery_enabled and restored.logistics.inventory.is_empty()
 	ok = ok and Save.save(world,path) and not Save.restore_recovery_started(path)
+	DirAccess.remove_absolute(path)
+	return ok
+
+func _farm_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,7):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var plot := Vector3i(3,49,0)
+	world.set_block(plot,World.Block.DIRT)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.farm.terrain = world
+	colony.set_role(1,"Farmer")
+	colony.set_role(2,"Hauler")
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0
+	var ok: bool = colony.farm.designate(plot) and not colony.farm.designate(plot)
+	ok = ok and not colony.farm.designate(Vector3i(4,49,0))
+	var grew := false
+	var persisted := false
+	var path := "user://voxhaven-farm-test.json"
+	for tick in range(250):
+		colony.advance(Colony.STEP)
+		for c in colony.colonists: ok = ok and colony.active_job_count(c.id) <= 1
+		if int(colony.farm.plots[plot]["stage"]) == Farm.GROWING and not grew:
+			grew = true
+			ok = ok and Save.save(world,path,[],{},{},{},colony.worker_roles(),{},{},{},false,colony.farm.snapshot())
+			var restored := Colony.new()
+			restored.initialize(Vector3i(0,50,0))
+			restored.farm.terrain = world
+			restored.farm.restore(Save.restore_farm(path))
+			persisted = restored.farm.snapshot() == colony.farm.snapshot() and Save.restore_worker_roles(path).has("Farmer")
+		if colony.logistics.inventory.get(Resources.FOOD,0) >= Farm.FOOD_YIELD: break
+	ok = ok and grew and persisted and colony.logistics.inventory.get(Resources.FOOD,0) == Farm.FOOD_YIELD
+	ok = ok and colony.farm.cancel(plot) and colony.farm.plots.is_empty() and not colony.farm.has_assignment(1)
+	ok = ok and colony.farm.designate(plot)
+	world.set_block(plot,World.Block.AIR)
+	colony.advance(Colony.STEP)
+	ok = ok and not colony.farm.plots.has(plot) and not colony.farm.has_assignment(1)
 	DirAccess.remove_absolute(path)
 	return ok
