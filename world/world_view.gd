@@ -9,6 +9,7 @@ const ColonistView = preload("res://colony/colonist_view.gd")
 const StockpileView = preload("res://world/stockpile_view.gd")
 const Nav = preload("res://colony/navigation.gd")
 const ResourceTypes = preload("res://colony/resource_types.gd")
+const Recipes = preload("res://colony/recipe_registry.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
@@ -477,11 +478,12 @@ func _management_command(command: String) -> void:
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"craft_site": select_action("Workshop")
-		"craft_planks":
-			status.text = "Plank order queued" if colony.craft.enqueue() else "Craft queue full"
+		"craft_planks", "craft_stone":
+			var recipe := Recipes.SAW_PLANKS if command == "craft_planks" else Recipes.DRESS_STONE
+			status.text = "Craft order queued" if colony.craft.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
 		"craft_repeat":
 			colony.craft.repeat = not colony.craft.repeat
-			status.text = "Plank repeat enabled" if colony.craft.repeat else "Plank repeat disabled"
+			status.text = "%s repeat %s" % [colony.craft.output_name(),"enabled" if colony.craft.repeat else "disabled"]
 		"craft_cancel":
 			colony.craft.cancel()
 			status.text = "Craft queue cancelled; inputs released"
@@ -537,13 +539,16 @@ func _refresh_management() -> void:
 			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
-			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS]:
+			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE]:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
 			result = "Stored: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
 		"Production":
-			result = "%s | Builder with mallet\n1 Wood → 2 Planks | 2 simulation seconds\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable Wood: %d | Stored Planks: %d | Total Planks: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered Wood: %d" % [str(colony.craft.station),colony.craft.buffered],colony.craft.queued,"ON" if colony.craft.repeat else "OFF",logistics.available_units(ResourceTypes.WOOD),int(logistics.inventory.get(ResourceTypes.PLANKS,0)),logistics.supply_units(ResourceTypes.PLANKS),colony.craft.issue()]
+			var recipe := Recipes.recipe(colony.craft.recipe_id)
+			var input := int(recipe["input"])
+			var output := int(recipe["output"])
+			result = "%s | Builder with mallet\n%s\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable %s: %d | Stored %s: %d | Total output: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered %s: %d" % [str(colony.craft.station),colony.craft.input_name(),colony.craft.buffered],colony.craft.recipe_label(),colony.craft.queued,"ON" if colony.craft.repeat else "OFF",colony.craft.input_name(),logistics.available_units(input),colony.craft.output_name(),int(logistics.inventory.get(output,0)),logistics.supply_units(output),colony.craft.issue()]
 		"Construction":
 			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS)]
 		"Zones":
@@ -623,7 +628,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter = OptionButton.new()
 	storage_filter.custom_minimum_size.y = 48
 	storage_filter.add_item("All resources",0)
-	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS]:
+	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE]:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
 	body.add_child(storage_filter)
 	storage_filter.item_selected.connect(_set_storage_filter)
@@ -1302,7 +1307,7 @@ func pick_block(screen: Vector2) -> void:
 			elif hit.normal.y < 0.9 or not Nav.standable(world,stand) or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
 				status.text = "Choose clear reachable ground outside stockpile, farms and orders"
 			elif colony.craft.set_station(stand):
-				status.text = "Workshop designated: Hauler delivers Wood; Builder processes"
+				status.text = "Workshop designated: Hauler delivers inputs; Builder processes"
 			_refresh_workshop_marker()
 		"Collect Water":
 			var stand := p+Vector3i.UP

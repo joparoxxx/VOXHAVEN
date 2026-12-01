@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — full workshop CI PASS; stone processing source pending
+- [Full Godot validation 46611777274](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46611777274) PASS on `f9724c6`, including House Shell, raw Wood transactions, Plank construction, dedicated workshop, transit recovery and previous regressions.
+- 5.1: append recipe ID 2 DRESS_STONE and item ID 104 Dressed Stone; provisional 1 Stone -> 1 Dressed Stone in 3 simulated seconds, Builder with mallet, Hauler delivery and output pickup via existing optional workshop. One selected recipe per station; enqueue another only after current queue/repeat/worker/buffer/transit are clear; cancel refunds exact input. Repeat target 12 applies to selected output. Snapshot recipe ID defaults to Saw Planks on old saves; restore typed input refund and reject invalid recipe IDs. Inventory/filter and Production UI include Dressed Stone; tests cover delivery, isolation, reload transit, exact refund and switch.
+- Major CI pending. Dressed Stone construction consumer and metal processing remain open; no new terrain IDs, GLBs, APK or downloads. Device QA NOT RUN.
+
 ## 2026-12-01 — house test PASS; wood delivery status regression correction
 - [Godot run 46609975362](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46609975362) on `ae492de` confirms House shell build and access PASS. Next World persistence subtest FAIL: wood_delivery_test.gd:75 dictionary key 1 absent. Old Wood-only shortage/status equality fails after intentional Planks wording change; short-circuit then skips reservation before indexing.
 - Update both exact status expectations to the actual new player-facing strings; preserve material counts, exclusivity, cancellation and reload assertions. Add explicit guards/diagnostics before indexing reservations. Audit other relevant test files for stale exact Wood-only wording; existing substring tests remain compatible.

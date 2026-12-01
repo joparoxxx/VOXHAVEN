@@ -248,7 +248,7 @@ func _check_debug_sandbox() -> void:
 func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
-	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","inspect","water","farm","collect_water","craft_site","craft_planks","craft_repeat","craft_cancel","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","inspect","water","farm","collect_water","craft_site","craft_planks","craft_stone","craft_repeat","craft_cancel","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
 	var titles := {}
 	var planned := 0
 	var active := 0

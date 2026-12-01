@@ -11,6 +11,7 @@ const WildlifeView = preload("res://world/wildlife_view.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Water = preload("res://colony/water_jobs.gd")
 const Craft = preload("res://colony/craft_jobs.gd")
+const Recipes = preload("res://colony/recipe_registry.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func surface_at(_x: int, _z: int) -> int: return 49
@@ -82,7 +83,11 @@ func _initialize() -> void:
 		printerr("FAIL: dedicated workshop delivery, processing or recovery")
 		quit(1)
 		return
-	print("Colony simulation, needs, wildlife, crafting, plank construction and workshop passed")
+	if not _stone_processing_test():
+		printerr("FAIL: stone processing, recipe isolation or typed transit refund")
+		quit(1)
+		return
+	print("Colony simulation, needs, wildlife, crafting, plank construction, workshop and stone processing passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -622,4 +627,45 @@ func _workshop_test() -> bool:
 	colony.craft.cancel()
 	ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 2 and colony.craft.worker_id == 0
 	ok = ok and colony.craft.set_station(null)
+	return ok
+
+func _stone_processing_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,10):
+		for z in range(-4,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[0].position = Vector3i(2,50,0)
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].health = 0.0
+	colony.advance(Colony.STEP)
+	var site := Vector3i(5,50,2)
+	colony.logistics.inventory[World.Block.STONE] = 3
+	colony.logistics.inventory[Resources.WOOD] = 5
+	if not colony.craft.set_station(site) or not colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	var ok: bool = not colony.craft.enqueue_recipe(Recipes.SAW_PLANKS)
+	for tick in range(120):
+		colony.advance(Colony.STEP)
+		if colony.craft.in_transit: break
+	ok = ok and colony.craft.in_transit and colony.logistics.inventory.get(World.Block.STONE,0) == 2
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.logistics.restore(colony.logistics.snapshot())
+	copy.craft.restore(colony.craft.snapshot())
+	ok = ok and copy.craft.recipe_id == Recipes.DRESS_STONE and copy.craft.queued == 1 and copy.logistics.inventory.get(World.Block.STONE,0) == 3 and copy.logistics.inventory.get(Resources.WOOD,0) == 5
+	for tick in range(320):
+		colony.advance(Colony.STEP)
+		if colony.logistics.inventory.get(Resources.DRESSED_STONE,0) == 1: break
+	ok = ok and colony.craft.queued == 0 and colony.logistics.inventory.get(World.Block.STONE,0) == 2 and colony.logistics.inventory.get(Resources.DRESSED_STONE,0) == 1 and colony.logistics.inventory.get(Resources.WOOD,0) == 5
+	if not colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	for tick in range(160):
+		colony.advance(Colony.STEP)
+		if colony.craft.in_transit: break
+	ok = ok and colony.craft.in_transit
+	colony.craft.cancel()
+	ok = ok and colony.logistics.inventory.get(World.Block.STONE,0) == 2 and colony.logistics.inventory.get(Resources.WOOD,0) == 5
+	ok = ok and colony.craft.enqueue_recipe(Recipes.SAW_PLANKS) and colony.craft.recipe_id == Recipes.SAW_PLANKS
 	return ok

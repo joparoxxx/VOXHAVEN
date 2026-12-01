@@ -446,7 +446,7 @@ func execute(c: Colonist) -> void:
 		elif water.has_assignment(c.id):
 			c.activity="Walking to water"
 		elif craft.has_assignment(c.id):
-			c.activity="Carrying workshop Wood" if craft.in_transit else "Walking to workshop"
+			c.activity="Carrying workshop " + craft.input_name() if craft.in_transit else "Walking to workshop"
 		else:
 			c.activity="Walking"
 		c.remember(c.position)
