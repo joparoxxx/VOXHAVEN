@@ -86,7 +86,10 @@ func _check_one_layer_limit() -> bool:
  var worker = colony.colonists[0]
  worker.job_role = "Builder"
  var ok := colony.mining.designate(below)
- ok = ok and colony.dig.request_area(top,top,1) == 1
+ ok = ok and colony.dig.request_area(top,top,3) == 1
+ # Reconfirming a changed depth replaces the old plan, not the terrain.
+ ok = ok and colony.dig.request_area(top,top,1,true) == 1
+ ok = ok and int(colony.dig.columns[Vector2i.ZERO]["bottom"]) == top.y
  ok = ok and not colony.mining.designations.has(below)
  if not colony.mining.reserve(worker): return false
  for step in worker.route: worker.position = step
