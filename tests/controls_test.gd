@@ -18,6 +18,7 @@ class TestView extends "res://world/world_view.gd":
 
 func _initialize() -> void:
 	_check_frontier_theme()
+	_check_management_catalog()
 	_check_debug_sandbox()
 	var view := TestView.new()
 	view.status = Label.new()
@@ -227,3 +228,25 @@ func _check_debug_sandbox() -> void:
 	_check(colony.colonists[0].hunger == 90.0 and colony.colonists[0].stamina == 20.0, "Debug stress applies needs")
 	Developer.reset_needs(colony)
 	_check(colony.colonists[0].hunger == 0.0 and colony.colonists[0].health == 100.0, "Debug recovery resets needs")
+
+func _check_management_catalog() -> void:
+	var menu = preload("res://world/colony_management.gd")
+	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","inspect","water","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	var titles := {}
+	var planned := 0
+	var active := 0
+	for section in menu.SECTIONS:
+		_check(not titles.has(section[0]), "Unique management section: " + section[0])
+		titles[section[0]] = true
+		_check(frontier.REGIONS.has(section[1]), "Management section icon: " + section[1])
+		_check(menu.PAGES.has(section[0]) and not menu.PAGES[section[0]].is_empty(), "Management page: " + section[0])
+		for row in menu.PAGES[section[0]]:
+			_check(row.size() == 4 and frontier.REGIONS.has(row[2]), "Management card icon and shape")
+			if row[3] == "":
+				planned += 1
+			else:
+				active += 1
+				_check(row[3] in allowed, "Management action is allowlisted: " + row[3])
+	_check(titles.size() == 17 and menu.PAGES.size() == titles.size(), "All 17 management sections exist")
+	_check(planned > 0 and active > 0, "Planned and active controls are represented")

@@ -1,0 +1,215 @@
+extends AcceptDialog
+## Presentation-only colony management shell. Future commands are disabled.
+## All available actions are routed through WorldView; never mutate colony state here.
+const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+signal command_requested(command: String)
+signal section_changed
+const SECTIONS := [
+	["Overview","house"], ["Colonists","population"], ["Work orders","checklist"],
+	["Inventory","inventory"], ["Storage","stockpile"], ["Construction","build"],
+	["Zones","map"], ["Needs & health","health"], ["Farming & animals","farm"],
+	["Production","crafting"], ["Equipment","equipment"], ["Schedule","clock"],
+	["Research","research"], ["Exploration & trade","map"], ["Events & alerts","warning"],
+	["Game & settings","settings"], ["Help","help"]
+]
+# Row format: title, description, existing Frontier icon, command (empty = planned).
+const PAGES := {
+	"Overview": [
+		["Colonist profiles","Browse workers, rename and assign occupations.","colonist","profile"],
+		["Center settlement","Return the camera to the colony.","house","center"],
+		["Storage settings","View capacity and delivery filters.","stockpile","storage"],
+		["Save settlement","Save locally; sandbox restrictions still apply.","save","save"]],
+	"Colonists": [
+		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
+		["Work priorities","Per-colonist task priority matrix.","sort",""],
+		["Skills & experience","Skill levels, training and progress.","skills",""],
+		["Relationships & traits","Social history, traits and preferences.","happiness",""],
+		["Recruit / population","Recruitment and family management.","population",""]],
+	"Work orders": [
+		["Mine / harvest","Designate digging, ore and tree work using the unified tool.","mine","mine"],
+		["Select area","Tap two corners; press Mine to apply.","select","select"],
+		["Cancel order","Select a designation to cancel it.","cancel_order","cancel"],
+		["Clear preview","Clear selection only; queued jobs remain.","clear_selection","clear"],
+		["Priorities & assignments","Reorder queued work and inspect blocked reasons.","sort",""]],
+	"Inventory": [
+		["Storage settings","Configure the existing single depot.","stockpile","storage"],
+		["Resource targets","Desired stock, shortages and production limits.","filter",""],
+		["Transaction history","Per-item production, consumption and loss ledger.","checklist",""]],
+	"Storage": [
+		["Place stockpile","Choose walkable ground for the existing depot.","stockpile","stockpile"],
+		["Capacity & filters","Existing capacity expansion and delivery acceptance.","filter","storage"],
+		["Multiple depots","Storage zones, priorities and transfers.","inventory",""],
+		["Containers & shelves","Dedicated furniture storage.","slot_empty",""]],
+	"Construction": [
+		["Dirt block","Queue one Dirt per block; Builder required.","dirt","build_dirt"],
+		["Wood block","Queue two Wood; Hauler delivery and Builder required.","wood","build_wood"],
+		["Walls / floors / roofs","Multi-material building catalog.","house",""],
+		["Doors / stairs / ramps","Access and connectivity tools.","build",""],
+		["Furniture & utilities","Beds, tables, workstations and lighting.","rest",""],
+		["Room blueprints","Multi-block plans, preview and material list.","blueprint",""],
+		["Cancel construction","Cancel a designated site via the existing Cancel tool.","cancel_order","cancel"]],
+	"Zones": [
+		["Inspect terrain","Read block information by tapping a block.","inspect","inspect"],
+		["Place still water","Existing prototype placement tool.","water","water"],
+		["Gathering zones","Mining, timber and resource search areas.","mine",""],
+		["Farming / grazing zones","Crop plots, pens and pastures.","farm",""],
+		["Residential / restricted zones","Rooms, access rules and safe areas.","house",""]],
+	"Needs & health": [
+		["Wellbeing profiles","Live health, stamina, hunger, thirst and happiness.","health","profile"],
+		["Meals & drinking","Food and drinking-water access.","food",""],
+		["Rest & shelter","Beds, housing and recovery.","rest",""],
+		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
+	"Farming & animals": [
+		["Crop catalog","Choose crops, seed sources and sowing plans.","farm",""],
+		["Harvest / irrigation","Harvest plans and water supply.","water",""],
+		["Animal management","Wildlife, pens, feeding and animal products.","grass",""]],
+	"Production": [
+		["Workstations","Select workshops and processing stations.","crafting",""],
+		["Recipes & crafting","Inputs, outputs and craft queue.","checklist",""],
+		["Production limits","Repeat orders and keep-in-stock targets.","inventory",""],
+		["Supply chains","Input shortage and output destination controls.","haul",""]],
+	"Equipment": [
+		["Tools & weapons","Equipment catalog; weapon systems are not approved gameplay.","equipment",""],
+		["Clothing & armor","Outfit and protection slots.","slot_empty",""],
+		["Loadouts","Per-worker equipment preferences.","colonist",""],
+		["Repair / upgrades","Durability and improvement interface.","build",""]],
+	"Schedule": [
+		["Pause simulation","Stop colony time; the world remains visible.","pause","pause"],
+		["Normal speed","Run at 1x.","play","speed1"],
+		["Fast speed","Run at 2x.","fast_forward","speed2"],
+		["Maximum prototype speed","Run at 3x.","fast_forward","speed3"],
+		["Day / night calendar","Day count, seasonal cycle and clock.","sun",""],
+		["Work / rest timetable","Shift and individual routine settings.","clock",""]],
+	"Research": [
+		["Technology tree","Unlock categories and prerequisite branches.","research",""],
+		["Research queue","Select projects and track progress.","checklist",""],
+		["Milestones","Settlement progression and unlock requirements.","lock",""]],
+	"Exploration & trade": [
+		["Center colony","Return to the settlement.","map","center"],
+		["World map","Exploration, landmarks and discovered areas.","map",""],
+		["Expeditions","Plan routes, parties and supplies.","colonist",""],
+		["Trading","Buy, sell, and delivery interface.","inventory",""],
+		["Diplomacy","Faction relations; future design subject to approval.","job",""]],
+	"Events & alerts": [
+		["Inspect colonists","Review current wellbeing and activity.","health","profile"],
+		["Event history","Persistent settlement event log.","clock",""],
+		["Notification preferences","Filter warnings and event categories.","settings",""],
+		["Emergency response","Disaster and defense interfaces are proposals only.","warning",""]],
+	"Game & settings": [
+		["Return to world","Close management and resume interaction.","back","close"],
+		["Save world","Manual local save.","save","save"],
+		["New world (backup)","Existing confirmation and archive flow.","new_world","new_world"],
+		["Reset camera","Restore default camera orientation and zoom.","refresh","reset_camera"],
+		["Center colony","Return to settlement.","camera","center"],
+		["Camera sensitivity","Cycle the existing persisted sensitivity setting.","settings","camera_speed"],
+		["Performance statistics","Toggle the existing HUD counters.","info","stats"],
+		["Graphics / audio","Quality, resolution, volume and mute settings.","volume",""],
+		["Accessibility / language","Text scale, reduced motion, localization and remapping.","settings",""],
+		["Save slots / load","Multiple saved settlements and load menu.","load",""]],
+	"Help": [
+		["Pan mode","One finger drags; two fingers orbit and pinch to zoom.","pan","pan"],
+		["Mine mode","Tap exposed terrain or a tree; adjust depth in the HUD.","mine","mine"],
+		["Select mode","Tap two corners, then Mine. Select again disables it.","select","select"],
+		["Camera pivot","Camera ON reserves taps for pivot, OFF permits work.","camera","camera"],
+		["Colonist profiles","Open roles and wellbeing; colonists perform orders.","colonist","profile"]]
+}
+var section_picker: OptionButton
+var summary: Label
+var cards: VBoxContainer
+var scroll: ScrollContainer
+var current_section := 0
+
+func _ready() -> void:
+	title = tr("Colony Management")
+	ok_button_text = tr("Back to world")
+	Frontier.decorate(get_ok_button(), "back")
+	var body := VBoxContainer.new()
+	body.custom_minimum_size = Vector2(320, 240)
+	body.add_theme_constant_override("separation", 8)
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(body)
+	section_picker = OptionButton.new()
+	section_picker.custom_minimum_size.y = 48
+	section_picker.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
+	section_picker.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
+	section_picker.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
+	section_picker.add_theme_stylebox_override("focus", Frontier.skin("focus_overlay", Vector4.ZERO))
+	section_picker.add_theme_color_override("font_color", Frontier.CREAM)
+	section_picker.add_theme_color_override("font_hover_color", Frontier.INK)
+	section_picker.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
+	section_picker.get_popup().theme = theme
+	for i in SECTIONS.size():
+		section_picker.add_icon_item(Frontier.icon(SECTIONS[i][1]), tr(SECTIONS[i][0]), i)
+	body.add_child(section_picker)
+	section_picker.item_selected.connect(show_section)
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 160
+	body.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	scroll.add_child(content)
+	var inset := PanelContainer.new()
+	inset.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
+	content.add_child(inset)
+	summary = Label.new()
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inset.add_child(summary)
+	var legend := Label.new()
+	legend.text = tr("Available actions work now. Planned actions are disabled until their gameplay systems exist.")
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend.add_theme_color_override("font_color", Frontier.MUTED)
+	content.add_child(legend)
+	cards = VBoxContainer.new()
+	cards.add_theme_constant_override("separation", 6)
+	content.add_child(cards)
+	show_section(0)
+
+func section_name() -> String:
+	return SECTIONS[current_section][0]
+
+func show_section(index: int) -> void:
+	if index < 0 or index >= SECTIONS.size() or cards == null:
+		return
+	current_section = index
+	section_picker.select(index)
+	for child in cards.get_children():
+		cards.remove_child(child)
+		child.queue_free()
+	for row in PAGES[section_name()]:
+		_add_card(row)
+	scroll.scroll_vertical = 0
+	summary.text = tr("No live data for this section yet.")
+	section_changed.emit()
+
+func _add_card(row: Array) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
+	cards.add_child(panel)
+	var content := VBoxContainer.new()
+	panel.add_child(content)
+	var action := Button.new()
+	var command: String = row[3]
+	action.text = tr(row[0]) if not command.is_empty() else tr(row[0]) + " — " + tr("Planned")
+	Frontier.decorate(action, row[2], "FrontierPrimary" if not command.is_empty() else "")
+	action.disabled = command.is_empty()
+	action.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	action.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	content.add_child(action)
+	if not command.is_empty():
+		action.pressed.connect(_request.bind(command))
+	var description := Label.new()
+	description.text = tr(row[1])
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_color_override("font_color", Frontier.MUTED)
+	content.add_child(description)
+
+func set_live_summary(value: String) -> void:
+	if summary != null and summary.text != value:
+		summary.text = value
+
+func _request(command: String) -> void:
+	hide()
+	command_requested.emit(command)

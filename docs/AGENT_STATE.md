@@ -373,3 +373,6 @@
 ## 2026-12-01 Frontier HUD usability pass
 - Applied an adapted team-ui solo workflow: UX context, visual hierarchy, implementation and source review. Split HUD into top colony summary and bottom contextual action toolbar; direct Pan/Place, explicit active mode, conditional depth/clear-preview/material controls. Reused Frontier atlas, no new assets. Preserved terrain, save format and simulation.
 - Added controls regression assertions; local Godot and physical Android NOT RUN. Pinned CI is required on the exact runtime revision. No APK requested. Accessibility tier and formal pattern library were absent before this pass; see docs/UI_FRONTIER_HUD.md for assumed baseline and remaining review gates.
+
+## 2026-12-01 colony management interface shell
+- Owner requested full colony UI before backend completion. Added 17 scrollable management sections, existing action dispatch, live read-only summaries and explicitly disabled Planned actions. Shared Frontier assets, no gameplay/save changes. Prior HUD run 46544378773 PASS; new runtime requires exact-commit validation. Added catalog regression to existing controls test. Local Godot, device layout/input, accessibility and APK NOT RUN; no APK requested. See docs/UI_COLONY_MANAGEMENT.md. Next: exact CI, visual touch QA, integrate future backend per roadmap without claiming planned UI as gameplay.

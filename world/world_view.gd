@@ -13,6 +13,7 @@ const WorkOrders = preload("res://colony/work_orders.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const Developer = preload("res://world/developer_tools.gd")
 const ColonistProfile = preload("res://world/colonist_profile.gd")
+const ColonyManagement = preload("res://world/colony_management.gd")
 const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
@@ -82,6 +83,7 @@ var simulation_speed := 1.0
 var selected_index := 0
 var worker_button: Button
 var colonist_profile: ColonistProfile
+var colony_management: ColonyManagement
 var info: Label
 var diagnostics: Label
 var diagnostics_button: Button
@@ -206,6 +208,11 @@ func _ready() -> void:
 	colonist_profile.job_changed.connect(_on_profile_job_changed)
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
 	_make_storage_dialog(layer,frontier_theme)
+	colony_management = ColonyManagement.new()
+	colony_management.theme = frontier_theme
+	layer.add_child(colony_management)
+	colony_management.command_requested.connect(_management_command)
+	colony_management.section_changed.connect(_refresh_management)
 	_new_world_dialog = ConfirmationDialog.new()
 	_new_world_dialog.title = "Start a new world?"
 	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
@@ -233,6 +240,11 @@ func _ready() -> void:
 	title_label.add_theme_font_size_override("font_size", 21)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title_label)
+	var manage_button := Button.new()
+	manage_button.text = tr("Colony")
+	Frontier.decorate(manage_button, "house", "FrontierPrimary")
+	heading.add_child(manage_button)
+	manage_button.pressed.connect(_open_management)
 	diagnostics_button = Button.new()
 	diagnostics_button.text = "Stats"
 	diagnostics_button.toggle_mode = true
@@ -379,6 +391,97 @@ func _ready() -> void:
 	_refresh_worker_buttons()
 	_update_action_buttons()
 	update_info()
+
+func _open_management() -> void:
+	_reset_touch_gesture()
+	var viewport_size := get_viewport().get_visible_rect().size
+	var dialog_size := Vector2i(int(clampf(viewport_size.x - 40.0, 320.0, 740.0)), int(clampf(viewport_size.y - 40.0, 280.0, 620.0)))
+	colony_management.popup_centered(dialog_size)
+	_refresh_management()
+
+func _management_command(command: String) -> void:
+	# Only explicitly supported actions are dispatched; no placeholder command mutates state.
+	_reset_touch_gesture()
+	match command:
+		"profile": _open_colonist_profile()
+		"center": center_colony_camera()
+		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
+		"save": select_action("Save")
+		"mine": select_action("Mine")
+		"select":
+			if action_mode != "Select" or camera_control_enabled:
+				select_action("Select")
+		"cancel": select_action("Cancel")
+		"clear": _clear_selection_action()
+		"stockpile": select_action("Stockpile")
+		"build_dirt", "build_wood":
+			var block := World.Block.DIRT if command == "build_dirt" else World.Block.OAK_PLANK
+			var index := place_material_selector.get_item_index(block)
+			if index >= 0:
+				place_material_selector.select(index)
+				_on_place_material_selected(index)
+				select_action("Place")
+		"inspect": select_action("Inspect")
+		"water": select_action("Place Water")
+		"pause", "speed1", "speed2", "speed3":
+			simulation_speed = float(command.right(1).to_int()) if command != "pause" else 0.0
+			_debug_refresh_speed()
+		"new_world": _on_tool_selected(TOOL_OPTIONS.find("New World (Backup)"))
+		"reset_camera": reset_camera()
+		"camera_speed": cycle_camera_sensitivity()
+		"stats":
+			if diagnostics_button != null:
+				diagnostics_button.button_pressed = not diagnostics_button.button_pressed
+		"pan": select_action("Pan")
+		"camera":
+			if camera_switch != null:
+				camera_switch.button_pressed = not camera_switch.button_pressed
+		"close": pass
+
+func _refresh_management() -> void:
+	if colony_management == null or not colony_management.visible:
+		return
+	var logistics = colony.logistics
+	var result := ""
+	match colony_management.section_name():
+		"Overview":
+			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
+		"Colonists":
+			var lines := PackedStringArray()
+			for worker in colony.colonists:
+				var role: String = "Timber" if worker.job_role == "Woodcutter" else worker.job_role
+				lines.append("%s  |  %s  |  %s" % [worker.display_name, role, worker.activity])
+			result = "\n".join(lines) if not lines.is_empty() else "No colonists."
+		"Work orders":
+			result = "Mine: %d | Timber: %d | Build: %d\nExcavation columns: %d | Pending preview: %d columns" % [colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size(), colony.dig.columns.size(), selection_count()]
+		"Inventory":
+			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
+			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD]:
+				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
+			result = "\n".join(lines)
+		"Storage":
+			result = "Stored: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
+		"Construction":
+			result = "Queued sites: %d\nAvailable Dirt: %d | Available Wood: %d" % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD)]
+		"Zones":
+			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
+		"Needs & health", "Events & alerts":
+			var lines := PackedStringArray()
+			for worker in colony.colonists:
+				if worker.health <= 25.0 or worker.stamina <= 25.0 or worker.hunger >= 75.0 or worker.thirst >= 75.0:
+					lines.append("%s — HP %d | Energy %d | Hunger %d | Thirst %d" % [worker.display_name, int(worker.health), int(worker.stamina), int(worker.hunger), int(worker.thirst)])
+			result = "\n".join(lines) if not lines.is_empty() else "No colonists currently at urgent wellbeing thresholds."
+		"Schedule":
+			result = "Elapsed simulation: %d seconds | %s" % [int(colony.elapsed), "Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
+		"Game & settings":
+			result = "Local offline world | Camera sensitivity: %.1fx | FPS: %d" % [camera_sensitivity, Engine.get_frames_per_second()]
+			if debug_active:
+				result += "\nDebug sandbox: normal save disabled."
+		"Help":
+			result = "World gestures: one finger pan; two fingers rotate or pinch. Work taps depend on active mode."
+		_:
+			result = "Interface preview only — no gameplay data is available yet."
+	colony_management.set_live_summary(result)
 
 func _dock_hud_panel(parent: Control, skin: Theme, bottom: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -750,6 +853,7 @@ func update_info() -> void:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
 		_refresh_storage_dialog()
+	_refresh_management()
 	if info == null: return
 	info.text = ("DEBUG (not saved) | " if debug_active else "") + "Colonists %d  •  Stock %d/%d  •  Drops %d  •  Mine %d  •  Trees %d  •  Build %d" % [colony.colonists.size(),colony.logistics.stored_units(),colony.logistics.capacity,colony.logistics.unhauled_units(),colony.mining.designations.size(),colony.woodcut.designations.size(),colony.builder.orders.size()]
 	if diagnostics == null or not diagnostics.visible:

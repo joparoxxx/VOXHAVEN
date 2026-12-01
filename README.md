@@ -210,3 +210,7 @@ The approved direction is an offline humanoid colony simulator—not the older C
 See [assets/ASSET_CATALOG.txt](assets/ASSET_CATALOG.txt) and [assets/CREDITS.md](assets/CREDITS.md) for provenance and credits. Retain bundled third-party licensing files. Asset licenses do not automatically license the complete game.
 
 Anyone continuing development should read [AGENTS.md](AGENTS.md), [the autonomous development skill](.agents/skills/voxhaven-development/SKILL.md), [the current checkpoint](docs/AGENT_STATE.md) and [the master plan](docs/GAME_MASTER_PLAN.md). Work **only in `game/colony-foundation`**, preserve unrelated changes, validate actual outcomes, and do not merge to `main` or publish a release without explicit owner authorization.
+
+### Colony management interface shell
+
+Use **Colony** in the top HUD to open the 17-section management menu. Live colonist, work-order, stock/reservation, storage, construction, needs, simulation and settings summaries reuse existing data. Available buttons route to existing tools/dialogs; planned farming, production, equipment, research, trade, events and other backend-dependent controls are disabled and labeled Planned. See [UI scope and QA](docs/UI_COLONY_MANAGEMENT.md). This is not implementation of the future gameplay systems. Exact-revision Godot and Android QA pending.
