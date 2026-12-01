@@ -13,6 +13,9 @@ Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid col
 - Run applicable tests under this CI policy and report actual outcomes; never hide errors or claim unverified builds.
 - Keep README and current documentation accurate. Preserve historical branches.
 
+## Active owner priority — 2026-12-01
+Mining and terrain block placement reliability is the current P0 acceptance gate. Read the owner priority override in docs/GAME_MASTER_PLAN.md; fix its outstanding regressions and access/clearance/order lifecycle before starting unrelated equipment tiers, wildlife, combat, research or other expansion. Preserve existing systems and the longer roadmap. This priority supersedes older next-task notes until the owner changes it.
+
 ## Mandatory autonomous development continuity
 Read .agents/skills/voxhaven-development/SKILL.md, docs/AGENT_STATE.md, README.md and docs/GAME_MASTER_PLAN.md at the start of every implementation task. Owner-designated live branch: game/colony-foundation. Commit actual verified progress, run applicable CI, record results, avoid unsupported claims and continue the next eligible roadmap item without asking for routine approval. Do not merge to main or publish a release without explicit authorization.
 
