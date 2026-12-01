@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — equipment model work delegated externally
+- Owner explicitly requests no upgrade model creation by this agent. Continue Wood → Stone → Copper → Iron → optional Gold → Diamond → final alloy gameplay, wear, recipes and save compatibility. Existing visuals remain placeholders; new models supplied externally and integrated only when requested. Next Wood/Stone gameplay and durability, not model authoring. No Godot CI or APK for this documentation update.
+
 ## 2026-12-01 — owner-directed equipment progression and first Wood model audit
 - Owner direction: Wood → Stone → Copper → Iron → optional Gold (maximum efficiency, low durability) → Diamond → final tier; Gold never mandatory. Working final name Havensteel, not cleared; avoid Minecraft-specific names. Detailed provisional balance, wear and migration criteria, source/asset audit and original Wood Pickaxe specification in docs/EQUIPMENT_PROGRESSION.md.
 - Existing Cube World wood/stone/gold/diamond axe/pickaxe candidates have unverified provenance; KayKit and baked CL1 starters exist. No new GLB generated, original first asset planned only. Current copper source remains unchanged and NOT RUN. No APK or CI. Next original Wood Pickaxe after asset approval, then Wood/Stone durability and tier integration. Furnace/fuel still open.

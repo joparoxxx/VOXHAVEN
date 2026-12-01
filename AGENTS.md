@@ -3,6 +3,7 @@
 Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid colony design is authoritative.
 
 - Use fresh Godot 4 / GDScript code; never reuse legacy project code or robot mechanics.
+- Owner delegates equipment upgrade models to another agent. Do not create upgrade models, GLBs, model source files or textures; implement gameplay and stable integration hooks using existing placeholders.
 - Preserve existing asset files, catalog and bundled licenses. Do not generate new GLBs without owner approval.
 - Keep gameplay fully offline; no external AI, API keys or mandatory servers.
 - Separate simulation, presentation and persistence. Bound planning, navigation and chunk workloads.
