@@ -11,6 +11,7 @@ Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid col
 - Use development branches for gameplay. Do not merge or release without owner approval.
 - Owner CI policy: use [skip ci] for small incremental updates; batch Godot validation at major milestones or failed-run repairs. Record skipped checks as NOT RUN, not PASS. Do not manually dispatch validation for minor updates or build APKs without owner request.
 - Run applicable tests under this CI policy and report actual outcomes; never hide errors or claim unverified builds.
+- Owner requests an independent gameplay-function test suite: add deterministic regressions for changed functions to `tests/` and register them in `tests/run_gameplay.sh` and the full Godot suite. Use the focused Gameplay function tests workflow for targeted batches, not an APK build. Retain existing full validation for major milestones; report exact results.
 - Keep README and current documentation accurate. Preserve historical branches.
 
 ## Active owner priority — 2026-12-01
