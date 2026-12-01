@@ -10,6 +10,9 @@ const BED_JOB := 1003
 const MAX_ORDERS := 64
 const MAX_SCAN := 8
 const MAX_PREVIEW_BUILDERS := 3
+const BUILD_REACH_HORIZONTAL := 4
+const BUILD_REACH_VERTICAL := 4
+const MAX_REACH_SEARCH := 256
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 signal built(position: Vector3i,block: int)
 
@@ -143,6 +146,81 @@ func placement_issue(p: Vector3i, block: int, wait_for_clearance: bool = false) 
 
 # Only called on an explicit preview tap. Never treats a bounded search miss
 # as permanent and never prevents the player from queueing an order.
+# Terrain placement is a bounded reach abstraction; furniture keeps local access.
+# Use the same rule for planning, delivery and final placement.
+func can_reach_site(stand: Vector3i, p: Vector3i, block: int) -> bool:
+	if terrain == null: return false
+	var delta := p-stand
+	var horizontal := absi(delta.x)+absi(delta.z)
+	var footprint := job_footprint(p,block)
+	if stand in footprint or stand+Vector3i.UP in footprint: return false
+	if horizontal == 1 and absi(delta.y) <= 1: return true
+	if block in [DOOR_JOB,BED_JOB]: return false
+	if horizontal > BUILD_REACH_HORIZONTAL or absi(delta.y) > BUILD_REACH_VERTICAL: return false
+	# Check the open reach corridor, excluding the target itself.
+	var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
+	var endpoint := Vector3(p)+Vector3.ONE*0.5
+	var samples := maxi(1,ceili(origin.distance_to(endpoint)*4.0))
+	var previous := stand
+	for i in range(1,samples):
+		var cell := Vector3i(origin.lerp(endpoint,float(i)/float(samples)).floor())
+		if cell == previous or cell == p: continue
+		previous = cell
+		if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
+	return true
+
+# One bounded multi-goal search instead of running A* for every possible
+# stand in a larger reach radius. Prefer unmarked work stands for Builders.
+func work_route(start: Vector3i, p: Vector3i, block: int, worker_id: int, prefer_clear: bool = true) -> Dictionary:
+	if terrain == null or not Nav.standable(terrain,start): return {}
+	var pending := {}
+	if prefer_clear:
+		for target in orders:
+			for cell in job_footprint(target,int(orders[target])): pending[cell] = true
+	var blocked := {}
+	for c in workers:
+		if c.id != worker_id and c.health > 0.0: blocked[c.position] = true
+	for id in work_positions:
+		if int(id) != worker_id: blocked[work_positions[id]] = true
+	var open: Array[Vector3i] = [start]
+	var costs := {start:0}
+	var parent := {}
+	var fallback = null
+	var reach := 1 if block in [DOOR_JOB,BED_JOB] else BUILD_REACH_HORIZONTAL
+	var vertical := 1 if block in [DOOR_JOB,BED_JOB] else BUILD_REACH_VERTICAL
+	for iteration in MAX_REACH_SEARCH:
+		if open.is_empty(): break
+		open.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+			return int(costs[a])+_reach_heuristic(a,p,reach,vertical) < int(costs[b])+_reach_heuristic(b,p,reach,vertical))
+		var cell: Vector3i = open.pop_front()
+		if not blocked.has(cell) and can_reach_site(cell,p,block):
+			if not pending.has(cell) and not pending.has(cell+Vector3i.UP):
+				return _work_result(start,cell,parent)
+			if fallback == null: fallback = cell
+		for direction in OFFSETS:
+			for dy in [0,1,-1]:
+				var next: Vector3i = cell+direction+Vector3i.UP*dy
+				if blocked.has(next) or not Nav.can_step(terrain,cell,next): continue
+				var cost := int(costs[cell])+1
+				if cost >= int(costs.get(next,1000000)): continue
+				if not costs.has(next) and costs.size() >= MAX_REACH_SEARCH: continue
+				costs[next] = cost
+				parent[next] = cell
+				if not open.has(next): open.append(next)
+	if fallback != null: return _work_result(start,fallback,parent)
+	return {}
+
+func _reach_heuristic(cell: Vector3i,p: Vector3i,horizontal: int,vertical: int) -> int:
+	return maxi(maxi(0,absi(cell.x-p.x)+absi(cell.z-p.z)-horizontal),maxi(0,absi(cell.y-p.y)-vertical))
+
+func _work_result(start: Vector3i,stand: Vector3i,parent: Dictionary) -> Dictionary:
+	var route: Array[Vector3i] = []
+	var cell := stand
+	while cell != start:
+		route.push_front(cell)
+		cell = parent[cell]
+	return {"stand":stand,"route":route}
+
 func preview_access(p: Vector3i, block: int) -> Dictionary:
 	if terrain == null: return {"warning":true,"message":"Access unavailable"}
 	var builders: Array = []
@@ -157,13 +235,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 	for c in builders:
 		if checked >= MAX_PREVIEW_BUILDERS: break
 		checked += 1
-		var goals := {}
-		for direction in OFFSETS:
-			for dy in [0,1,-1]:
-				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if Nav.standable(terrain,stand) and not _stand_occupied(stand,c.id) and stand not in job_footprint(p,block) and stand+Vector3i.UP not in job_footprint(p,block):
-					goals[stand] = true
-		if Nav.reaches_any(terrain,c.position,goals):
+		if not work_route(c.position,p,block,c.id).is_empty():
 			accessible = true
 			break
 	if not accessible:
@@ -214,7 +286,7 @@ func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_cleara
 func accept_wood_delivery(c, p: Vector3i) -> bool:
 	if logistics == null or not orders.has(p) or not is_wood_job(int(orders[p])) or delivered_wood.has(p): return false
 	if c.job_role != "Hauler" or c.health <= 0.0 or not _valid_site(p) or _job_occupied(p,int(orders[p])): return false
-	if absi(c.position.x-p.x)+absi(c.position.z-p.z) > 1 or absi(c.position.y-p.y) > 1: return false
+	if not Nav.standable(terrain,c.position) or not can_reach_site(c.position,p,int(orders[p])): return false
 	var item: Dictionary = logistics.carried.get(c.id,{})
 	var material := int(item.get("block",-1))
 	if material not in [Resources.WOOD,Resources.PLANKS]: return false
@@ -273,11 +345,6 @@ func has_assignment(worker: int) -> bool:
 func reserve(c) -> bool:
 	if terrain == null or logistics == null or assignments.has(c.id) or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
 	var keys := orders.keys()
-	# Prefer a stable work stand outside the remaining blueprint footprint.
-	# Only fall back to a temporary stand if no safe alternative is reachable.
-	var pending_cells := {}
-	for cell in keys:
-		for footprint_cell in job_footprint(cell,int(orders[cell])): pending_cells[footprint_cell] = true
 	var checked := 0
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
@@ -286,26 +353,10 @@ func reserve(c) -> bool:
 		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(stock_item(block)) >= 1
 		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
 			continue
-		var footprint := job_footprint(p,block)
-		var best_stand := Vector3i.ZERO
-		var best_route: Array[Vector3i] = []
-		var best_score := 1000000
-		for direction in OFFSETS:
-			for dy in [0,1,-1]:
-				var stand: Vector3i = p+direction+Vector3i.UP*dy
-				if not Nav.standable(terrain,stand) or _stand_occupied(stand,c.id) or stand in footprint or stand+Vector3i.UP in footprint: continue
-				if work_positions.values().has(stand): continue
-				var unsafe := pending_cells.has(stand) or pending_cells.has(stand+Vector3i.UP)
-				var route := Nav.route(terrain,c.position,stand)
-				if stand != c.position and route.is_empty(): continue
-				var score := route.size() + (1000 if unsafe else 0)
-				if score < best_score:
-					best_score = score
-					best_stand = stand
-					best_route = route
-				if best_score == 0: break
-			if best_score == 0: break
-		if best_score == 1000000: continue
+		var work := work_route(c.position,p,block,c.id)
+		if work.is_empty(): continue
+		var best_stand: Vector3i = work["stand"]
+		var best_route: Array[Vector3i] = work["route"]
 		if is_direct_job(block) and not logistics.reserve_stock(c.id,stock_item(block),1): continue
 		reservations[p] = c.id
 		assignments[c.id] = p
@@ -328,7 +379,7 @@ func complete(c) -> bool:
 		if not cancel(p): release(c.id)
 		return false
 	var block := int(orders[p])
-	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block):
+	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position) or _job_occupied(p,block) or not can_reach_site(c.position,p,block):
 		release(c.id)
 		return false
 	# A completed wall must not bury a cancelled delivery or mined resource.
