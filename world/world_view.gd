@@ -61,6 +61,9 @@ var area_intent := ""
 var area_confirm: Button
 var area_mode_buttons: Dictionary = {}
 var exit_tool_button: Button
+var quick_bar: HFlowContainer
+var last_inspected_worker := -1
+var last_inspected_at := 0
 var place_height_controls: HBoxContainer
 var place_height_label: Label
 var place_height := 1
@@ -440,7 +443,7 @@ func _ready() -> void:
 	area_material_selector.add_item("Stone",World.Block.STONE)
 	area_material_selector.get_popup().theme = frontier_theme
 	selection_actions.add_child(area_material_selector)
-	var quick_bar := HFlowContainer.new()
+	quick_bar = HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
 	selection_clear_button.text = "Cancel preview"
@@ -448,7 +451,7 @@ func _ready() -> void:
 	selection_clear_button.tooltip_text = "Clear preview only; keep existing work orders"
 	quick_bar.add_child(selection_clear_button)
 	Frontier.decorate(selection_clear_button, "clear_selection", "FrontierUtility")
-	selection_clear_button.pressed.connect(_clear_selection_action)
+	selection_clear_button.pressed.connect(_cancel_hud_preview)
 	depth_controls = HBoxContainer.new()
 	depth_controls.add_theme_constant_override("separation", 4)
 	controls.add_child(depth_controls)
@@ -559,8 +562,13 @@ func _on_hud_menu_selected(id: int) -> void:
 			if camera_switch != null: camera_switch.set_pressed_no_signal(true)
 		102: _open_management_section("Overview")
 		103: _management_command("stats")
-		104: _open_debug_dialog()
+		104:
+			if debug_dialog != null: _open_debug_dialog()
 		_: _on_tool_selected(id)
+
+func _cancel_hud_preview() -> void:
+	select_action("Pan")
+	status.text = "Selection cleared; existing work orders kept"
 
 func _choose_area_intent(intent: String) -> void:
 	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
@@ -1012,7 +1020,9 @@ func _notification(what: int) -> void:
 		mouse_dragged = true
 
 func _on_camera_control_toggled(enabled: bool) -> void:
-	if enabled: clear_build_preview()
+	if enabled:
+		clear_build_preview()
+		clear_selection()
 	# Camera ON reserves taps for setting the pivot; gestures work in both modes.
 	_reset_touch_gesture()
 	camera_control_enabled = enabled
@@ -1196,7 +1206,7 @@ func _selection_status() -> void:
 		if area_confirm != null:
 			match area_intent:
 				"Mine": status.text = "%d columns • Depth %d • Confirm to queue excavation" % [selection_count(),dig_depth]
-				"Place": status.text = "%d blocks • Height %d • Confirm to queue construction" % [selection_count()*place_height,place_height]
+				"Place": status.text = "%d blocks • Height %d • %d free build slots" % [selection_count()*place_height,place_height,BuilderJobs.MAX_ORDERS-colony.builder.orders.size()]
 				_: status.text = "%d columns selected • Choose Mine or Place" % selection_count()
 
 func selection_count() -> int:
@@ -1215,10 +1225,9 @@ func update_selection_preview() -> void:
 	var z0 := mini(selection_first.z,selection_last.z)
 	var z1 := maxi(selection_first.z,selection_last.z)
 	var mesh := selection_preview.mesh as BoxMesh
-	var preview_height := float(place_height) if selection_stage == 2 and area_intent == "Place" else (float(dig_depth) if selection_stage == 2 and area_intent == "Mine" else 0.055)
+	var preview_height := float(place_height) if selection_stage == 2 and area_intent == "Place" else 0.055
 	mesh.size = Vector3(float(x1-x0+1),preview_height,float(z1-z0+1))
 	var center_y := float(selection_first.y)+1.0+preview_height*0.5
-	if area_intent == "Mine" and selection_stage == 2: center_y = float(selection_first.y)+1.0-preview_height*0.5
 	selection_preview.position = Vector3(float(x0+x1+1)*0.5,center_y,float(z0+z1+1)*0.5)
 	var paint := selection_preview.material_override as StandardMaterial3D
 	paint.albedo_color = Color(0.9,0.22,0.2,0.35) if area_intent == "Mine" else (Color(0.2,0.72,1.0,0.25) if area_intent == "Place" else Color(0.95,0.76,0.22,0.4))
@@ -1364,10 +1373,11 @@ func _update_action_buttons() -> void:
 	if area_material_selector != null: area_material_selector.visible = area_ready and (area_confirm == null or area_intent == "Place")
 	if area_confirm != null:
 		area_confirm.visible = area_ready and not area_intent.is_empty()
-		area_confirm.disabled = selection_count() > colony.dig.MAX_COLUMNS
+		area_confirm.disabled = selection_count() > colony.dig.MAX_COLUMNS or (area_intent == "Place" and selection_count()*place_height > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
 	for intent in area_mode_buttons:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
-	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan")
+	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
+	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or action_mode != "Pan"
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
@@ -1377,6 +1387,7 @@ func _update_action_buttons() -> void:
 		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
 
 func select_action(action: String) -> void:
+	last_inspected_worker = -1
 	# Mine/Select can return early while an area selection is pending.
 	if action not in ["Place","Cancel","Save"]: clear_build_preview()
 	if action == "Select" and action_mode == "Select" and not camera_control_enabled:
@@ -2204,9 +2215,50 @@ func _tap_world(screen: Vector2) -> void:
 		return
 	if action_mode != "Pan":
 		pick_block(screen)
+	else:
+		_inspect_idle(screen)
+
+# Idle taps are read-only. Use the same terrain occlusion limit as wildlife inspection.
+func _inspect_idle(screen: Vector2) -> void:
+	if camera == null: return
+	var hit := _ray_hit(screen)
+	var origin := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	var best := origin.distance_to(Vector3(hit["position"])) if not hit.is_empty() else 200.0
+	var index := -1
+	for i in colony.colonists.size():
+		var c = colony.colonists[i]
+		if not colonist_views.has(c.id): continue
+		var view: Node3D = colonist_views[c.id]
+		if not view.visible: continue
+		var center := view.global_position + Vector3(0,0.9,0)
+		var distance := (center-origin).dot(direction)
+		if distance > 0.0 and distance < best and (origin+direction*distance).distance_to(center) <= 0.65:
+			best = distance
+			index = i
+	if index >= 0:
+		selected_index = index
+		_refresh_worker_buttons()
+		var c = colony.colonists[index]
+		status.text = "%s | %s | %s • Tap again for profile" % [c.display_name,c.job_role,c.activity]
+		var now := Time.get_ticks_msec()
+		if last_inspected_worker == c.id and now-last_inspected_at <= 450:
+			last_inspected_worker = -1
+			_open_colonist_profile()
+		else:
+			last_inspected_worker = c.id
+			last_inspected_at = now
+		return
+	last_inspected_worker = -1
+	if _inspect_wildlife(screen,hit) or hit.is_empty(): return
+	var point: Vector3 = hit["position"]
+	var normal: Vector3 = hit["normal"]
+	var p := Vector3i((point-normal*0.01).floor())
+	status.text = "%s at %s • Select to work" % [ResourceTypes.display_name(world.block_at(p)),str(p)]
 
 func _drag_select(start: Vector2, current: Vector2) -> void:
 	if not select_drag_active:
+		area_intent = ""
 		var first_hit := _ray_hit(start)
 		if first_hit.is_empty() or (first_hit["normal"] as Vector3).y <= 0.8:
 			return
@@ -2258,6 +2310,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				select_drag_active = false
 			touch_points[event.index] = event.position
 			if touch_points.size() == 2:
+				last_inspected_worker = -1
 				multi_touch = true
 				if select_drag_active:
 					clear_selection()
@@ -2304,6 +2357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			pan_camera(event.relative)
 		elif touch_points.size() == 1:
 			if event.position.distance_to(touch_start) > 12.0:
+				last_inspected_worker = -1
 				touch_dragged = true
 			if touch_dragged:
 				pan_camera(event.relative)
