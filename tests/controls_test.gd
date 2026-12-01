@@ -153,6 +153,13 @@ func _initialize() -> void:
 	_touch(view, 0, true, Vector2(1,1))
 	_touch(view, 0, false, Vector2(1,1))
 	_check(view.work_taps == farm_taps+1, "Farm tap submits one work action")
+	view._on_camera_control_toggled(true)
+	view._management_command("collect_water")
+	_check(view.action_mode == "Collect Water" and not view.camera_control_enabled, "Water command exits camera pivot")
+	var water_taps: int = view.work_taps
+	_touch(view,0,true,Vector2(1,1))
+	_touch(view,0,false,Vector2(1,1))
+	_check(view.work_taps == water_taps+1,"Water tap submits one work action")
 	view.hud_mode_label.free()
 	view.depth_controls.free()
 	view.selection_clear_button.free()
@@ -238,7 +245,7 @@ func _check_debug_sandbox() -> void:
 func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
-	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","inspect","water","farm","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","inspect","water","farm","collect_water","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
 	var titles := {}
 	var planned := 0
 	var active := 0

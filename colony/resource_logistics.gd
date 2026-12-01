@@ -385,6 +385,21 @@ func _depot_route(start: Vector3i, worker_id: int) -> Array[Vector3i]:
   return nearest
  return []
 
+# Source collection (renewable shoreline) becomes an ordinary transport.
+# Capacity is claimed before producing the carried item, so release/save and
+# delivery use exactly the same conservation paths as drop hauling.
+func collect_at_source(c: Colonist, item: int, count: int) -> bool:
+ if terrain == null or has_job(c.id) or not accepts(item) or count <= 0 or free_units() < count or not Nav.standable(terrain,c.position):
+  return false
+ var route := _depot_route(c.position,c.id)
+ if route.is_empty() and not _near_depot(c.position): return false
+ delivery_claims[c.id] = {"block":item,"count":count}
+ carried[c.id] = {"block":item,"count":count}
+ c.route = route
+ c.actions.clear()
+ c.activity = "Carrying resources"
+ return true
+
 func progress(c: Colonist) -> bool:
  if mining == null or terrain == null or not has_job(c.id):
   return false

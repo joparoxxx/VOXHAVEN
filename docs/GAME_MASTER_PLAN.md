@@ -43,16 +43,16 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 recovery CI PASS 945f9bd; farm source pending | Device QA, equipment visuals/progression, later systems pending |
-| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on 945f9bd; farm pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 recovery and 4N-02 farm CI PASS c3527c2; water source pending | Device QA, equipment visuals/progression, later systems pending |
+| 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.7 / 4N-02. House, equipment, hardness and starter recovery full CI PASS on `945f9bd`. Farmer and finite starter farm plots implemented in source; full CI pending. Water collection, needs persistence, rest/health, crop visuals and physical device QA remain open.
+**Current position:** Phase 4.7 / 4N-03. House, equipment, hardness, starter recovery and farming full CI PASS on `c3527c2`. Renewable shoreline collection source pending CI; rest/health, balance, device QA and crop visuals remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46587578600](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600) PASS on `945f9bd`, including recovery-first regression. Farm source pending CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46590401734](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734) PASS on `c3527c2`, including farm controls and lifecycle. Water source pending CI.
 
-- Latest established full Godot CI PASS on 945f9bd. Verify farm lifecycle, hauling, plot save and invalidation; then 4N-03 water collection. Defer improved tools until production exists.
+- Latest established full Godot CI PASS on c3527c2. Verify water collection, storage claims, drinking, source invalidation and save; then 4N-04 rest and health.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -145,7 +145,7 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4L-03 (4.4) | Partial / prior CI PASS: incoming claims, split pickup, tracked Wood delivery, bounded two-order construction batches | Narrow passage handoff, multiple destinations, device QA |
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
-| 4.7 / 4N | Starter recovery CI PASS 945f9bd; Farmer and basic farm lifecycle source pending CI | Water collection, balance, crop visuals, persistent needs, rest/health and device QA |
+| 4.7 / 4N | Starter recovery and farming CI PASS c3527c2; water source pending CI | Rest/health, balance, persistent needs, crop visuals and device QA |
 | 4.8 / 4D | Pending clock/day-night; existing simulation speed and elapsed ticks are foundations | Persisted day/time, lighting and schedules |
 | 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
@@ -217,8 +217,8 @@ Exit: correct tool enables work, wrong/missing tool gives actionable reason, upg
 #### 4.7 — food, farming, drinking and needs (P1)
 
 - [ ] **4N-01 Recovery first:** [automated baseline PASS 945f9bd] starter food/water, depot recovery, warnings, nonlethal grace and migration. Renewable water, balance and device acceptance remain pending.
-- [ ] **4N-02 Farm zone:** [PARTIAL source / CI pending] Farmer, eight reusable seed plots on reachable grass/dirt, prepare/sow/grow/harvest/replant, three Food drops, Hauler delivery and existing consumption, cancellation and growth persistence. Crop models, seed production/irrigation, physical QA remain pending.
-- [ ] **4N-03 Water loop:** existing water ID 10 is static, non-solid and not currently drinkable. Define safe shore collection spot, container or storage, hauling and consumption. Water availability affects needs only once the loop works. No fluid propagation required.
+- [ ] **4N-02 Farm zone:** [automated baseline PASS c3527c2] Farmer, reusable seed plots, growth, harvesting, hauling and persistence. Crop models, seed production/irrigation and device QA pending.
+- [ ] **4N-03 Water loop:** [source / CI pending] four dry shoreline sites, Hauler collection and ordinary cargo delivery, batch 3, target 18, storage filter/capacity checks, source validation, v1 persistence and consumption. No fluid propagation; visual/device QA pending.
 - [ ] **4N-04 Rest and health:** accessible bed/rest spot, stamina recovery, visible needs and work interruption/resume. Health recovery with bounded rates and reachable care supplies. Persist needs, health and relevant activity safely with defaults for old saves.
 - [ ] **4N-05 Balance:** simulate starting three colonists at 1×, travel/wait/haul time, low resources and one unavailable worker. Record net food/water per day, time to warning, recovery margin and achievable player response. Centralize provisional tuning; no unavoidable starvation on safe starting seed.
 

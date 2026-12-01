@@ -20,9 +20,11 @@ const ArchitectureVisuals = preload("res://world/architecture_visual_library.gd"
 const HOUSE_SHELL := 1001
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 var farm_markers: Dictionary = {}
+const WaterJobs = preload("res://colony/water_jobs.gd")
+var water_markers: Dictionary = {}
 const ColonistProfile = preload("res://world/colonist_profile.gd")
 const ColonyManagement = preload("res://world/colony_management.gd")
-const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings","Farm"]
+const TOOL_OPTIONS := ["Pan","Place","Place Water","Stockpile","Inspect","Cancel","Reset Camera","Center Colony","Camera Speed","New World (Backup)","Storage Settings","Farm","Collect Water"]
 const CameraRig = preload("res://world/camera_rig.gd")
 const ROLES := ["Miner","Woodcutter","Hauler"]
 var colony := Colony.new()
@@ -180,6 +182,8 @@ func _ready() -> void:
 	colony.builder.terrain = world
 	colony.farm.terrain = world
 	colony.farm.changed.connect(_refresh_farm_marker)
+	colony.water.terrain = world
+	colony.water.changed.connect(_refresh_water_marker)
 	colony.dig.queued.connect(show_mining_marker)
 	colony.dig.unqueued.connect(remove_mining_marker)
 	colony.auto_mine_queued.connect(show_mining_marker)
@@ -202,6 +206,7 @@ func _ready() -> void:
 		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
 		colony.restore_worker_tools(Save.restore_worker_tools(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
+		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
@@ -309,7 +314,7 @@ func _ready() -> void:
 	main_bar.add_child(tools)
 	Frontier.decorate(tools, "menu")
 	tools.get_popup().theme = frontier_theme
-	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world", "stockpile", "farm"]
+	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world", "stockpile", "farm", "water"]
 	for i in TOOL_OPTIONS.size():
 		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
 	_update_camera_speed_label()
@@ -434,6 +439,7 @@ func _management_command(command: String) -> void:
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"farm": select_action("Farm")
+		"collect_water": select_action("Collect Water")
 		"save": select_action("Save")
 		"mine": select_action("Mine")
 		"select":
@@ -495,9 +501,9 @@ func _refresh_management() -> void:
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Needs & health", "Events & alerts":
 			var lines := PackedStringArray()
-			lines.append("Food: %d | Drinking water: %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER)])
+			lines.append("Food: %d | Drinking water: %d | Shores: %d / %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER),colony.water.sites.size(),WaterJobs.MAX_SITES])
 			if logistics.available_units(ResourceTypes.FOOD) == 0 or logistics.available_units(ResourceTypes.DRINKING_WATER) == 0:
-				lines.append("Food or water low/exhausted. Assign a Farmer and farm plots; water collection is planned. Starvation damage is paused.")
+				lines.append("Food or water low/exhausted. Assign Farmer/Hauler, farm plots and dry shoreline collection sites. Starvation damage is paused.")
 			for worker in colony.colonists:
 				if worker.health <= 25.0 or worker.stamina <= 25.0 or worker.hunger >= 75.0 or worker.thirst >= 75.0:
 					lines.append("%s — HP %d | Energy %d | Hunger %d | Thirst %d" % [worker.display_name, int(worker.health), int(worker.stamina), int(worker.hunger), int(worker.thirst)])
@@ -914,7 +920,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return
@@ -1135,7 +1141,7 @@ func select_action(action: String) -> void:
 				_cancel_area()
 				return
 	if action != "Place": clear_build_preview()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -1154,6 +1160,9 @@ func select_action(action: String) -> void:
 		"Farm":
 			clear_selection()
 			status.text = "Farm: tap grass or dirt to add/remove a plot. Assign Farmer in Profile."
+		"Collect Water":
+			clear_selection()
+			status.text = "Collect Water: tap dry ground beside water. Assign a Hauler."
 
 func pick_block(screen: Vector2) -> void:
 	if action_mode == "Pan":
@@ -1174,6 +1183,18 @@ func pick_block(screen: Vector2) -> void:
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
+		"Collect Water":
+			var stand := p+Vector3i.UP
+			if colony.water.cancel(stand):
+				status.text = "Water collection site removed"
+			elif hit.normal.y < 0.9 or not colony.water.valid_site(stand):
+				status.text = "Choose dry, walkable ground directly beside water"
+			elif not _workers_can_reach(stand):
+				status.text = "Shore is unreachable"
+			elif colony.water.designate(stand):
+				status.text = "Water site queued. Hauler refills up to 18 water."
+			else:
+				status.text = "Maximum four collection sites"
 		"Farm":
 			if colony.farm.cancel(p):
 				status.text = "Farm removed; seed allotment returned"
@@ -1186,6 +1207,9 @@ func pick_block(screen: Vector2) -> void:
 			else:
 				status.text = "No free seed allotment (8 plots maximum)"
 		"Inspect":
+			if colony.water.sites.has(p+Vector3i.UP):
+				status.text = "Water collection shore — Hauler refills stock up to 18"
+				return
 			if colony.farm.plots.has(p):
 				status.text = "Farm: " + colony.farm.stage_label(p)
 				return
@@ -1204,6 +1228,9 @@ func pick_block(screen: Vector2) -> void:
 					var seconds := Tools.mining_duration(Tools.AUTO,block,Colony.MINING_DURATION if ore else Colony.BUILDER_BREAK_DURATION)
 					status.text += " | %s | %s: %.2fs" % [Tools.hardness_label(block),"Miner" if ore else "Builder",seconds]
 		"Cancel":
+			if colony.water.cancel(p+Vector3i.UP):
+				status.text = "Water collection site cancelled"
+				return
 			if colony.farm.cancel(p):
 				status.text = "Farm plot cancelled"
 				return
@@ -1549,6 +1576,24 @@ func _refresh_farm_marker(p: Vector3i) -> void:
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 	farm_markers[p] = marker
+
+func _refresh_water_marker(p: Vector3i) -> void:
+	if water_markers.has(p):
+		var old: MeshInstance3D = water_markers[p]
+		old.queue_free()
+		water_markers.erase(p)
+	if not colony.water.sites.has(p): return
+	var marker := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.65,0.035,0.65)
+	marker.mesh = mesh
+	marker.position = Vector3(p)+Vector3(0.5,0.025,0.5)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("4e9fba")
+	marker.material_override = material
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker)
+	water_markers[p] = marker
 
 func refresh_stockpile() -> void:
 	if stockpile_view != null:

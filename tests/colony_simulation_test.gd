@@ -5,6 +5,7 @@ const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
+const Water = preload("res://colony/water_jobs.gd")
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func surface_at(_x: int, _z: int) -> int: return 49
@@ -40,7 +41,11 @@ func _initialize() -> void:
 		printerr("FAIL: farming lifecycle, hauling or persistence")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery and farming passed")
+	if not _water_test():
+		printerr("FAIL: water collection, delivery or persistence")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming and water passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -126,5 +131,54 @@ func _farm_test() -> bool:
 	world.set_block(plot,World.Block.AIR)
 	colony.advance(Colony.STEP)
 	ok = ok and not colony.farm.plots.has(plot) and not colony.farm.has_assignment(1)
+	DirAccess.remove_absolute(path)
+	return ok
+
+func _water_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,7):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var shore := Vector3i(4,50,0)
+	var source := Vector3i(5,50,0)
+	world.set_block(source,World.Block.WATER)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.water.terrain = world
+	colony.set_role(1,"Hauler")
+	colony.colonists[1].health = 0
+	colony.colonists[2].health = 0
+	colony.enable_recovery(true)
+	var c = colony.colonists[0]
+	var ok: bool = colony.water.designate(shore) and not colony.water.designate(source) and not colony.water.designate(Vector3i(0,50,0))
+	# No source collection when depot rejects water or is full.
+	colony.logistics.set_filter(Resources.WOOD)
+	colony.advance(2.0)
+	ok = ok and colony.logistics.inventory.is_empty() and not colony.water.has_assignment(1)
+	colony.logistics.set_filter(0)
+	colony.logistics.capacity = 0
+	colony.advance(2.0)
+	ok = ok and colony.logistics.inventory.is_empty() and not colony.water.has_assignment(1)
+	colony.logistics.capacity = 1024
+	c.thirst = 80.0
+	var delivered := false
+	for tick in range(400):
+		colony.advance(Colony.STEP)
+		ok = ok and colony.active_job_count(1) <= 1
+		if colony.logistics.inventory.get(Resources.DRINKING_WATER,0) > 0: delivered = true
+		if delivered and c.thirst < 55.0 and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Water.TARGET_STOCK: break
+	ok = ok and delivered and c.thirst < 55.0 and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Water.TARGET_STOCK
+	ok = ok and world.block_at(source) == World.Block.WATER
+	var path := "user://voxhaven-water-test.json"
+	ok = ok and Save.save(world,path,[],{},{},{},[],{},{},{},true,[],colony.water.snapshot())
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.water.terrain = world
+	restored.water.restore(Save.restore_water_sites(path))
+	ok = ok and restored.water.snapshot() == colony.water.snapshot()
+	# Removing the source invalidates the site and never deletes stored water.
+	world.set_block(source,World.Block.AIR)
+	colony.advance(Colony.STEP)
+	ok = ok and colony.water.sites.is_empty() and not colony.water.has_assignment(1) and colony.logistics.inventory.get(Resources.DRINKING_WATER,0) == Water.TARGET_STOCK
 	DirAccess.remove_absolute(path)
 	return ok

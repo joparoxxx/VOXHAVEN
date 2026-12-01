@@ -56,12 +56,13 @@ const PAGES := {
 		["Residential / restricted zones","Rooms, access rules and safe areas.","house",""]],
 	"Needs & health": [
 		["Wellbeing profiles","Live health, stamina, hunger, thirst and happiness.","health","profile"],
-		["Meals & drinking","Workers automatically consume available stockpile supplies between jobs. Starter supplies are finite; farming and water collection are planned.","food","storage"],
+		["Meals & drinking","Workers consume available stockpile food and water between jobs.","food","storage"],
+		["Collect drinking water","Designate dry shoreline; Haulers collect renewable water up to the stock target.","water","collect_water"],
 		["Rest & shelter","Beds, housing and recovery.","rest",""],
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
 	"Farming & animals": [
 		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],
-		["Harvest / irrigation","Farmers automatically harvest ripe plots; water collection and irrigation are planned.","water",""],
+		["Harvest / irrigation","Farmers automatically harvest ripe plots; irrigation is planned.","water",""],
 		["Animal management","Wildlife, pens, feeding and animal products.","grass",""]],
 	"Production": [
 		["Workstations","Select workshops and processing stations.","crafting",""],

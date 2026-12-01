@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — farming CI PASS; renewable water source pending
+- Full Godot [run 46590401734](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46590401734) PASS on `c3527c2` (docs-only HEAD `caa75f9`): controls, farm lifecycle, hauling, persistence and earlier regressions.
+- 4N-03 source: up to four dry shore stands next to static water at foot level or one below. Haulers finish existing jobs first, gather for 1 simulated second, collect up to three units into existing carried/delivery claims, deliver to stockpile and consume via recovery. Target 18 includes stock, incoming and dropped water; no production if filtered/full. Source terrain unchanged. Validated sites save in optional v1 rows; transient claims release on cancellation, invalid terrain, role/death/path failure. UI command, marker and warnings added, explicit allowlist extended. No new block/item IDs or GLBs.
+- New CI pending; regression exercises filtering, capacity, delivery, drinking, cap, source removal and save. Tuning provisional, simple marker only; no irrigation/container models, health persistence or device QA. Next verify CI then 4N-04 rest and health. No APK or downloads.
+
 ## 2026-12-01 — Farm controls allowlist correction
 - [Godot CI 46589082216](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46589082216) FAIL on `25b8da1` at Controls regression: "Management action is allowlisted: farm". Earlier import, world persistence/house, and model stages passed; farming simulation test not reached.
 - `c3527c2` registers the implemented farm command in the test's explicit allowlist and adds assertions for real management dispatch exiting camera pivot, active Farm HUD mode and single-touch work action. No production change or disabled assertion.
