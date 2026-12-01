@@ -29,6 +29,8 @@ var wood_progress: Dictionary = {} # position -> completed simulated seconds
 var prerequisites: Dictionary = {} # position -> supporting cells for staged blueprints
 var area_groups: Dictionary = {} # terrain position -> independent layer batch ID
 var next_area_group := 1
+var paused_orders: Dictionary = {}
+var priority_orders: Dictionary = {}
 var reservations: Dictionary = {} # position -> worker id
 var assignments: Dictionary = {} # worker id -> position
 var work_positions: Dictionary = {}
@@ -45,6 +47,8 @@ func reset(refund_delivered: bool = true) -> void:
 	wood_progress.clear()
 	prerequisites.clear()
 	area_groups.clear()
+	paused_orders.clear()
+	priority_orders.clear()
 	next_area_group = 1
 	if logistics != null:
 		for p in orders:
@@ -143,6 +147,7 @@ func _mining_conflict(p: Vector3i,block: int) -> bool:
 	return false
 
 func _valid_site(p: Vector3i) -> bool:
+	if paused_orders.has(p): return false
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
 	if logistics != null and p == logistics.depot: return false
@@ -304,6 +309,7 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""
+	if paused_orders.has(p): return "Paused"
 	if _mining_conflict(p,int(orders[p])): return "Waiting: conflicting mining order"
 	if _lower_area_pending(p): return "Waiting for lower construction layer"
 	if not _prerequisites_met(p): return "Waiting for supporting block"
@@ -405,6 +411,8 @@ func _remove_order(p: Vector3i) -> void:
 	wood_progress.erase(p)
 	prerequisites.erase(p)
 	area_groups.erase(p)
+	paused_orders.erase(p)
+	priority_orders.erase(p)
 	orders.erase(p)
 	for worker_id in escape_requests.keys():
 		if escape_requests[worker_id] == p: escape_requests.erase(worker_id)
@@ -426,9 +434,33 @@ func release(worker: int) -> void:
 func has_assignment(worker: int) -> bool:
 	return assignments.has(worker)
 
+func set_order_state(keys: Array,mode: String) -> int:
+	var selected := {}
+	for key in keys: selected[key] = true
+	var changed := 0
+	for p in orders.keys():
+		if not selected.has(Vector2i(p.x,p.z)): continue
+		match mode:
+			"pause":
+				paused_orders[p] = true
+				if reservations.has(p): release(int(reservations[p]))
+				if logistics != null: logistics.cancel_blueprint(p)
+			"resume": paused_orders.erase(p)
+			"high": priority_orders[p] = true
+			"normal": priority_orders.erase(p)
+			_: continue
+		changed += 1
+	if changed > 0: scan_cursor = 0
+	return changed
+
+func ordered_sites() -> Array:
+	var keys := orders.keys()
+	keys.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return priority_orders.has(a) and not priority_orders.has(b))
+	return keys
+
 func reserve(c) -> bool:
 	if terrain == null or logistics == null or assignments.has(c.id) or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
-	var keys := orders.keys()
+	var keys := ordered_sites()
 	var checked := 0
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
@@ -551,7 +583,10 @@ func snapshot() -> Dictionary:
 	var groups: Array = []
 	for p in area_groups:
 		if orders.has(p): groups.append([p.x,p.y,p.z,int(area_groups[p])])
-	return {"orders":rows,"prerequisites":gates,"area_groups":groups}
+	var controls: Array = []
+	for p in orders:
+		if paused_orders.has(p) or priority_orders.has(p): controls.append([p.x,p.y,p.z,paused_orders.has(p),priority_orders.has(p)])
+	return {"orders":rows,"prerequisites":gates,"area_groups":groups,"controls":controls}
 
 func restore(data: Dictionary) -> void:
 	reset(false)
@@ -621,3 +656,16 @@ func restore(data: Dictionary) -> void:
 		var saved_id := int(row[3])
 		if not restored_ids.has(saved_id): restored_ids[saved_id] = begin_area()
 		area_groups[p] = restored_ids[saved_id]
+
+	var controls = data.get("controls",[])
+	if controls is Array:
+		for row in controls:
+			if not row is Array or row.size() != 5: continue
+			var valid := true
+			for i in range(3):
+				if not (row[i] is int or row[i] is float) or not is_finite(float(row[i])) or float(row[i]) != floor(float(row[i])): valid = false
+			if not valid or not row[3] is bool or not row[4] is bool: continue
+			var p := Vector3i(int(row[0]),int(row[1]),int(row[2]))
+			if not orders.has(p): continue
+			if row[3]: paused_orders[p] = true
+			if row[4]: priority_orders[p] = true
