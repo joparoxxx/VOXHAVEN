@@ -46,7 +46,7 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 5.1. Wood/stone/copper production and stone construction full CI PASS `f82b39a`; Copper Pickaxe/Axe/Mallet consumer source, incremental CI deferred.
+**Current position:** Phase 5.1. Last full CI PASS f82b39a; copper equipment source pending batched CI. Owner-directed equipment tier progression starts with Wood, then Stone, Copper, Iron, optional Gold, Diamond and final alloy (working name Havensteel). See [Equipment progression](EQUIPMENT_PROGRESSION.md).
 
 ### Next execution and acceptance gates
 
@@ -242,6 +242,7 @@ Exit: stable spawn/save behavior, navigation separation from workers, bounded AI
 Dependencies: complete Phase 4 core loop and relevant validation gates.
 
 - [ ] **5.1 Crafting workstations:** [wood/stone/copper processing and construction consumers automated PASS f82b39a] bounded queue/repeat, input delivery, output hauling, persistence, Planks and Dressed Stone consumers; Copper Pickaxe/Axe/Mallet consumer source pending batched CI. Furnace/fuel, lifecycle and device QA open.
+  - Owner-directed equipment track: [Equipment progression](EQUIPMENT_PROGRESSION.md). Wood → Stone → Copper → Iron → Diamond → final alloy; Gold optional fastest/low-durability branch. Original model approval, resource sources, durability, migration and batched verification gates apply.
 - [ ] **5.2 Building systems:** construction categories, roofs/doors/windows/stairs, furniture, rooms, storage buildings, repair and safe demolition; multi-level floor view, copy blueprint and material substitution only after support and transactions are stable. No unsupported structural physics by default.
 - [ ] **5.3 Economy panel:** production/consumption per simulated day, available/reserved/in-transit totals, bottleneck alerts and storage filters. No external currency or monetization needed; player can trace source to consumer.
 - [ ] **5.4 Colonist progression:** names, traits, preferences, skill XP based on completed work, role-specific levels with capped modifiers. Relationships and short local-template interactions at bounded intervals; happiness signals rather than expensive continuous social simulation. Persist relevant memories with explicit caps.

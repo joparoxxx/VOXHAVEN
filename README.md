@@ -89,7 +89,7 @@ Audit: 2026-12-01; last full CI PASS `f82b39a`; copper equipment minor update CI
 
 **Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Clock CI PASS c849675; schedule source pending validation.
 
-**Next actions:** Audit production/equipment lifecycle and batch major validation per owner CI policy. Preserve old saves, 16×16 chunks and physical QA gates.
+**Next actions:** [Equipment progression](docs/EQUIPMENT_PROGRESSION.md): original Wood Pickaxe asset audit/approval, Wood/Stone tier and durability implementation; then Copper/Iron, optional fast/fragile Gold, Diamond and final alloy. Batch major validation per owner policy. Furnace/fuel and physical QA remain open.
 
 After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
 

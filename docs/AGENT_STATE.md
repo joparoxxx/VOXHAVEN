@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — owner-directed equipment progression and first Wood model audit
+- Owner direction: Wood → Stone → Copper → Iron → optional Gold (maximum efficiency, low durability) → Diamond → final tier; Gold never mandatory. Working final name Havensteel, not cleared; avoid Minecraft-specific names. Detailed provisional balance, wear and migration criteria, source/asset audit and original Wood Pickaxe specification in docs/EQUIPMENT_PROGRESSION.md.
+- Existing Cube World wood/stone/gold/diamond axe/pickaxe candidates have unverified provenance; KayKit and baked CL1 starters exist. No new GLB generated, original first asset planned only. Current copper source remains unchanged and NOT RUN. No APK or CI. Next original Wood Pickaxe after asset approval, then Wood/Stone durability and tier integration. Furnace/fuel still open.
+
 ## 2026-12-01 — copper tool family source; incremental CI deferred
 - Last full Godot PASS `f82b39a` run 46615355884. Copper Pickaxe `23d9b3a` and this incremental Copper Axe/Mallet addition are NOT RUN per owner batched CI policy.
 - Append stable tool IDs 5 Copper Axe and 6 Copper Mallet. All three copper tools cost two ingots; equal-cost copper exchange retains paid material without consuming stock. Free starter selection or role reset recovers two ingots. Restore paid tool IDs without charge. Central base-tool permission and .75 duration multiplier; axe chop, mallet dig/build/workshop and pickaxe mining retain existing role constraints and fixed-tick rounding. No new assets: existing pickaxe/axe/mallet visuals. Profile availability reflects stock and owned copper variant.
