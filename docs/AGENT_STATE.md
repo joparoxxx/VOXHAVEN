@@ -2,7 +2,7 @@
 
 ## 2026-12-01 — Hauler bag capacity and rank initial source
 - Added +0..+10 per-worker bag rank, 16 + 2 per rank ordinary drop-trip cap, two available Wood per upgrade, profile button, and optional worker_equipment save field. Starting cap is new; material tiers, visuals and glint remain pending. Water and blueprint transfers unchanged; existing claims stay unchanged across upgrade.
-- Focused regression added; CI pending, physical Android NOT RUN. Inspect [Hauler bag](HAULER_BAG.md). No APK.
+- Focused regression and full Godot validation PASS on b25a7cab, run 46624046372; physical Android NOT RUN. Inspect [Hauler bag](HAULER_BAG.md). No APK.
 
 ## 2026-12-01 — equipment work regression and external model IDs, CI deferred
 - Concurrent branch commit f13712c implemented Wood/Stone/Copper equipment and wear; preserve its changes. Add actual-work regression for successful craft and placement wear, no wear while waiting, emergency fallback, repair and spent Stone tool fallback. Stable Tools.asset_id(effective_tool) names for nine tier/family pairs, no model files.

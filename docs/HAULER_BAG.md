@@ -4,4 +4,4 @@ Provisional gameplay: Hauler profile exposes a bag with rank +0 to +10. Each upg
 
 Persistence extends the existing optional worker_equipment dictionary with bag_rank; old saves default to zero, and restored numeric ranks are clamped to 0–10. Existing logistics reservation, split-drop and release paths handle normal collection. No material tiers, model, glint integration, gameplay animations, or bag durability are included. These remain future work; this first slice is not a complete equipment progression.
 
-Validation: focused hauling and upgrade regressions added; Godot/CI pending and Android device NOT RUN. No APK.
+Validation: focused hauling and upgrade regressions and full Godot validation PASS on commit b25a7cab (Actions run 46624046372); Android device NOT RUN. No APK.
