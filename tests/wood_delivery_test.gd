@@ -35,17 +35,40 @@ func _initialize() -> void:
   if world.block_at(target) == World.Block.OAK_PLANK: break
  ok = ok and world.block_at(target) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
  ok = ok and not colony.builder.orders.has(target) and colony.logistics.carried.is_empty()
- ok = ok and _transaction_tests(world)
- ok = ok and _place_tool_test(world)
- ok = ok and _role_release_test(world)
- ok = ok and _blocked_route_test()
- ok = ok and _relocated_depot_test()
- ok = ok and _multiple_orders_test()
- ok = ok and _side_build_test()
- ok = ok and _build_clearance_test()
- ok = ok and _batch_delivery_test()
- ok = ok and _buried_drop_clearance_test()
- ok = ok and _furniture_delivery_stand_test()
+ if not ok: printerr("FAIL: initial wood pickup/build")
+ var fixture_0 := _transaction_tests(world)
+ if not fixture_0: printerr("FAIL: wood transaction fixtures")
+ ok = ok and fixture_0
+ var fixture_1 := _place_tool_test(world)
+ if not fixture_1: printerr("FAIL: _place_tool_test(world)")
+ ok = ok and fixture_1
+ var fixture_2 := _role_release_test(world)
+ if not fixture_2: printerr("FAIL: _role_release_test(world)")
+ ok = ok and fixture_2
+ var fixture_3 := _blocked_route_test()
+ if not fixture_3: printerr("FAIL: _blocked_route_test()")
+ ok = ok and fixture_3
+ var fixture_4 := _relocated_depot_test()
+ if not fixture_4: printerr("FAIL: _relocated_depot_test()")
+ ok = ok and fixture_4
+ var fixture_5 := _multiple_orders_test()
+ if not fixture_5: printerr("FAIL: _multiple_orders_test()")
+ ok = ok and fixture_5
+ var fixture_6 := _side_build_test()
+ if not fixture_6: printerr("FAIL: _side_build_test()")
+ ok = ok and fixture_6
+ var fixture_7 := _build_clearance_test()
+ if not fixture_7: printerr("FAIL: _build_clearance_test()")
+ ok = ok and fixture_7
+ var fixture_8 := _batch_delivery_test()
+ if not fixture_8: printerr("FAIL: _batch_delivery_test()")
+ ok = ok and fixture_8
+ var fixture_9 := _buried_drop_clearance_test()
+ if not fixture_9: printerr("FAIL: _buried_drop_clearance_test()")
+ ok = ok and fixture_9
+ var fixture_10 := _furniture_delivery_stand_test()
+ if not fixture_10: printerr("FAIL: _furniture_delivery_stand_test()")
+ ok = ok and fixture_10
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
