@@ -50,6 +50,8 @@ Audit 2026-12-01: source `0be57c5`, latest runtime `31e5f7f`. [Latest Godot vali
 
 ### Next execution and acceptance gates
 
+**Implementation follow-up (2026-12-01):** deterministic staircase passage handoff committed in `d6cdf82`, with focused single-width staircase regression in `371031f`. Exact-head CI is not yet verified; the last established full-suite result remains FAIL on `31e5f7f`. The original 62-component house, 4,000-step integration bound, resource conservation and entrance/roof access remain mandatory acceptance gates. See `docs/AGENT_STATE.md` for the next validation action.
+
 - Latest Godot CI FAIL on 31e5f7f; focused Builder pace and mining/depth regressions PASS; prior 60-component shell full CI PASS on b675fd4. Resolve the narrow staircase deadlock: inspect both workers' routes, yield timers and reservations; implement a deterministic passage handoff without teleportation, resource loss, or weakening the 4,000-step test. Verify 62 components, door/bed persistence, entrance/roof access and full pinned CI, then Android QA when requested.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
