@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — enforce exact mining depth
+- Depth limit fix: a confirmed manual excavation stores the lowest allowed block Y per column, even after completion. Mining designation, reservation and final break reject deeper targets; previously queued deeper jobs are cancelled. The optional manual_bottoms field in dig state persists the limit through save/load. An explicit new selection can authorize another layer; reconfirming a pending column with a different depth replaces its bounds from the current surface. Default depth is 1. Old saves without completed limits cannot reconstruct historical intent. New depth-1, stale-job, autonomous ore, re-confirmation and reload regressions are authored; Godot and Android NOT RUN for this batch.
+- No APK, new assets, chunk or role changes. Source/test commits c74daa2 through 351edda; CI deferred under owner policy.
+
 ## 2026-12-01 — minimal HUD and explicit area confirmation
 - Owner approved simplified controls. Five primary controls: Colony, Stock, Select, Build, Menu. Area selection chooses Mine or Place before depth/height/material and explicit Confirm; success or Cancel preview returns to Pan, queued orders preserved on preview cancellation. Optional camera pivot, save, settings, stats and debug remain in Menu. Idle read-only worker/hare/block inspection and double-tap worker profile. Existing simulation, assets, save IDs and chunks unchanged.
 - Updated controls regression for staged confirmation, visibility, cancel and successful placement return. New Godot/device QA NOT RUN at checkpoint; prior selection baseline PASS acda8d5. No APK or new assets. See docs/SELECTION_CONTROLS.md.
