@@ -295,6 +295,7 @@ func _ready() -> void:
 	colonist_profile.job_changed.connect(_on_profile_job_changed)
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
 	colonist_profile.tool_changed.connect(_on_profile_tool_changed)
+	colonist_profile.move_requested.connect(_on_profile_move_requested)
 	_make_storage_dialog(layer,frontier_theme)
 	colony_management = ColonyManagement.new()
 	colony_management.theme = frontier_theme
@@ -906,7 +907,7 @@ func _refresh_management() -> void:
 			var lines := PackedStringArray()
 			for worker in colony.colonists:
 				var role: String = "Timber" if worker.job_role == "Woodcutter" else worker.job_role
-				lines.append("%s  |  %s  |  %s" % [worker.display_name, role, worker.activity])
+				lines.append("%s  |  %s  |  %s" % [worker.display_name, role, colony.worker_status(worker)])
 			result = "\n".join(lines) if not lines.is_empty() else "No colonists."
 		"Work orders":
 			var waiting := PackedStringArray()
@@ -1307,6 +1308,12 @@ func _open_colonist_profile() -> void:
 func _on_profile_selected(index: int) -> void:
 	selected_index = index
 	_refresh_worker_buttons()
+
+func _on_profile_move_requested(index: int) -> void:
+	if index < 0 or index >= colony.colonists.size(): return
+	_on_profile_selected(index)
+	colonist_profile.hide()
+	select_action("Move colonist")
 
 func _on_profile_job_changed(index: int) -> void:
 	_on_profile_selected(index)
@@ -1783,7 +1790,7 @@ func select_action(action: String) -> void:
 				return
 	if action != "Place": clear_build_preview()
 	if action != "Select": clear_selection()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon","Move colonist"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -1791,6 +1798,8 @@ func select_action(action: String) -> void:
 	action_mode = action
 	_update_action_buttons()
 	match action:
+		"Move colonist":
+			status.text = "Move %s: tap clear ground" % colony.colonists[selected_index].display_name
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
 		"Select": status.text = "Tap first and second corners; then choose Mine or Place"
 		"Pan": status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
@@ -1853,6 +1862,16 @@ func pick_block(screen: Vector2) -> void:
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
+		"Move colonist":
+			if hit.normal.y < 0.9 or selected_index < 0 or selected_index >= colony.colonists.size():
+				status.text = "Choose a walkable top face"
+				return
+			var selected = colony.colonists[selected_index]
+			var issue: String = colony.request_move(selected.id,p+Vector3i.UP)
+			if issue.is_empty():
+				select_action("Pan")
+				status.text = "%s moving to %s" % [selected.display_name,str(p+Vector3i.UP)]
+			else: status.text = issue
 		"Beacon":
 			var stand := p+Vector3i.UP
 			if colony.beacon.position != null and stand == colony.beacon.position:
@@ -2468,7 +2487,7 @@ func _process(_delta: float) -> void:
 		if colonist_views.has(colonist.id):
 			var view = colonist_views[colonist.id]
 			view.visible = chunks.has(world.chunk_of(colonist.position)) and colonist.health > 0.0 and (layer_y == World.HEIGHT-1 or colonist.position.y <= layer_y+1)
-			view.sync_state(colonist,_delta*simulation_speed,_delta)
+			if view.visible: view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and in_window(active_key):
