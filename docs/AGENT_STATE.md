@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — minimal HUD and explicit area confirmation
+- Owner approved simplified controls. Five primary controls: Colony, Stock, Select, Build, Menu. Area selection chooses Mine or Place before depth/height/material and explicit Confirm; success or Cancel preview returns to Pan, queued orders preserved on preview cancellation. Optional camera pivot, save, settings, stats and debug remain in Menu. Idle read-only worker/hare/block inspection and double-tap worker profile. Existing simulation, assets, save IDs and chunks unchanged.
+- Updated controls regression for staged confirmation, visibility, cancel and successful placement return. New Godot/device QA NOT RUN at checkpoint; prior selection baseline PASS acda8d5. No APK or new assets. See docs/SELECTION_CONTROLS.md.
+
 ## 2026-12-01 — selection-first area work
 - Primary work button is Select; after both corners, contextual Mine Area / Place Area, material, separate depth and build height appear. Area fill is bounded to available 64 build orders, uses a first-corner horizontal plane and support-gated stacked block orders; invalid cells are skipped and reported. Existing advanced actions and camera gestures retained. More detail in docs/SELECTION_CONTROLS.md.
 - Controls, selection and builder regressions and full Godot CI PASS on acda8d5, run 46634312593; actual Android touch/layout NOT RUN. No APK or new model assets.
