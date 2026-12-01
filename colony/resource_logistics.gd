@@ -303,6 +303,11 @@ func _progress_blueprint(c: Colonist) -> bool:
   blueprint_assignments.erase(c.id)
   blueprint_queues.erase(c.id)
   c.activity = "Delivered building materials"
+  # Furniture may have only one legal Builder stand (e.g. a bed inside a
+  # two-wide room). Vacate it after the final delivery instead of idling
+  # there until the next job. Use normal walking and collision guards.
+  if int(builder.orders[p]) in [builder.DOOR_JOB,builder.BED_JOB] and not _near_depot(c.position):
+   c.route = _depot_route(c.position,c.id)
   return true
  var route := _blueprint_route(c.position,p,c.id)
  if route.is_empty() or (route.size() == 1 and route[0] == c.position):
