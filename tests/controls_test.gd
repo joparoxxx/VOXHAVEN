@@ -1,6 +1,8 @@
 extends SceneTree
 const Developer = preload("res://world/developer_tools.gd")
 const World = preload("res://world/voxel_world.gd")
+const Plan = preload("res://colony/terrain_plan.gd")
+const Mesher = preload("res://world/chunk_mesh.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Alerts = preload("res://world/colony_alerts.gd")
 const Resources = preload("res://colony/resource_types.gd")
@@ -30,6 +32,7 @@ class AreaView extends "res://world/world_view.gd":
 
 func _initialize() -> void:
 	_check_area_placement()
+	_check_terrain_modes()
 	_check_frontier_theme()
 	_check_management_catalog()
 	_check_debug_sandbox()
@@ -346,3 +349,39 @@ func _check_area_placement() -> void:
 	view.area_material_selector.free()
 	view.status.free()
 	view.free()
+
+func _check_terrain_modes() -> void:
+	var first := Vector3i(0,49,0)
+	var last := Vector3i(2,49,3)
+	_check(Plan.column_count(first,last,Plan.Shape.AREA) == 12,"Rectangle selects 3x4")
+	_check(Plan.column_count(first,last,Plan.Shape.OUTLINE) == 10,"Hollow perimeter skips interior")
+	_check(Plan.column_count(first,last,Plan.Shape.SINGLE) == 1,"Single cell selection")
+	var line := Plan.columns(first,last,Plan.Shape.LINE)
+	_check(line.size() == 6 and line[0] == Vector2i.ZERO and line[-1] == Vector2i(2,3),"Line includes both endpoints")
+	for i in range(1,line.size()):
+		_check(absi(line[i].x-line[i-1].x)+absi(line[i].y-line[i-1].y) == 1,"Line cells share a face")
+	var edited := Plan.columns(first,last,Plan.Shape.AREA,{Vector2i.ZERO:false,Vector2i(3,0):true})
+	_check(edited.size() == 12 and not edited.has(Vector2i.ZERO) and edited.has(Vector2i(3,0)),"Selection add/remove is exact")
+	_check(Plan.columns(first,Vector3i(100000,49,100000),Plan.Shape.AREA).size() == Plan.LIMIT+1,"Oversized preview remains bounded")
+	_check(Plan.build_count(line,Plan.BuildMode.FLOOR,4) == 6,"Floor ignores extra height")
+	_check(Plan.build_count(line,Plan.BuildMode.STAIR,3) == 15,"Staircase caps height")
+	var terrain := FlatWorld.new()
+	for key in line:
+		for y in range(45,51): terrain.set_block(Vector3i(key.x,y,key.y),World.Block.STONE)
+	var level := Plan.excavation(terrain,line,first,Plan.MineMode.LEVEL,1)
+	_check(int(level["blocks"]) == line.size(),"Level removes only above plane")
+	var tunnel := Plan.excavation(terrain,line,first,Plan.MineMode.TUNNEL,1)
+	_check(int(tunnel["blocks"]) == line.size()*2 and int(tunnel["bounds"][line[1]]["stage"]) == 1,"Tunnel has two-high staged columns")
+	var layer := Plan.excavation(terrain,line,first,Plan.MineMode.LAYER,1)
+	_check(int(layer["blocks"]) == line.size() and int(layer["bounds"][line[0]]["top"]) == 49,"Layer uses picked Y")
+	var world := World.new(42)
+	world.set_block(Vector3i(0,5,0),World.Block.STONE)
+	world.set_block(Vector3i(0,6,0),World.Block.STONE)
+	var before := world.edits.duplicate()
+	var arrays := Mesher.generate(world,Vector2i.ZERO,{},5)
+	var ceiling_ok := true
+	var cut_face := false
+	for vertex in arrays[Mesh.ARRAY_VERTEX]:
+		if vertex.y > 6.001: ceiling_ok = false
+		if is_equal_approx(vertex.y,6.0): cut_face = true
+	_check(ceiling_ok and cut_face and world.edits == before,"Underground cutaway exposes capped geometry without changing terrain")
