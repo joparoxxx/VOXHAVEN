@@ -104,9 +104,35 @@ func _place_tool_test(world: FlatWorld) -> bool:
  view._on_place_material_selected(1)
  view.pick_block(Vector2.ZERO)
  var target := Vector3i(3,50,0)
- var ok: bool = view.colony.builder.orders.get(target) == World.Block.OAK_PLANK and "2 Wood" in view.status.text
+ var ok: bool = view.build_preview_active and view.build_preview_position == target and not view.colony.builder.orders.has(target) and "tap again" in view.status.text
+ view.pick_block(Vector2.ZERO)
+ ok = ok and view.colony.builder.orders.get(target) == World.Block.OAK_PLANK and "2 Wood" in view.status.text and not view.build_preview_active
  view.pick_block(Vector2.ZERO)
  ok = ok and not view.colony.builder.orders.has(target)
+ # A preview is cancelled without modifying the submitted orders.
+ var other := Vector3i(4,50,0)
+ ok = ok and view.colony.builder.designate(other,World.Block.DIRT)
+ view.pick_block(Vector2.ZERO)
+ ok = ok and view.build_preview_active
+ view._on_place_material_selected(0)
+ ok = ok and not view.build_preview_active and not view.colony.builder.orders.has(target)
+ view._on_place_material_selected(1)
+ view.pick_block(Vector2.ZERO)
+ ok = ok and view.build_preview_active
+ view._on_camera_control_toggled(true)
+ ok = ok and not view.build_preview_active and not view.colony.builder.orders.has(target)
+ view._on_camera_control_toggled(false)
+ view.pick_block(Vector2.ZERO)
+ view.select_action("Cancel")
+ ok = ok and not view.build_preview_active and not view.colony.builder.orders.has(target) and view.colony.builder.orders.has(other)
+ view.colony.builder.cancel(other)
+ # The site is revalidated, including support changes between taps.
+ view.pick_block(Vector2.ZERO)
+ world.set_block(target+Vector3i.DOWN,World.Block.AIR)
+ view.pick_block(Vector2.ZERO)
+ ok = ok and not view.colony.builder.orders.has(target) and "solid support" in view.status.text
+ world.set_block(target+Vector3i.DOWN,World.Block.STONE)
+ view.clear_build_preview()
  view.status.free()
  view.place_material_selector.free()
  view.free()

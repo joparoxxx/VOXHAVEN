@@ -54,6 +54,11 @@ var storage_expand: Button
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
 var build_markers: Dictionary = {}
+var build_preview: MeshInstance3D
+var build_preview_material: StandardMaterial3D
+var build_preview_active := false
+var build_preview_position := Vector3i.ZERO
+var build_preview_block := World.Block.DIRT
 var status: Label
 var world := World.new(123)
 # A saved world may contain thousands of edits. Copy its edit dictionary only
@@ -768,6 +773,7 @@ func center_colony_camera() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		clear_build_preview()
 		if select_drag_active:
 			clear_selection()
 		select_drag_active = false
@@ -778,6 +784,7 @@ func _notification(what: int) -> void:
 		mouse_dragged = true
 
 func _on_camera_control_toggled(enabled: bool) -> void:
+	if enabled: clear_build_preview()
 	# Camera ON reserves taps for setting the pivot; gestures work in both modes.
 	_reset_touch_gesture()
 	camera_control_enabled = enabled
@@ -1018,15 +1025,16 @@ func _cancel_area() -> void:
 	action_mode = "Select"
 
 func _on_place_material_selected(index: int) -> void:
+	clear_build_preview()
 	place_material = place_material_selector.get_item_id(index)
 	_show_place_status()
 
 func _show_place_status() -> void:
 	if status == null: return
 	if place_material == World.Block.OAK_PLANK:
-		status.text = "Place Wood: 2 Wood per block; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
+		status.text = "Place Wood: tap to preview, tap again to queue. 2 Wood needed; %d available. Hauler + Builder required." % colony.logistics.available_units(ResourceTypes.WOOD)
 	else:
-		status.text = "Place Dirt: 1 Dirt per block; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
+		status.text = "Place Dirt: tap to preview, tap again to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
 
 func _update_action_buttons() -> void:
 	if hud_mode_label != null:
@@ -1074,9 +1082,14 @@ func select_action(action: String) -> void:
 				_update_action_buttons()
 				return
 		"Cancel":
+			if build_preview != null and build_preview.visible:
+				clear_build_preview()
+				status.text = "Build preview cleared; existing orders kept"
+				return
 			if selection_stage > 0:
 				_cancel_area()
 				return
+	if action != "Place": clear_build_preview()
 	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
@@ -1127,16 +1140,32 @@ func pick_block(screen: Vector2) -> void:
 			status.text = "Cancelled %d dig columns; mining %s, tree %s" % [count,str(mined),str(chopped)]
 		"Place":
 			if colony.builder.cancel(p):
+				clear_build_preview()
 				remove_build_marker(p)
 				status.text = "Build order cancelled"
-			elif colony.builder.designate(p,place_material):
-				show_build_marker(p)
-				if place_material == World.Block.OAK_PLANK:
-					status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
-				else:
-					status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
 			else:
-				status.text = "Cannot build here: choose empty supported ground"
+				var issue: String = colony.builder.placement_issue(p,place_material)
+				if not issue.is_empty():
+					show_build_preview(p,place_material,false)
+					status.text = "Cannot build: " + issue
+				elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
+					show_build_preview(p,place_material,true)
+					var item := ResourceTypes.WOOD if place_material == World.Block.OAK_PLANK else World.Block.DIRT
+					var cost := 2 if place_material == World.Block.OAK_PLANK else 1
+					var available: int = colony.logistics.available_units(item)
+					var supply := "waiting for materials" if available < cost else "materials available"
+					var material_name := "Wood" if place_material == World.Block.OAK_PLANK else "Dirt"
+					status.text = "Preview: tap again to queue. Need %d %s; %d available (%s)." % [cost,material_name,available,supply]
+				elif colony.builder.designate(p,place_material):
+					clear_build_preview()
+					show_build_marker(p)
+					if place_material == World.Block.OAK_PLANK:
+						status.text = "Wood queued: needs 2 Wood, a Hauler and a Builder (%d Wood available)" % colony.logistics.available_units(ResourceTypes.WOOD)
+					else:
+						status.text = "Dirt queued: needs a Builder and 1 stored Dirt (%d available)" % colony.logistics.available_units(World.Block.DIRT)
+				else:
+					clear_build_preview()
+					status.text = "Cannot build here; conditions changed"
 		"Place Water":
 			if edit_block(p,World.Block.WATER):
 				status.text = "Still water placed"
@@ -1173,6 +1202,29 @@ func _workers_can_reach(p: Vector3i) -> bool:
 		if c.position == p or not Nav.route(world,c.position,p).is_empty():
 			return true
 	return false
+
+func clear_build_preview() -> void:
+	build_preview_active = false
+	if build_preview != null: build_preview.visible = false
+
+func show_build_preview(p: Vector3i, block: int, valid: bool) -> void:
+	if build_preview == null:
+		build_preview = MeshInstance3D.new()
+		var cube := BoxMesh.new()
+		cube.size = Vector3.ONE * 0.95
+		build_preview.mesh = cube
+		build_preview_material = StandardMaterial3D.new()
+		build_preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		build_preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		build_preview_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		build_preview.material_override = build_preview_material
+		add_child(build_preview)
+	build_preview_position = p
+	build_preview_block = block
+	build_preview_active = valid
+	build_preview.position = Vector3(p)+Vector3.ONE*0.5
+	build_preview_material.albedo_color = Color(0.2,0.9,0.5,0.38) if valid else Color(1.0,0.25,0.2,0.38)
+	build_preview.visible = true
 
 func show_build_marker(p: Vector3i) -> void:
 	if build_markers.has(p): return

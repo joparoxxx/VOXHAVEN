@@ -139,7 +139,7 @@ These are commands to **run**, not claims that the latest commit has passed them
 ### Prototype controls
 
 - **Mine:** tap a solid block (or left-click with a mouse) to designate it for autonomous mining; tap again to cancel a designation.
-- **Place:** choose Dirt (1 Dirt) or Wood (2 Wood), then tap a supported empty space to queue a block. Wood requires a Hauler to deliver materials from the stockpile before a Builder places it. Tap the queued target again to cancel.
+- **Place:** choose Dirt (1 Dirt) or Wood (2 Wood), tap a cell to preview it, then tap the same cell again to queue. Green shows a valid site; red shows a blocked site and its reason. Wood requires a Hauler and a Builder. Tap a queued target to cancel it; Cancel clears an unsubmitted preview.
 - **Chop:** tap the ground directly beneath a Cube World tree to mark/unmark a woodcutting job. Colonists navigate, chop, produce wood, and autonomously haul it.
 - **Stockpile:** tap walkable ground to place or relocate the visible storage area (the existing stock moves with it in this prototype). Colonists carry drops here; the crate label shows total stock and wood count.
 - **Save:** write terrain edits, mining/woodcut tasks, harvested trees, stockpile location and stored/unhauled items to local user storage.

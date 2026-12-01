@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 construction placement preview — pending CI
+- Base branch commit `dd552362e2066bff7f262a64ad21cef73fb5d524`. Place now previews the target before a second tap queues it. Valid/blocked colors, site-specific reasons, resource availability, cancellation, material changes, camera mode and focus loss are handled without cancelling existing orders; conditions are rechecked before queuing.
+- Added focused coverage to wood_delivery_test for confirm, blocked support, cancel, changing materials and camera mode. Local Godot NOT RUN because the owner requested no file downloads and the workspace has no checkout. Pinned CI for this change pending. Physical Android layout, touch and FPS NOT RUN.
+- Next: verify pinned CI for this exact commit; fix failures before continuing construction lifecycle acceptance and house slice. No APK requested or downloaded.
+
 ## 2026-12-01 wooden construction QA export
 - Latest gameplay revision `a533037` passed pinned Godot 4.5.1 validation run 46465115931, including wood delivery, Builder progress, saves and existing regression suite. Android QA export run 46466925906 PASS on `e380c7b`, including wood voxel, blueprint and delivery gates. Debug APK artifact 15401281964 is ARM64 and SHA-256 de67106e6bde0ef28fc769d906cff5f68a19c549fad694cef455af9be4acb367. Physical Android install, upgrade, touch and FPS remain NOT RUN.
 - Next: share the verified debug ARM64 APK, record device feedback, and close remaining construction edge cases and preview feedback.

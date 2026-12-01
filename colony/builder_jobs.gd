@@ -58,9 +58,20 @@ func _stand_occupied(p: Vector3i, worker_id: int) -> bool:
 		if c.id != worker_id and c.health > 0.0 and c.position == p: return true
 	return false
 
+func placement_issue(p: Vector3i, block: int) -> String:
+	if block not in [World.Block.DIRT,World.Block.OAK_PLANK]: return "unsupported material"
+	if orders.has(p): return "already queued"
+	if orders.size() >= MAX_ORDERS: return "build queue is full"
+	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
+	if logistics != null and p == logistics.depot: return "stockpile occupies this cell"
+	if terrain.block_at(p) != World.Block.AIR: return "space is not empty"
+	if terrain.block_at(p+Vector3i.DOWN) in [World.Block.AIR,World.Block.WATER]: return "solid support required"
+	if woodcut != null and woodcut.tree_exists(p): return "tree occupies this cell"
+	if _occupied(p): return "colonist occupies this cell"
+	return ""
+
 func designate(p: Vector3i, block: int) -> bool:
-	if block not in [World.Block.DIRT,World.Block.OAK_PLANK] or orders.has(p) or orders.size() >= MAX_ORDERS or not _valid_site(p) or _occupied(p):
-		return false
+	if not placement_issue(p,block).is_empty(): return false
 	orders[p] = block
 	return true
 
