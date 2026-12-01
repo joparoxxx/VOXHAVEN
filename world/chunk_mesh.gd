@@ -1,6 +1,7 @@
 extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const Atlas = preload("res://world/terrain_atlas.gd")
+const Relief = preload("res://world/terrain_relief.gd")
 const DIRS = [Vector3i(1,0,0),Vector3i(-1,0,0),Vector3i(0,1,0),Vector3i(0,-1,0),Vector3i(0,0,1),Vector3i(0,0,-1)]
 const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"),Color("d6bf83"),Color("e4eef4"),Color("45434b"),Color("b77950"),Color("a9b8c2"),Color("d8ad42")]
 # Original atlas supplies final material colors; no extra tint.
@@ -60,6 +61,10 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
+	var relief_vertices := PackedVector3Array()
+	var relief_normals := PackedVector3Array()
+	var relief_uvs := PackedVector2Array()
+	var relief_colors := PackedColorArray()
 	var water_vertices := PackedVector3Array()
 	var water_normals := PackedVector3Array()
 	var water_colors := PackedColorArray()
@@ -106,6 +111,8 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 						if corners.is_empty() and texture_key != block:
 							corners = atlas.get(Vector2i(block,face_index),PackedVector2Array())
 						_append_face(vertices,normals,colors,uvs,indices,p,d,Color.WHITE if corners.size()==4 else COLORS[block],corners,false)
+						if not atlas.is_empty() and relief_vertices.size() < Relief.MAX_PATCHES * Relief.TRIANGLES_PER_PATCH * 3:
+							Relief.append_patch(relief_vertices,relief_normals,relief_uvs,relief_colors,p,d,origin+p,corners,block)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -120,8 +127,9 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}) -> A
 	water_arrays[Mesh.ARRAY_COLOR] = water_colors
 	water_arrays[Mesh.ARRAY_TEX_UV] = water_uvs
 	water_arrays[Mesh.ARRAY_INDEX] = water_indices
-	# Backward-compatible first Mesh.ARRAY_MAX slots; last is water mesh.
+	# Preserve solid and water slots; append visual-only relief as a third pass.
 	arrays.append(water_arrays)
+	arrays.append(Relief.pack(relief_vertices,relief_normals,relief_uvs,relief_colors))
 	return arrays
 
 static func upload(arrays: Array) -> ArrayMesh:
@@ -136,4 +144,12 @@ static func upload_water(arrays: Array) -> ArrayMesh:
 		var water: Array = arrays[Mesh.ARRAY_MAX]
 		if not water[Mesh.ARRAY_VERTEX].is_empty():
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,water)
+	return mesh
+
+static func upload_relief(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if arrays.size() > Mesh.ARRAY_MAX + 1:
+		var relief: Array = arrays[Mesh.ARRAY_MAX + 1]
+		if not relief[Mesh.ARRAY_VERTEX].is_empty():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,relief)
 	return mesh

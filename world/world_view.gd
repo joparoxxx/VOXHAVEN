@@ -2057,7 +2057,13 @@ func set_zoom(value: float) -> void:
 	var clamped := clampf(value,MIN_ZOOM,MAX_ZOOM)
 	if absf(clamped-zoom) < 0.01:
 		return
+	var change_relief := (zoom <= 20.0) != (clamped <= 20.0)
 	zoom = clamped
+	if change_relief:
+		for chunk_node in chunks.values():
+			var relief_node := (chunk_node as Node3D).get_node_or_null("TerrainRelief") as MeshInstance3D
+			if relief_node != null:
+				relief_node.visible = zoom <= 20.0
 	camera_dirty = true
 	chunk_check_dirty = true
 
@@ -2143,7 +2149,7 @@ func _process(_delta: float) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and in_window(active_key):
-			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays))
+			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays),Mesher.upload_relief(arrays))
 		elif in_window(active_key) and not pending.has(active_key):
 			pending.append(active_key)
 	if not worker.is_started() and not pending.is_empty():
@@ -2152,7 +2158,7 @@ func _process(_delta: float) -> void:
 		var snapshot := _mesh_world_snapshot()
 		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas)) != OK:
 			var generated := Mesher.generate(snapshot,active_key,atlas)
-			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated))
+			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated),Mesher.upload_relief(generated))
 	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
 		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
 		if smoke_ok and "--terrain-preview" in OS.get_cmdline_user_args():
@@ -2170,7 +2176,7 @@ func in_window(key: Vector2i) -> bool:
 func _exit_tree() -> void:
 	if worker.is_started(): worker.wait_to_finish()
 
-func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null) -> void:
+func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, relief_mesh: ArrayMesh = null) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
 		chunks.erase(key)
@@ -2187,6 +2193,14 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null) -
 		water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(water_node)
 		# Visual only; no collision shape or physics cost.
+	if relief_mesh != null and relief_mesh.get_surface_count() > 0:
+		var relief_node := MeshInstance3D.new()
+		relief_node.name = "TerrainRelief"
+		relief_node.mesh = relief_mesh
+		relief_node.material_override = material
+		relief_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		relief_node.visible = zoom <= 20.0
+		node.add_child(relief_node) # Never create physics or navigation from relief.
 	Decor.populate(world,key,node,colony.woodcut.harvested)
 	chunks[key] = node
 

@@ -42,6 +42,17 @@ func _initialize() -> void:
 	for slot in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_INDEX]:
 		ok = ok and bare[slot] == textured[slot]
 		ok = ok and bare[Mesh.ARRAY_MAX][slot] == textured[Mesh.ARRAY_MAX][slot]
+	# All relief is in a separate, bounded and deterministic visual pass.
+	var relief: Array = textured[Mesh.ARRAY_MAX + 1]
+	var repeat_relief: Array = Mesher.generate(world,Vector2i.ZERO,lookup)[Mesh.ARRAY_MAX + 1]
+	var relief_verts: PackedVector3Array = relief[Mesh.ARRAY_VERTEX]
+	var relief_normals: PackedVector3Array = relief[Mesh.ARRAY_NORMAL]
+	ok = ok and relief_verts.size() > 0 and relief_verts.size() <= 16 * 4 * 3
+	ok = ok and relief_verts.size() % 12 == 0 and relief_normals.size() == relief_verts.size()
+	ok = ok and relief_verts == repeat_relief[Mesh.ARRAY_VERTEX]
+	ok = ok and bare[Mesh.ARRAY_MAX + 1][Mesh.ARRAY_VERTEX].is_empty()
+	for normal in relief_normals:
+		ok = ok and normal.is_finite() and is_equal_approx(normal.length(),1.0)
 	var water: Array = textured[Mesh.ARRAY_MAX]
 	var normals: PackedVector3Array = water[Mesh.ARRAY_NORMAL]
 	var water_uv: PackedVector2Array = water[Mesh.ARRAY_TEX_UV]

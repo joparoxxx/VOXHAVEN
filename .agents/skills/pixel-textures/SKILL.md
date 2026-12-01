@@ -8,7 +8,7 @@ description: Create or change VOXHAVEN pixel-art textures, atlases, UVs or the t
 ## Current runtime look (owner-directed)
 
 - Terrain UVs now use the original BL-R4 runtime atlas via `world/terrain_atlas.gd`. The old Cube World assets are retained unchanged. Water uses the separate BL-R5 world-space shader.
-- `world/terrain_soft_palette.gdshader` deliberately uses **linear mipmap filtering**, saturation 0.76 and contrast 0.78, because the owner found sharp, high-contrast terrain tiring to look at. **Do not switch terrain back to nearest filtering** without a new owner instruction, even though `docs/BLOCK_LIBRARY.md` lists nearest filtering for planned blocks.
+- Owner-directed 2026-12-01 close-up refinement: retain the linear mipmap sampler and muted distant palette (saturation 0.76, contrast 0.78), but use derivative-faded texel-center sampling, moderate close contrast and procedural micrograin in `world/terrain_soft_palette.gdshader`. Do not globally switch to harsh nearest filtering. `world/terrain_relief.gd` adds capped visual-only shallow facets; no collision or saved-ID changes.
 - For other textures, follow the consuming material and ask when the intended filtering is unclear.
 
 ## Rules
