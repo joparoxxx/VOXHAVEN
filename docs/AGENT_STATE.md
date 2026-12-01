@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — Farm controls allowlist correction
+- [Godot CI 46589082216](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46589082216) FAIL on `25b8da1` at Controls regression: "Management action is allowlisted: farm". Earlier import, world persistence/house, and model stages passed; farming simulation test not reached.
+- `c3527c2` registers the implemented farm command in the test's explicit allowlist and adds assertions for real management dispatch exiting camera pivot, active Farm HUD mode and single-touch work action. No production change or disabled assertion.
+- New CI pending. Verify farm lifecycle, hauling, persistence and remaining suites before moving to water collection. Physical Android and APK NOT RUN.
+
 ## 2026-12-01 — recovery CI PASS; farm source pending
 - Full pinned Godot [run 46587578600](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46587578600) PASS on `945f9bd`: starter recovery, consumption, migration and earlier regressions.
 - 4N-02 source: new exclusive Farmer role; Tools > Farm or Colony > Farming & animals designates reachable clear grass/dirt plots, with up to eight reusable starter seed allotments (one per plot; cancellation returns allotment). No new terrain IDs, GLBs or separate seed inventory. Fixed-step prepare/sow (0.5s each), grow (30s), harvest (0.5s, three Food drops), replant; ordinary Hauler and stockpile consumption. Plot states and remaining growth persist in optional v1 farm rows; claims transient. Terrain mutation invalidates plot; cancellation/role/tool/death/route failure release assignments. Ripe crop retained if drop capacity blocks harvest. Markers are lightweight primitive meshes; actual visuals/device not tested.
