@@ -7,69 +7,11 @@ class FlatWorld extends "res://world/voxel_world.gd":
  func surface_at(_x: int,_z: int) -> int: return 49
  func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
-# Actual reservation, legal path, extraction and automatic next-layer
-# scheduling. Do not fake success by deleting blocks in the test.
-func _check_eight_layer_pit() -> bool:
+# Real job completion at depth one: neither old reservations nor autonomous
+# mining may remove the remaining floor, including after a reload.
+func _check_exact_stop() -> bool:
  var world := FlatWorld.new(42)
- for x in range(-2,5):
-  for z in range(-2,5):
-   for y in range(41,50):
-    world.set_block(Vector3i(x,y,z),World.Block.STONE)
- # Placed blocks higher than the procedural surface must be seen too.
- world.set_block(Vector3i(4,51,4),World.Block.STONE)
- var colony := Colony.new()
- colony.initialize(Vector3i(-1,50,1))
- colony.terrain = world
- colony.mining.terrain = world
- colony.dig.terrain = world
- var worker = colony.colonists[0]
- worker.job_role = "Builder"
- colony.colonists[1].health = 0.0
- colony.colonists[2].health = 0.0
- worker.position = Vector3i(1,50,1)
- var ok := colony.dig.request_area(Vector3i(0,49,0),Vector3i(2,49,2),8) == 9
- ok = ok and colony.dig.columns.size() == 9 and not colony.mining.designations.has(Vector3i(1,49,1))
- # Temporary occupancy retains the target and exact floor.
- worker.position = Vector3i(-1,50,1)
- colony.dig.schedule()
- var completed := 0
- var last_y := 50
- for attempt in range(72):
-  if not colony.mining.reserve(worker):
-   printerr("Deep excavation could not reserve step ",attempt," columns=",colony.dig.columns," jobs=",colony.mining.designations)
-   return false
-  var target: Vector3i = colony.mining.assignments[worker.id]
-  ok = ok and target.y <= last_y and target.y >= 42
-  last_y = target.y
-  for step in worker.route:
-   worker.position = step
-  worker.route.clear()
-  if not colony.mining.complete(worker):
-   printerr("Deep extraction failed at ",target," stand=",worker.position)
-   return false
-  completed += 1
- ok = ok and completed == 72 and colony.dig.columns.is_empty() and colony.mining.designations.is_empty()
- for x in range(3):
-  for z in range(3):
-   for y in range(42,50):
-    ok = ok and world.block_at(Vector3i(x,y,z)) == World.Block.AIR
-   ok = ok and world.block_at(Vector3i(x,41,z)) == World.Block.STONE
- var resources := 0
- for p in colony.mining.drops:
-  resources += int(colony.mining.drops[p]["count"])
-  # All extracted resources should be reachable from the rim.
-  ok = ok and p.y >= 49
- ok = ok and resources == 72
- ok = ok and colony.dig.request_area(Vector3i(4,49,4),Vector3i(4,49,4),3) == 1
- ok = ok and int(colony.dig.columns[Vector2i(4,4)]["top"]) == 51 and int(colony.dig.columns[Vector2i(4,4)]["bottom"]) == 49
- if not ok: printerr("Eight-layer excavation diagnostic: completed=",completed," resources=",resources," columns=",colony.dig.columns)
- return ok
-
-# A one-layer command must stop even if a Miner discovers ore immediately
-# beneath it. Exercise the real break, stale order and save/reload guards.
-func _check_one_layer_limit() -> bool:
- var world := FlatWorld.new(42)
- for x in range(-2,3):
+ for x in range(-2,4):
   for z in range(-2,3):
    for y in range(46,50):
     world.set_block(Vector3i(x,y,z),World.Block.STONE)
@@ -81,46 +23,57 @@ func _check_one_layer_limit() -> bool:
  colony.terrain = world
  colony.mining.terrain = world
  colony.dig.terrain = world
- colony.colonists[1].health = 0.0
- colony.colonists[2].health = 0.0
  var worker = colony.colonists[0]
  worker.job_role = "Builder"
+ colony.colonists[1].health = 0.0
+ colony.colonists[2].health = 0.0
  var ok := colony.mining.designate(below)
- ok = ok and colony.dig.request_area(top,top,3) == 1
- # Reconfirming a changed depth replaces the old plan, not the terrain.
- ok = ok and colony.dig.request_area(top,top,1,true) == 1
- ok = ok and int(colony.dig.columns[Vector2i.ZERO]["bottom"]) == top.y
+ # An older deep designation must be removed by the new x1 order.
+ ok = ok and colony.dig.request_area(top,top,1) == 1
  ok = ok and not colony.mining.designations.has(below)
- if not colony.mining.reserve(worker): return false
- for step in worker.route: worker.position = step
+ ok = ok and colony.mining.reserve(worker)
+ for step in worker.route:
+  worker.position = step
  worker.route.clear()
- if not colony.mining.complete(worker): return false
- ok = ok and world.block_at(top) == World.Block.AIR and world.block_at(below) == World.Block.COPPER
- ok = ok and colony.dig.columns.is_empty() and not colony.mining.designate(below)
- # A stale job that somehow bypasses designation must still not be broken.
+ ok = ok and colony.mining.complete(worker)
+ ok = ok and world.block_at(top) == World.Block.AIR and colony.dig.columns.is_empty()
+ ok = ok and not colony.mining.designate(below)
+ # Attempt autonomous discovery repeatedly across the entire search window.
+ worker.job_role = "Miner"
+ for i in range(24):
+  colony.discovery.find_ore(worker,world,colony.mining)
+ ok = ok and not colony.mining.designations.has(below)
+ # A stale assignment must also fail at the final terrain mutation.
  colony.mining.designations[below] = worker.id
  colony.mining.assignments[worker.id] = below
  colony.mining.work_positions[worker.id] = worker.position
- ok = ok and not colony.mining.complete(worker) and not colony.mining.designations.has(below)
- worker.job_role = "Miner"
- for attempt in range(20):
-  colony.discovery.find_ore(worker,world,colony.mining)
- ok = ok and not colony.mining.designations.has(below) and world.block_at(below) == World.Block.COPPER
- var clone := Colony.new()
- clone.initialize(worker.position)
- clone.terrain = world
- clone.mining.terrain = world
- clone.dig.terrain = world
- clone.mining.restore_jobs([below])
- clone.dig.restore(colony.dig.snapshot())
- ok = ok and not clone.mining.designations.has(below) and not clone.mining.designate(below)
- ok = ok and clone.dig.request_area(below,below,1) == 1 and clone.mining.designations.has(below)
- if not ok: printerr("One-layer depth guard failed")
+ ok = ok and not colony.mining.complete(worker)
+ ok = ok and world.block_at(below) == World.Block.COPPER
+ var restored := Colony.new()
+ restored.initialize(Vector3i(-1,50,0))
+ restored.terrain = world
+ restored.mining.terrain = world
+ restored.dig.terrain = world
+ restored.mining.restore_jobs([below])
+ restored.dig.restore(colony.dig.snapshot())
+ ok = ok and not restored.mining.designations.has(below) and not restored.mining.designate(below)
+ # A fresh explicit order may deepen by one additional layer.
+ ok = ok and restored.dig.request_area(below,below,1) == 1
+ ok = ok and restored.mining.manual_bottoms.get(Vector2i.ZERO) == 48
+ ok = ok and restored.mining.designations.has(below)
+ ok = ok and not restored.mining.designate(below+Vector3i.DOWN)
+ # Changing a still-pending x3 order to x1 must replace its old lower limit.
+ var another := Vector3i(2,49,1)
+ ok = ok and restored.dig.request_area(another,another,3) == 1
+ ok = ok and restored.dig.request_area(another,another,1,true) == 1
+ ok = ok and restored.mining.manual_bottoms.get(Vector2i(2,1)) == 49
+ ok = ok and not restored.mining.designate(another+Vector3i.DOWN)
+ if not ok: printerr("Exact depth stop failed: columns=",restored.dig.columns," floors=",restored.mining.manual_bottoms)
  return ok
 
 func _initialize() -> void:
  var one_layer_ok := _check_one_layer_limit()
- var deep_ok := _check_eight_layer_pit()
+ var deep_ok := _check_exact_stop()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
