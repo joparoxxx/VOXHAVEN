@@ -256,6 +256,7 @@ func _ready() -> void:
 		colony.restore_worker_names(Save.restore_worker_names(SAVE_PATH))
 		colony.restore_worker_tools(Save.restore_worker_tools(SAVE_PATH))
 		colony.restore_worker_equipment(Save.restore_worker_equipment(SAVE_PATH))
+		colony.restore_worker_settings(Save.restore_worker_settings(SAVE_PATH))
 		colony.restore_worker_needs(Save.restore_worker_needs(SAVE_PATH))
 		colony.clock.restore(Save.restore_clock_ticks(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
@@ -296,6 +297,7 @@ func _ready() -> void:
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
 	colonist_profile.tool_changed.connect(_on_profile_tool_changed)
 	colonist_profile.move_requested.connect(_on_profile_move_requested)
+	colonist_profile.settings_changed.connect(_on_profile_settings_changed)
 	_make_storage_dialog(layer,frontier_theme)
 	colony_management = ColonyManagement.new()
 	colony_management.theme = frontier_theme
@@ -1309,6 +1311,11 @@ func _on_profile_selected(index: int) -> void:
 	selected_index = index
 	_refresh_worker_buttons()
 
+func _on_profile_settings_changed(index: int) -> void:
+	_on_profile_selected(index)
+	if debug_active: status.text = "Debug worker settings updated"
+	else: status.text = "Worker settings saved" if save_colony() else "Worker settings updated; save failed"
+
 func _on_profile_move_requested(index: int) -> void:
 	if index < 0 or index >= colony.colonists.size(): return
 	_on_profile_selected(index)
@@ -1403,7 +1410,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment(),colony.beacon.snapshot())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return
@@ -2486,8 +2493,13 @@ func _process(_delta: float) -> void:
 	for colonist in colony.colonists:
 		if colonist_views.has(colonist.id):
 			var view = colonist_views[colonist.id]
+			var was_visible: bool = view.visible
 			view.visible = chunks.has(world.chunk_of(colonist.position)) and colonist.health > 0.0 and (layer_y == World.HEIGHT-1 or colonist.position.y <= layer_y+1)
-			if view.visible: view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
+			if view.visible:
+				if not was_visible:
+					view.position = Vector3(colonist.position)+Vector3(0.5,0,0.5)
+					view.jump_active = false
+				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and in_window(active_key):
