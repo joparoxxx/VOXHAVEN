@@ -350,6 +350,22 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 # An idle worker can otherwise stand in the final pending build cell forever.
 # Active jobs and carried resources are left alone; an inaccessible site stays queued.
 func _clear_build_site(c: Colonist, targets: Dictionary) -> bool:
+	if builder.escape_requests.has(c.id):
+		var site: Vector3i = builder.escape_requests[c.id]
+		if not builder.orders.has(site) or Nav.heuristic(c.position,site) >= 4 or c.position.y >= site.y+3:
+			builder.escape_requests.erase(c.id)
+		elif active_job_count(c.id) == 0 and c.route.is_empty():
+			var retry: Dictionary = _build_clearance_retry.get(c.id,{})
+			if retry.get("position") == c.position and retry.get("revision") == terrain.edit_revision and elapsed < float(retry.get("until",0.0)): return false
+			var occupied := _occupied_cells(c)
+			var escape := Nav.local_escape(terrain,c.position,site,{},occupied)
+			if escape.has("step") and escape["step"] != c.position:
+				_build_clearance_retry.erase(c.id)
+				_next_job_search.erase(c.id)
+				_move_clearance_step(c,escape["step"])
+				return true
+			_build_clearance_retry[c.id] = {"position":c.position,"revision":terrain.edit_revision,"until":elapsed+1.0}
+			return false
 	if not targets.has(c.position) and not targets.has(c.position+Vector3i.UP):
 		_build_clearance_retry.erase(c.id)
 		return false
