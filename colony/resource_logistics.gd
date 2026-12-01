@@ -268,6 +268,7 @@ func reserve_blueprint(c: Colonist) -> bool:
  for offset in mini(keys.size(),builder.MAX_SCAN):
   var p: Vector3i = keys[(blueprint_scan_cursor + offset) % keys.size()]
   checked += 1
+  if not c.allows_work_at(p): continue
   if not builder.is_wood_job(int(builder.orders[p])) or builder.delivered_wood.has(p) or blueprint_reservations.has(p) or not builder._valid_site(p) or builder._job_occupied(p,int(builder.orders[p])): continue
   if not chosen.is_empty() and (absi(p.x-chosen[0].x)+absi(p.y-chosen[0].y)+absi(p.z-chosen[0].z) > 4): continue
   if _blueprint_route(depot_stand,p,c.id).is_empty(): continue
@@ -348,6 +349,7 @@ func reserve(c: Colonist) -> bool:
   var key = keys[(scan_cursor + index_offset) % keys.size()]
   checked += 1
   var p: Vector3i = key
+  if not c.allows_work_at(p): continue
   if reservations.has(p):
    continue
   var item: Dictionary = mining.drops[p]
