@@ -3,7 +3,70 @@ const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
 
+class FlatWorld extends "res://world/voxel_world.gd":
+ func surface_at(_x: int,_z: int) -> int: return 49
+ func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
+
+# Actual reservation, legal path, extraction and automatic next-layer
+# scheduling. Do not fake success by deleting blocks in the test.
+func _check_eight_layer_pit() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-2,5):
+  for z in range(-2,5):
+   for y in range(41,50):
+    world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ # Placed blocks higher than the procedural surface must be seen too.
+ world.set_block(Vector3i(4,51,4),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,1))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ var worker = colony.colonists[0]
+ worker.job_role = "Builder"
+ colony.colonists[1].health = 0.0
+ colony.colonists[2].health = 0.0
+ worker.position = Vector3i(1,50,1)
+ var ok := colony.dig.request_area(Vector3i(0,49,0),Vector3i(2,49,2),8) == 9
+ ok = ok and colony.dig.columns.size() == 9 and not colony.mining.designations.has(Vector3i(1,49,1))
+ # Temporary occupancy retains the target and exact floor.
+ worker.position = Vector3i(-1,50,1)
+ colony.dig.schedule()
+ var completed := 0
+ var last_y := 50
+ for attempt in range(72):
+  if not colony.mining.reserve(worker):
+   printerr("Deep excavation could not reserve step ",attempt," columns=",colony.dig.columns," jobs=",colony.mining.designations)
+   return false
+  var target: Vector3i = colony.mining.assignments[worker.id]
+  ok = ok and target.y <= last_y and target.y >= 42
+  last_y = target.y
+  for step in worker.route:
+   worker.position = step
+  worker.route.clear()
+  if not colony.mining.complete(worker):
+   printerr("Deep extraction failed at ",target," stand=",worker.position)
+   return false
+  completed += 1
+ ok = ok and completed == 72 and colony.dig.columns.is_empty() and colony.mining.designations.is_empty()
+ for x in range(3):
+  for z in range(3):
+   for y in range(42,50):
+    ok = ok and world.block_at(Vector3i(x,y,z)) == World.Block.AIR
+   ok = ok and world.block_at(Vector3i(x,41,z)) == World.Block.STONE
+ var resources := 0
+ for p in colony.mining.drops:
+  resources += int(colony.mining.drops[p]["count"])
+  # All extracted resources should be reachable from the rim.
+  ok = ok and p.y >= 49
+ ok = ok and resources == 72
+ ok = ok and colony.dig.request_area(Vector3i(4,49,4),Vector3i(4,49,4),3) == 1
+ ok = ok and int(colony.dig.columns[Vector2i(4,4)]["top"]) == 51 and int(colony.dig.columns[Vector2i(4,4)]["bottom"]) == 49
+ if not ok: printerr("Eight-layer excavation diagnostic: completed=",completed," resources=",resources," columns=",colony.dig.columns)
+ return ok
+
 func _initialize() -> void:
+ var deep_ok := _check_eight_layer_pit()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
@@ -76,6 +139,7 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
+ ok = ok and deep_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
