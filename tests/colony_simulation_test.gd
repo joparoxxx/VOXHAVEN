@@ -59,7 +59,11 @@ func _initialize() -> void:
 		printerr("FAIL: clock rollover, pause, speed, frame gap or save")
 		quit(1)
 		return
-	print("Colony simulation, starter recovery, farming, water, rest, balance and clock passed")
+	if not _schedule_test():
+		printerr("FAIL: work/rest timetable or supply override")
+		quit(1)
+		return
+	print("Colony simulation, starter recovery, farming, water, rest, balance, clock and schedule passed")
 	quit(0)
 
 func _recovery_test() -> bool:
@@ -350,4 +354,58 @@ func _clock_test() -> bool:
 	ok = ok and loaded.ticks == Clock.START_TICK
 	DirAccess.remove_absolute(path)
 	ok = ok and Save.restore_clock_ticks(path) == Clock.START_TICK
+	return ok
+
+func _schedule_test() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,8):
+		for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.enable_recovery()
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.set_role(3,"Farmer")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var c = colony.colonists[0]
+	c.position = Vector3i(0,50,0)
+	var first := Vector3i(-1,50,0)
+	var next := Vector3i(1,50,0)
+	world.set_block(first,World.Block.STONE)
+	world.set_block(next,World.Block.STONE)
+	colony.mining.terrain = world
+	var ok := not colony.clock.rest_window()
+	ok = ok and colony.mining.designate(first) and colony.mining.reserve(c)
+	ok = ok and colony.mining.designate(next)
+	# The reserved job crosses into night; it must finish before rest.
+	colony.clock.restore(2100)
+	c.stamina = 60.0
+	ok = ok and colony.clock.rest_window() and colony.night_rest_preferred(c)
+	for tick in range(12):
+		colony.advance(Colony.STEP)
+		if c.activity == "Night rest": break
+	ok = ok and world.block_at(first) == World.Block.AIR and world.block_at(next) == World.Block.STONE
+	ok = ok and c.activity == "Night rest" and colony.active_job_count(1) == 0
+	# Dawn resumes queued work without waiting for the night target.
+	colony.clock.restore(600)
+	c.stamina = 90.0
+	for tick in range(20):
+		colony.advance(Colony.STEP)
+		if world.block_at(next) == World.Block.AIR: break
+	ok = ok and not colony.clock.rest_window() and world.block_at(next) == World.Block.AIR
+	# Low supplies override the night preference, not critical fatigue.
+	colony.clock.restore(2100)
+	colony.set_role(1,"Hauler")
+	colony.logistics.inventory.clear()
+	ok = ok and not colony.night_rest_preferred(c)
+	colony.set_role(1,"Farmer")
+	ok = ok and not colony.night_rest_preferred(c)
+	colony.set_role(1,"Builder")
+	ok = ok and colony.night_rest_preferred(c)
+	colony.clock.restore(599)
+	ok = ok and colony.clock.rest_window()
+	colony.clock.restore(600)
+	ok = ok and not colony.clock.rest_window()
 	return ok

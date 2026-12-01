@@ -157,13 +157,26 @@ func _interrupt_exhausted(c: Colonist) -> void:
 	_idle_yields.erase(c.id)
 	c.resting = true
 
+# Prefer overnight rest only at job boundaries. A farmer or hauler may
+# replenish scarce supplies, but ordinary exhaustion recovery still applies.
+func night_rest_preferred(c: Colonist) -> bool:
+	if not recovery_enabled or not clock.rest_window(): return false
+	if c.job_role in ["Farmer","Hauler"]:
+		var low := living_workers()*Balance.LOW_PER_WORKER
+		if logistics.available_units(Resources.FOOD) < low or logistics.available_units(Resources.DRINKING_WATER) < low:
+			return false
+	return true
+
 func _try_rest(c: Colonist) -> bool:
 	if not recovery_enabled or active_job_count(c.id) != 0: return false
 	var bed := Needs.beside_bed(terrain,c.position)
-	if c.stamina <= Needs.REST_START or (bed and Needs.nourished(c) and c.health < Needs.HEALTH_GOAL):
+	var night := night_rest_preferred(c)
+	var start_threshold := Needs.NIGHT_REST_START if night else Needs.REST_START
+	var end_threshold := Needs.NIGHT_REST_END if night else Needs.REST_END
+	if c.stamina <= start_threshold or (bed and Needs.nourished(c) and c.health < Needs.HEALTH_GOAL):
 		c.resting = true
 	if not c.resting: return false
-	if c.stamina >= Needs.REST_END and (not bed or not Needs.nourished(c) or c.health >= Needs.HEALTH_GOAL):
+	if c.stamina >= end_threshold and (not bed or not Needs.nourished(c) or c.health >= Needs.HEALTH_GOAL):
 		c.resting = false
 		_rest_retry.erase(c.id)
 		_next_job_search.erase(c.id)
@@ -178,6 +191,7 @@ func _try_rest(c: Colonist) -> bool:
 			return true
 	c.actions.clear()
 	Needs.rest_tick(c,bed,STEP)
+	if night: c.activity = "Night rest by bed" if bed else "Night rest"
 	return true
 
 # Stable worker IDs and optional v1 data; paths/claims are rebuilt on load.
@@ -201,7 +215,7 @@ func restore_worker_needs(saved: Dictionary) -> void:
 			var value = row.get(key,null)
 			if (value is int or value is float) and is_finite(float(value)):
 				c.set(key,clampf(float(value),1.0 if key == "health" else 0.0,100.0))
-		c.resting = row.get("resting",false) == true and c.stamina < Needs.REST_END
+		c.resting = row.get("resting",false) == true and c.stamina < Needs.NIGHT_REST_END
 		c.activity = "Idle"
 
 func advance(delta: float) -> void:

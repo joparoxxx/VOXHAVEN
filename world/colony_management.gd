@@ -80,7 +80,7 @@ const PAGES := {
 		["Fast speed","Run at 2x.","fast_forward","speed2"],
 		["Maximum prototype speed","Run at 3x.","fast_forward","speed3"],
 		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes; seasons are planned.","sun",""],
-		["Work / rest timetable","Shift and individual routine settings.","clock",""]],
+		["Work / rest timetable","06:00–21:00 work preferred; 21:00–06:00 rest preferred. Current jobs finish first; scarce supplies take priority. Inspect live routines above.","clock",""]],
 	"Research": [
 		["Technology tree","Unlock categories and prerequisite branches.","research",""],
 		["Research queue","Select projects and track progress.","checklist",""],

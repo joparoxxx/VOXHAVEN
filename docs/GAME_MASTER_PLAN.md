@@ -43,16 +43,16 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock source pending | Device QA, equipment visuals/progression, later systems pending |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
-**Current position:** Phase 4.8 / 4D-01. Survival benchmark and earlier suites full CI PASS on `d747fd0`. Fixed-step persisted world clock, HUD and lighting source pending CI. Work/rest schedules, medical care and physical QA remain open.
+**Current position:** Phase 4.8 / 4D-02. Clock, persistence, HUD and lighting automated baseline PASS on `c849675`. Work/rest preference and schedule display source pending CI. Alerts and physical readability remain open.
 
 ### Next execution and acceptance gates
 
-**Implementation follow-up (2026-12-01):** [Godot validation 46596110957](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46596110957) PASS on `d747fd0`, including sustained supply balance. Clock and lighting source pending CI.
+**Implementation follow-up (2026-12-01):** [Godot validation 46597602122](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46597602122) PASS on `c849675`, including calendar and earlier regressions. Scheduling source pending CI.
 
-- Latest established full Godot CI PASS on d747fd0. Verify clock rollover, save, pause/speed, bounded catch-up and render; then 4D-02 work/rest preferences. Permanent loss remains unapproved.
+- Latest established full Godot CI PASS on c849675. Verify night rest, current-job completion, dawn resume and survival supply regression; then remaining 4D-03 alerts and readability. Permanent loss remains unapproved.
 - Retain verified storage, material claims and two-order delivery batching. Test the available dd55236 APK for UI and wooden construction without erasing saves; do not treat it as a house/furniture build. No new GLB.
 - Risk: source `colony/colonist_state.gd` still increases hunger and thirst and damages health at maximum need. Recovery is not established by this audit; farming/food/drinking remain pending. Explicit needs persistence is absent from the inspected world save API. Verify recovery and actual simulation scheduling before changing survival rules; do not make new lethal state persistent or increase pressure without a playable remedy.
 - Route design through `.agents/skills/gameplay-design/SKILL.md` and implementation through `voxhaven-development`. Preserve 16×16 chunks, streaming policy, existing save IDs and owner approval boundaries.
@@ -146,7 +146,7 @@ Status reconciled against source and tests at `0be57c5`. **Implemented baseline 
 | 4.5 / 4B | House baseline / CI PASS 9596540: 62/62, door/bed and access; delivery, cancellation and persistence regression pass | Device QA and remaining lifecycle acceptance; rest integration belongs to 4.7 |
 | 4.6 / 4T | Starter equipment, visuals and hardness CI PASS 33cbb94 | Improved tools after production, physical QA and grip |
 | 4.7 / 4N | Automated baseline and sustained balance CI PASS d747fd0 | Medical care, crop/sleep visuals, procedural and physical QA |
-| 4.8 / 4D | Fixed-step clock, persistence, HUD and lighting source pending CI | Scheduling, alerts and physical readability |
+| 4.8 / 4D | Clock, persistence, HUD and lighting CI PASS c849675; schedule source pending CI | Alerts, editable shifts and physical readability |
 | 4.9 / 4W | Pending | Bounded passive wildlife and interactions |
 | 5–8 | Pending expansion systems | Production, rooms, progression, environment, events, exploration, trade and research; approval gates unchanged |
 
@@ -226,9 +226,9 @@ Exit: gathering/farming and water supply sustain a small colony; need interrupts
 
 #### 4.8 — time, day/night and scheduling (P1)
 
-- [ ] **4D-01 World clock:** [source / CI pending] 600s/day, 0.25s tick, default 08:00, optional v1 persisted ticks, bounded frame catch-up, pause/speed synchronization, single-light twilight transitions.
-- [ ] **4D-02 Work/rest scheduling:** simple time-of-day preference and safe rest; player can inspect schedule, workers can finish atomic action before transitioning. No mandatory night danger yet.
-- [ ] **4D-03 HUD:** [PARTIAL source / CI pending] day/time and period labels, ambient/sun intensity and sky tint; midnight/save/speed/pause regression. Alerts, scheduling context and Android readability pending.
+- [ ] **4D-01 World clock:** [automated baseline PASS c849675] 600s/day, 0.25s tick, 08:00 default, optional v1 clock, bounded catch-up, pause/speed and single-light transitions. Physical QA open.
+- [ ] **4D-02 Work/rest scheduling:** [source / CI pending] 06:00–21:00 work preference, 21:00–06:00 rest preference (70/95 stamina), finish active job first, low-stock Farmer/Hauler override, inspect live timetable. No curfew/danger. Editable shifts and actual sleep visuals remain open.
+- [ ] **4D-03 HUD:** [PARTIAL clock baseline PASS c849675; schedule display source pending] day/time, period and light transitions verified; HUD speed label and live timetable source pending. Alerts and physical readability open.
 
 #### 4.9 — wildlife and animals (P1/P2)
 

@@ -3,6 +3,8 @@ extends RefCounted
 const DAY_SECONDS := 600.0
 const TICKS_PER_DAY := 2400
 const START_TICK := 800 # 08:00 on day one
+const REST_FROM_HOUR := 21.0
+const REST_UNTIL_HOUR := 6.0
 const MAX_TICK := 2400000000 # bounded save input, ~1 million days
 var ticks: int = START_TICK
 
@@ -31,6 +33,15 @@ func period() -> String:
 	if h < 7.0: return "Dawn"
 	if h < 17.0: return "Daylight"
 	return "Dusk"
+
+# A preference, not a mandatory shutdown: urgent supply and atomic jobs
+# may continue overnight.
+func rest_window() -> bool:
+	var h := hour()
+	return h >= REST_FROM_HOUR or h < REST_UNTIL_HOUR
+
+func schedule_label() -> String:
+	return "Rest preferred" if rest_window() else "Work preferred"
 
 # Gradual twilight; preserve a readable ambient floor at night.
 func daylight() -> float:

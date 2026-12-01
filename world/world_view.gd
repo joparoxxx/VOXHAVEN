@@ -528,7 +528,14 @@ func _refresh_management() -> void:
 			for plot in colony.farm.plots: farm_lines.append("%s — %s" % [str(plot),colony.farm.stage_label(plot)])
 			result = "\n".join(farm_lines)
 		"Schedule":
-			result = "%s | %s | %s\nOne in-game day: 10 simulation minutes" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
+			var schedule_lines := PackedStringArray()
+			schedule_lines.append("%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)])
+			schedule_lines.append("06:00–21:00 Work preferred | 21:00–06:00 Rest preferred")
+			schedule_lines.append("Finish current job first. Food/water shortages override night preference for producers.")
+			for worker in colony.colonists:
+				if worker.health > 0.0:
+					schedule_lines.append("%s — %s | %s" % [worker.display_name, "Rest preferred" if colony.night_rest_preferred(worker) else "Work allowed",worker.activity])
+			result = "\n".join(schedule_lines)
 		"Game & settings":
 			result = "Local offline world | Camera sensitivity: %.1fx | FPS: %d" % [camera_sensitivity, Engine.get_frames_per_second()]
 			if debug_active:
@@ -931,7 +938,7 @@ func _update_daylight() -> void:
 func update_info() -> void:
 	_update_daylight()
 	if clock_label != null:
-		clock_label.text = "%s  |  %s" % [colony.clock.clock_label(),colony.clock.period()]
+		clock_label.text = "%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
