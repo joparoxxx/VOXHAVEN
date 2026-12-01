@@ -67,6 +67,7 @@ const PAGES := {
 		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
 		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
+		["Haven Beacon","Place one beacon: 4 Dressed Stone and 2 Copper Ingots; nearby workers mine, chop and build faster.","sun","beacon_site"],
 		["Designate workshop","Choose a reachable ground cell away from the depot. Tap again to remove.","crafting","craft_site"],
 		["Queue planks","1 Wood → 2 Planks; Hauler delivers, Builder processes, Hauler collects output.","crafting","craft_planks"],
 		["Queue dressed stone","1 Stone → 1 Dressed Stone in 3 seconds. Finish or cancel the current recipe before switching.","crafting","craft_stone"],

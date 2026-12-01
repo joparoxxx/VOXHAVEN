@@ -7,6 +7,7 @@ const Clock = preload("res://colony/world_clock.gd")
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const WaterJobs = preload("res://colony/water_jobs.gd")
 const CraftJobs = preload("res://colony/craft_jobs.gd")
+const ColonyBeacon = preload("res://colony/colony_beacon.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const World = preload("res://world/voxel_world.gd")
@@ -42,6 +43,7 @@ var builder := BuilderJobs.new()
 var farm := FarmJobs.new()
 var water := WaterJobs.new()
 var craft := CraftJobs.new()
+var beacon := ColonyBeacon.new()
 signal auto_mine_queued(position: Vector3i)
 signal auto_tree_queued(position: Vector3i)
 var clock := Clock.new()
@@ -77,6 +79,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 		mining.mined.connect(_on_mining_completed)
 	logistics.reset(spawn)
 	logistics.mining = mining
+	beacon.position = null
+	beacon.logistics = logistics
 	woodcut.reset()
 	woodcut.logistics = logistics
 	mining.harvested_trees = woodcut.harvested
@@ -460,7 +464,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress += STEP
 		var target: Vector3i = mining.assignments[c.id]
 		var block := terrain.block_at(target)
-		var break_duration := Tools.mining_duration(c.effective_tool(),block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()
+		var break_duration := Tools.mining_duration(c.effective_tool(),block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()*beacon.work_multiplier(c.position)
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
@@ -472,7 +476,7 @@ func execute(c: Colonist) -> void:
 	if woodcut.has_assignment(c.id):
 		c.activity = "Chopping"
 		c.work_progress += STEP
-		if c.work_progress < c.tool_duration("chop",WOODCUT_DURATION):
+		if c.work_progress < c.tool_duration("chop",WOODCUT_DURATION)*beacon.work_multiplier(c.position):
 			return
 		c.work_progress = 0.0
 		if woodcut.complete(c):
@@ -484,7 +488,7 @@ func execute(c: Colonist) -> void:
 		var is_wood: bool = builder.is_wood_job(int(builder.orders.get(build_pos,World.Block.AIR)))
 		if is_wood: c.work_progress = float(builder.wood_progress.get(build_pos,0.0))
 		c.work_progress += STEP
-		var duration := c.tool_duration("build",WOOD_BUILD_DURATION if is_wood else MINING_DURATION)
+		var duration := c.tool_duration("build",WOOD_BUILD_DURATION if is_wood else MINING_DURATION)*beacon.work_multiplier(c.position)
 		if is_wood: builder.wood_progress[build_pos] = c.work_progress
 		if c.work_progress < duration:
 			return

@@ -163,7 +163,7 @@ jobs:
       - name: Colony simulation and AI tests
         run: |
           set -o pipefail
-          for test in controls_test camera_controls_test colonist_profile_test selection_concurrency_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test mining_support_camera_test mining_jobs_test role_and_mine_tool_test worker_jobs_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test woodcut_stockpile_test stockpile_view_test; do
+          for test in controls_test camera_controls_test colonist_profile_test selection_concurrency_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test mining_support_camera_test mining_jobs_test role_and_mine_tool_test worker_jobs_test beacon_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test woodcut_stockpile_test stockpile_view_test; do
             timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"
             if grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then exit 1; fi
           done

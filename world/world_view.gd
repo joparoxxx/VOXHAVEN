@@ -24,6 +24,7 @@ const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 var farm_markers: Dictionary = {}
 var workshop_marker: MeshInstance3D
+var beacon_marker: Node3D
 const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
 const ColonistProfile = preload("res://world/colonist_profile.gd")
@@ -225,6 +226,7 @@ func _ready() -> void:
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
 		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
 		colony.craft.restore(Save.restore_craft(SAVE_PATH))
+		colony.beacon.restore(Save.restore_beacon(SAVE_PATH))
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:
@@ -483,6 +485,7 @@ func _management_command(command: String) -> void:
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"craft_site": select_action("Workshop")
+		"beacon_site": select_action("Beacon")
 		"craft_planks", "craft_stone", "craft_copper":
 			var recipe := Recipes.SAW_PLANKS
 			if command == "craft_stone": recipe = Recipes.DRESS_STONE
@@ -995,6 +998,7 @@ func _update_daylight() -> void:
 func update_info() -> void:
 	_update_daylight()
 	_refresh_workshop_marker()
+	_refresh_beacon_marker()
 	active_alerts = Alerts.current(colony)
 	if alerts_button != null:
 		alerts_button.text = "Alerts %d" % active_alerts.size()
@@ -1019,7 +1023,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment(),colony.beacon.snapshot())
 
 func _new_world_with_backup() -> void:
 	if debug_active: return
@@ -1242,7 +1246,7 @@ func select_action(action: String) -> void:
 				_cancel_area()
 				return
 	if action != "Place": clear_build_preview()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -1258,6 +1262,9 @@ func select_action(action: String) -> void:
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap an order, block or door. Tap a door to open or close it."
 		"Cancel": status.text = "Cancel: tap a designation to remove"
+		"Beacon":
+			clear_selection()
+			status.text = "Beacon: tap clear ground to place (4 Dressed Stone, 2 Copper Ingots); tap again to remove."
 		"Workshop":
 			clear_selection()
 			status.text = "Workshop: tap clear reachable ground away from depot; tap current site to remove."
@@ -1308,6 +1315,18 @@ func pick_block(screen: Vector2) -> void:
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
+		"Beacon":
+			var stand := p+Vector3i.UP
+			if colony.beacon.position != null and stand == colony.beacon.position:
+				colony.beacon.remove()
+				status.text = "Beacon removed; materials returned"
+			elif hit.normal.y < 0.9 or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.craft.station == stand or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
+				status.text = "Choose clear reachable ground away from other sites"
+			elif colony.beacon.place(stand):
+				status.text = "Beacon active: nearby mining, chopping and construction work is faster"
+			else:
+				status.text = "Place one beacon on clear ground; requires 4 Dressed Stone and 2 Copper Ingots"
+			_refresh_beacon_marker()
 		"Workshop":
 			var stand := p+Vector3i.UP
 			if colony.craft.station != null and stand == colony.craft.station:
@@ -1698,6 +1717,39 @@ func remove_woodcut_marker(p: Vector3i) -> void:
 		woodcut_markers.erase(p)
 
 # Eight lightweight stage markers, no new asset or collision objects.
+func _refresh_beacon_marker() -> void:
+	if colony.beacon.position == null:
+		if is_instance_valid(beacon_marker): beacon_marker.queue_free()
+		beacon_marker = null
+		return
+	if not is_instance_valid(beacon_marker):
+		beacon_marker = Node3D.new()
+		var base := MeshInstance3D.new()
+		var base_mesh := BoxMesh.new()
+		base_mesh.size = Vector3(0.55,0.75,0.55)
+		base.mesh = base_mesh
+		var base_mat := StandardMaterial3D.new()
+		base_mat.albedo_color = Color("476f7b")
+		base.material_override = base_mat
+		base.position.y = 0.375
+		beacon_marker.add_child(base)
+		var beam := MeshInstance3D.new()
+		var beam_mesh := CylinderMesh.new()
+		beam_mesh.top_radius = 0.07
+		beam_mesh.bottom_radius = 0.07
+		beam_mesh.height = 8.0
+		beam.mesh = beam_mesh
+		var beam_mat := StandardMaterial3D.new()
+		beam_mat.albedo_color = Color("8cdeed")
+		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam.material_override = beam_mat
+		beam.position.y = 4.75
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beacon_marker.add_child(beam)
+		add_child(beacon_marker)
+	beacon_marker.position = Vector3(colony.beacon.position)+Vector3(0.5,0,0.5)
+	beacon_marker.visible = chunks.has(world.chunk_of(colony.beacon.position)) and colony.beacon.valid_site(colony.beacon.position)
+
 func _refresh_workshop_marker() -> void:
 	if colony.craft.station == null:
 		if is_instance_valid(workshop_marker): workshop_marker.queue_free()
