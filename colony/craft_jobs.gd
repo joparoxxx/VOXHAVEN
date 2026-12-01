@@ -117,7 +117,7 @@ func issue() -> String:
 func reserve_delivery(c) -> bool:
 	if station == null or worker_id != 0 or buffered != 0 or not wants_work() or c.job_role != "Hauler" or logistics.has_job(c.id): return false
 	var r := _recipe()
-	if not valid_station(station) or logistics._occupied(station,c.id) or not logistics.accepts(int(r["output"])): return false
+	if not c.allows_work_at(station) or not valid_station(station) or logistics._occupied(station,c.id) or not logistics.accepts(int(r["output"])): return false
 	if logistics.available_units(int(r["input"])) < 1 or logistics.free_units()+1 < int(r["output_count"]): return false
 	var route: Array[Vector3i] = logistics._depot_route(c.position,c.id)
 	if route.is_empty() and not logistics._near_depot(c.position): return false
@@ -165,6 +165,7 @@ func reserve(c) -> bool:
 	var r := _recipe()
 	if c.job_role != r["role"] or not c.can_work(str(r["work"])): return false
 	if not logistics.accepts(int(r["output"])): return false
+	if not c.allows_work_at(station if station != null else logistics.depot): return false
 	if station != null:
 		if buffered != 1 or not valid_station(station) or logistics._occupied(station,c.id) or logistics.free_units() < int(r["output_count"]): return false
 		var path := Nav.route(logistics.terrain,c.position,station)
