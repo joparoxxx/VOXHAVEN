@@ -65,7 +65,8 @@ func _initialize() -> void:
 	ok = ok and _stacked_orders()
 	var area_ok := _occupied_area_fill()
 	var jump_ok := _jump_clearance()
-	ok = ok and area_ok and jump_ok
+	var reach_ok := _remote_block_placement()
+	ok = ok and area_ok and jump_ok and reach_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -258,3 +259,43 @@ func _jump_clearance() -> bool:
 	ok = ok and world.block_at(start) == World.Block.DIRT and colony.builder.orders.is_empty() and Nav.standable(world,worker.position)
 	if not ok: printerr("Jump clearance failed: worker=",worker.position," pending=",colony.builder.orders)
 	return ok
+
+# Range is checked both at assignment and completion; a newly obstructed
+# remote target stays queued with its resources available for another attempt.
+func _remote_block_placement() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-1,8):
+		for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	var start := Vector3i(0,50,0)
+	colony.initialize(start)
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var worker = colony.colonists[0]
+	var target := Vector3i(4,50,0)
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(target,World.Block.DIRT): return false
+	if not colony.builder.can_reach_site(start,target,World.Block.DIRT): return false
+	if colony.builder.can_reach_site(start,target+Vector3i.RIGHT,World.Block.DIRT): return false
+	if colony.builder.can_reach_site(start,start+Vector3i.UP*2,World.Block.OAK_PLANK): return false
+	if colony.builder.can_reach_site(start,target,colony.builder.BED_JOB): return false
+	if not colony.builder.reserve(worker) or not worker.route.is_empty(): return false
+	# A wall built after reservation must invalidate the reach at commit time.
+	for y in [50,51]: world.set_block(Vector3i(2,y,0),World.Block.STONE)
+	if colony.builder.complete(worker): return false
+	if not colony.builder.orders.has(target) or colony.logistics.available_units(World.Block.DIRT) != 1 or world.block_at(target) != World.Block.AIR: return false
+	for y in [50,51]: world.set_block(Vector3i(2,y,0),World.Block.AIR)
+	if not colony.builder.reserve(worker) or not worker.route.is_empty(): return false
+	if not colony.builder.complete(worker): return false
+	if worker.position != start or world.block_at(target) != World.Block.DIRT or colony.logistics.available_units(World.Block.DIRT) != 0: return false
+	# Raised target with a supported column; no requirement to climb beside it.
+	var high := Vector3i(4,54,0)
+	for y in range(51,54): world.set_block(Vector3i(4,y,0),World.Block.DIRT)
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(high,World.Block.DIRT): return false
+	if not colony.builder.reserve(worker) or not worker.route.is_empty(): return false
+	if not colony.builder.complete(worker): return false
+	return worker.position == start and world.block_at(high) == World.Block.DIRT and colony.builder.orders.is_empty() and colony.logistics.stock_claims.is_empty()
