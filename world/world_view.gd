@@ -147,6 +147,8 @@ var camera_settings_path := CAMERA_SETTINGS_PATH
 var camera_sensitivity := 1.0
 var home_focus := Vector3.ZERO
 var simulation_speed := 1.0
+var session_mined := 0
+var session_built := 0
 var selected_index := 0
 var worker_button: Button
 var colonist_profile: ColonistProfile
@@ -913,7 +915,8 @@ func _refresh_management() -> void:
 				var reason: String = colony.builder.order_status(p)
 				counts[reason] = int(counts.get(reason,0))+1
 			for reason in counts: waiting.append("%d × %s" % [int(counts[reason]),reason])
-			result = "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
+			result = "Completed this session: %d mined, %d built\n" % [session_mined,session_built]
+			result += "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
 			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
@@ -1697,6 +1700,7 @@ func _show_place_status() -> void:
 func _update_action_buttons() -> void:
 	if hud_mode_label != null:
 		hud_mode_label.text = "Mode: Camera pivot" if camera_control_enabled else "Mode: " + action_mode
+		if layer_y < World.HEIGHT-1: hud_mode_label.text += " | Y %d" % layer_y
 	var area_ready := not camera_control_enabled and selection_stage == 2
 	if selection_actions != null: selection_actions.visible = area_ready
 	if main_bar != null: main_bar.visible = not area_ready
@@ -2159,6 +2163,8 @@ func show_furniture(p: Vector3i) -> void:
 	collider.shape = box
 	body.add_child(collider)
 	add_child(body)
+	body.visible = layer_y == World.HEIGHT-1 or p.y <= layer_y
+	body.collision_layer = 1 if body.visible else 0
 	furniture_nodes[p] = body
 
 func _inspect_furniture(p: Vector3i) -> void:
@@ -2200,6 +2206,7 @@ func _on_furniture_removed(p: Vector3i) -> void:
 		status.text = "Builder removed furniture; 2 Wood dropped."
 
 func _on_block_built(p: Vector3i, block: int) -> void:
+	session_built += 1
 	remove_build_marker(p)
 	if block in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
 		show_furniture(p)
@@ -2353,6 +2360,7 @@ func _on_tree_chopped(p: Vector3i, amount: int) -> void:
 		status.text = "Tree chopped: %d wood ready to haul" % amount
 
 func _on_block_mined(p: Vector3i, _block: int) -> void:
+	session_mined += 1
 	remove_mining_marker(p)
 	queue_chunk_rebuild(p)
 	if status != null and selection_stage == 0:
