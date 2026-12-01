@@ -45,6 +45,7 @@ func _initialize() -> void:
  ok = ok and _build_clearance_test()
  ok = ok and _batch_delivery_test()
  ok = ok and _buried_drop_clearance_test()
+ ok = ok and _furniture_delivery_stand_test()
  print("Hauler-to-builder wood delivery: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
 
@@ -437,4 +438,47 @@ func _buried_drop_clearance_test() -> bool:
  ok = ok and stock.reserve(hauler) and hauler.route.is_empty()
  ok = ok and stock.progress(hauler) and int(stock.carried.get(hauler.id,{}).get("count",0)) == 4
  ok = ok and stock.unhauled_units() == 0
+ return ok
+
+# A two-wide enclosed room leaves just one legal work stand at the bed's side.
+# After delivering the last material, the Hauler must leave that stand.
+func _furniture_delivery_stand_test() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-3,6):
+  for z in range(-3,6): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ for x in range(4):
+  for z in range(4):
+   world.set_block(Vector3i(x,52,z),World.Block.OAK_PLANK)
+   if x in [0,3] or z in [0,3]:
+    if x == 1 and z == 0: continue
+    for y in [50,51]: world.set_block(Vector3i(x,y,z),World.Block.OAK_PLANK)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-2,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.logistics.terrain = world
+ colony.builder.terrain = world
+ colony.builder.woodcut = null
+ var hauler = colony.colonists[0]
+ var builder = colony.colonists[1]
+ hauler.job_role = "Hauler"
+ builder.job_role = "Builder"
+ hauler.position = Vector3i(1,50,1)
+ builder.position = Vector3i(0,50,-2)
+ colony.colonists[2].health = 0
+ var bed := Vector3i(2,50,1)
+ var jobs = colony.builder
+ var stock = colony.logistics
+ var ok: bool = world.place_furniture(Vector3i(1,50,0),"door") and jobs.designate(bed,jobs.BED_JOB)
+ stock.blueprint_assignments[hauler.id] = bed
+ stock.blueprint_queues[hauler.id] = [bed]
+ stock.blueprint_reservations[bed] = hauler.id
+ stock.carried[hauler.id] = {"block":Resources.WOOD,"count":2}
+ ok = ok and stock.progress(hauler) and jobs.delivered_wood.get(bed,0) == 2
+ ok = ok and not hauler.route.is_empty() and not stock.has_job(hauler.id)
+ for tick in range(100):
+  colony.advance(Colony.STEP)
+  if world.furniture.has(bed): break
+ ok = ok and world.furniture.has(bed) and jobs.orders.is_empty()
+ ok = ok and stock.carried.is_empty() and stock.unhauled_units() == 0
  return ok
