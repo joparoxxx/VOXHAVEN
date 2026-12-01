@@ -149,7 +149,7 @@ func _initialize() -> void:
 	view.place_material_selector = OptionButton.new()
 	view.area_material_selector = OptionButton.new()
 	view.place_height_controls = HBoxContainer.new()
-	view.selection_actions = HBoxContainer.new()
+	view.selection_actions = HFlowContainer.new()
 	view.select_action("Pan")
 	_check(not view.camera_control_enabled and view.hud_mode_label.text == "Mode: Pan", "Pan exits pivot mode and labels active mode")
 	_check(not view.depth_controls.visible and not view.selection_clear_button.visible and not view.place_material_selector.visible, "Pan hides contextual work controls")
