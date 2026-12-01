@@ -463,11 +463,18 @@ func ordered_sites() -> Array:
 func reserve(c) -> bool:
 	if terrain == null or logistics == null or assignments.has(c.id) or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
 	var keys := ordered_sites()
-	var checked := 0
-	for offset in mini(keys.size(),MAX_SCAN):
+	var checked := mini(keys.size(),MAX_SCAN)
+	var window: Array[Vector3i] = []
+	for offset in checked:
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
-		checked += 1
-		if not c.allows_work_at(p): continue
+		if c.allows_work_at(p): window.append(p)
+	# Preserve wood/furniture blueprint staging order. Rank ordinary terrain
+	# jobs within the same bounded search window, not across the entire map.
+	if not window.any(func(p: Vector3i) -> bool: return is_wood_job(int(orders[p]))):
+		window.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+			if priority_orders.has(a) != priority_orders.has(b): return priority_orders.has(a)
+			return Nav.heuristic(c.position,a)+absi(c.position.y-a.y) < Nav.heuristic(c.position,b)+absi(c.position.y-b.y))
+	for p in window:
 		var block := int(orders[p])
 		var ready: bool = int(delivered_wood.get(p,0)) == WOOD_COST if is_wood_job(block) else logistics.available_units(stock_item(block)) >= 1
 		if not ready or reservations.has(p) or not _valid_site(p) or _job_occupied(p,block):
