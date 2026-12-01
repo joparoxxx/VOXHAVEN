@@ -50,20 +50,24 @@ func request_area(first: Vector3i, last: Vector3i, depth: int) -> int:
    # Re-selecting an active column must not alter its original depth.
    if columns.has(key):
     continue
-   # Each column uses its own exposed surface height; slopes should not
-   # become empty goals just because the second selection corner is higher.
-   var surface := mini(maxi(terrain.surface_at(x,z),maxi(first.y,last.y)),World.HEIGHT-2)
-   while surface > 0 and terrain.block_at(Vector3i(x,surface,z)) == World.Block.AIR:
-    surface -= 1
-   if surface <= 0 or mining.is_protected(Vector3i(x,surface,z)):
-    # Do not put an excavation plan underneath a living tree.
-    # Woodcutting is ordered separately by the unified Mine tool.
+   # Actual solid surface, including placed blocks and previous excavation.
+   var surface := actual_surface(terrain,x,z)
+   var top := Vector3i(x,surface,z)
+   if surface <= 0 or mining.is_tree_above(top) or terrain.furniture_support(top):
     continue
+   # Living workers are temporary blockers, not a reason to discard depth.
    var floor_y := maxi(1,surface-depth+1)
    columns[key] = {"top":surface,"bottom":floor_y}
    planned += 1
  schedule()
  return planned
+
+static func actual_surface(world: World,x: int,z: int) -> int:
+ # Fixed world height bounds the scan; water is not a mineable layer.
+ for y in range(World.HEIGHT-2,0,-1):
+  if world.block_at(Vector3i(x,y,z)) not in [World.Block.AIR,World.Block.WATER]:
+   return y
+ return -1
 
 func _next_solid(key: Vector2i) -> Vector3i:
  if not columns.has(key) or terrain == null:
@@ -71,7 +75,7 @@ func _next_solid(key: Vector2i) -> Vector3i:
  var limits: Dictionary = columns[key]
  for y in range(int(limits["top"]),int(limits["bottom"])-1,-1):
   var p := Vector3i(key.x,y,key.y)
-  if terrain.block_at(p) != World.Block.AIR:
+  if terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]:
    return p
  return Vector3i(key.x,-1,key.y)
 
@@ -79,6 +83,8 @@ func schedule() -> void:
  if terrain == null or mining == null:
   return
  clearance_targets.clear()
+ # Share live bounds with mining for safe shaft work and autonomous-ore exclusion.
+ mining.excavation_columns = columns
  # Remove fulfilled or externally cancelled active designations.
  for key in active.keys():
   var p: Vector3i = active[key]
@@ -101,7 +107,6 @@ func schedule() -> void:
     active.erase(key)
    columns.erase(key)
    continue
-  var limits: Dictionary = columns[key]
   highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
  for entry in pending:
