@@ -68,14 +68,24 @@ func _transaction_tests(world: FlatWorld) -> bool:
  var jobs = colony.builder
  var stock = colony.logistics
  var ok: bool = jobs.designate(a,World.Block.OAK_PLANK) and jobs.designate(b,World.Block.OAK_PLANK)
- ok = ok and jobs.order_status(a) == "Waiting for 2 Wood in stockpile"
+ ok = ok and jobs.order_status(a) == "Waiting for 2 Wood or 4 Planks in stockpile"
  stock.inventory[Resources.WOOD] = 2
- ok = ok and stock.reserve_blueprint(first)
- ok = ok and not stock.reserve_blueprint(second) and stock.reserved_units(Resources.WOOD) == 2
+ if not ok:
+  printerr("FAIL: wood order designation or material shortage status")
+  return false
+ if not stock.reserve_blueprint(first) or not stock.blueprint_assignments.has(first.id):
+  printerr("FAIL: initial wood delivery reservation")
+  return false
+ ok = not stock.reserve_blueprint(second) and stock.reserved_units(Resources.WOOD) == 2
  var chosen: Vector3i = stock.blueprint_assignments[first.id]
- ok = ok and jobs.order_status(chosen) == "Hauler assigned to deliver Wood"
+ ok = ok and jobs.order_status(chosen) == "Hauler assigned to deliver building materials"
  ok = ok and jobs.cancel(chosen) and stock.available_units(Resources.WOOD) == 2 and not stock.has_job(first.id)
- ok = ok and stock.reserve_blueprint(first)
+ if not ok:
+  printerr("FAIL: exclusive reservation, delivery status or cancellation refund")
+  return false
+ if not stock.reserve_blueprint(first) or not stock.blueprint_assignments.has(first.id):
+  printerr("FAIL: wood delivery re-reservation after cancellation")
+  return false
  var reserved: Vector3i = stock.blueprint_assignments[first.id]
  ok = ok and stock.progress(first) and stock.carried.has(first.id) and stock.inventory.get(Resources.WOOD,0) == 0
  # Recover an in-flight shipment from the ordinary logistics save snapshot.

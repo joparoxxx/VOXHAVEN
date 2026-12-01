@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-01 — house test PASS; wood delivery status regression correction
+- [Godot run 46609975362](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46609975362) on `ae492de` confirms House shell build and access PASS. Next World persistence subtest FAIL: wood_delivery_test.gd:75 dictionary key 1 absent. Old Wood-only shortage/status equality fails after intentional Planks wording change; short-circuit then skips reservation before indexing.
+- Update both exact status expectations to the actual new player-facing strings; preserve material counts, exclusivity, cancellation and reload assertions. Add explicit guards/diagnostics before indexing reservations. Audit other relevant test files for stale exact Wood-only wording; existing substring tests remain compatible.
+- Combined major rerun required; last full PASS 2cf8b84. Workshop simulation not reached by failed run. No APK/downloads.
+
 ## 2026-12-01 — workshop combined CI failed at house preview; correction pending
 - [Godot run 46608512192](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46608512192) FAIL at World persistence test, House shell build and access. Log 0/62, no pending orders, all 124 Wood retained. The house UI regression expects "including door and bed", lost in the updated plank price copy. Its false result short-circuits subsequent fixture setup, so the log does not prove an actual construction/pathfinding failure.
 - Restore the player-facing furniture disclosure while keeping 124 Wood / 248 Planks pricing. Preserve the original assertion, check both prices, and fail early with an explicit UI error instead of misleading empty construction output.
