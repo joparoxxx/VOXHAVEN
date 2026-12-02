@@ -5,17 +5,21 @@ const Data = preload("res://world/tree_mesh_data_compact.gd")
 const ATLAS = preload("res://assets/block_library/shared/textures/bl_r6_all_tree_atlas.png")
 const SPECIES = ["oak","birch","spruce","dark_oak","jungle","acacia","cherry_blossom","mangrove","willow","palm"]
 static var _meshes: Array[ArrayMesh] = []
-static var _material: StandardMaterial3D
+static var _material: ShaderMaterial
+static var _wind_strength := 0.035
+
+static func set_wind(enabled: bool) -> void:
+	_wind_strength = 0.035 if enabled else 0.0
+	if _material != null: _material.set_shader_parameter("wind_strength",_wind_strength)
 
 static func mesh_for(index: int) -> ArrayMesh:
 	if index < 0 or index >= SPECIES.size():
 		return null
 	if _meshes.is_empty():
-		_material = StandardMaterial3D.new()
-		_material.albedo_texture = ATLAS
-		_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_material.roughness = 1.0
-		_material.metallic = 0.0
+		_material = ShaderMaterial.new()
+		_material.shader = preload("res://world/vegetation_wind.gdshader")
+		_material.set_shader_parameter("atlas",ATLAS)
+		_material.set_shader_parameter("wind_strength",_wind_strength)
 		_meshes.resize(SPECIES.size())
 	if _meshes[index] == null:
 		var vertices := PackedVector3Array()

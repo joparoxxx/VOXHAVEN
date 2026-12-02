@@ -58,6 +58,7 @@ static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_insta
 			var batch := MultiMeshInstance3D.new()
 			batch.name = "TreeBatch_" + TreeVisual.SPECIES[index]
 			batch.multimesh = instances
+			batch.extra_cull_margin = 0.08
 			parent.add_child(batch)
 			continue
 		for cell in cells:
@@ -66,6 +67,7 @@ static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_insta
 			if shared_mesh != null:
 				var visual := MeshInstance3D.new()
 				visual.mesh = shared_mesh
+				visual.extra_cull_margin = 0.08
 				visual.name = "Tree_" + TreeVisual.SPECIES[index]
 				tree = visual
 			else:

@@ -4,6 +4,10 @@ const Mesher = preload("res://world/chunk_mesh.gd")
 const Save = preload("res://world/world_save.gd")
 const Decor = preload("res://world/terrain_decor.gd")
 const Atlas = preload("res://world/terrain_atlas.gd")
+const VisualStyle = preload("res://world/visual_style.gd")
+const VisualFX = preload("res://world/visual_fx.gd")
+const TreeVisual = preload("res://world/tree_visual_library.gd")
+const SmallPlants = preload("res://world/small_vegetation.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const ColonistView = preload("res://colony/colonist_view.gd")
 const StockpileView = preload("res://world/stockpile_view.gd")
@@ -136,6 +140,13 @@ var focus := Vector3(8,28,8)
 var camera: Camera3D
 var material := ShaderMaterial.new()
 var water_material := ShaderMaterial.new()
+var graphics_preset := VisualStyle.DEFAULT
+var graphics_options := VisualStyle.preset(VisualStyle.DEFAULT)
+var graphics_dialog: ConfirmationDialog
+var graphics_choice: OptionButton
+var graphics_checks: Dictionary = {}
+var graphics_particles: SpinBox
+var visual_fx: Node3D
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -217,6 +228,13 @@ func _ready() -> void:
 	daylight_environment.background_mode = Environment.BG_COLOR
 	daylight_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	add_child(env)
+	visual_fx = VisualFX.new()
+	add_child(visual_fx)
+	if not "--world-smoke" in OS.get_cmdline_user_args():
+		var settings := VisualStyle.load_settings()
+		graphics_preset = int(settings["index"])
+		graphics_options = settings["options"]
+	_apply_graphics()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	add_child(camera)
@@ -411,6 +429,7 @@ func _ready() -> void:
 	tools.get_popup().add_item("Colony management",102)
 	tools.get_popup().add_item("Performance stats",103)
 	tools.get_popup().add_item("Underground layer view",105)
+	tools.get_popup().add_item("Graphics settings",106)
 	if Developer.available(): tools.get_popup().add_item("Debug sandbox",104)
 	tools.get_popup().id_pressed.connect(_on_hud_menu_selected)
 	place_material_selector = OptionButton.new()
@@ -637,6 +656,7 @@ func _on_hud_menu_selected(id: int) -> void:
 		104:
 			if debug_dialog != null: _open_debug_dialog()
 		105: _open_layer_dialog()
+		106: _open_graphics_dialog()
 		_: _on_tool_selected(id)
 
 func _open_layer_dialog() -> void:
@@ -680,6 +700,8 @@ func set_layer_view(value: int) -> void:
 	if next == layer_y: return
 	if layer_y == World.HEIGHT-1: layer_full_focus_y = focus.y
 	layer_y = next
+	_last_light_tick = -1
+	_update_daylight()
 	focus.y = layer_full_focus_y if layer_y == World.HEIGHT-1 else float(layer_y+1)
 	_reset_touch_gesture()
 	select_action("Pan")
@@ -698,6 +720,7 @@ func set_layer_view(value: int) -> void:
 
 func _refresh_layer_objects() -> void:
 	var full := layer_y == World.HEIGHT-1
+	if is_instance_valid(visual_fx): visual_fx.visible = full
 	for p in designation_markers:
 		designation_markers[p].visible = full or p.y <= layer_y
 	for p in furniture_nodes:
@@ -1373,13 +1396,7 @@ func _memory_label(monitor: int) -> String:
 func _update_daylight() -> void:
 	if sun_light == null or daylight_environment == null or _last_light_tick == colony.clock.ticks: return
 	_last_light_tick = colony.clock.ticks
-	var daylight := colony.clock.daylight()
-	daylight_environment.background_color = Color("34465c").lerp(Color("91b7d0"),daylight)
-	daylight_environment.ambient_light_color = Color("b0c1e4").lerp(Color.WHITE,daylight)
-	daylight_environment.ambient_light_energy = lerpf(0.38,0.65,daylight)
-	sun_light.light_energy = lerpf(0.12,1.0,daylight)
-	sun_light.light_color = Color("a9bbec").lerp(Color.WHITE,daylight)
-	# Preserve the approved daylight angle; tint and intensity drive the cycle.
+	VisualStyle.lighting(daylight_environment,sun_light,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
 
 func update_info() -> void:
 	_update_daylight()
@@ -2232,6 +2249,7 @@ func _on_furniture_removed(p: Vector3i) -> void:
 		status.text = "Builder removed furniture; 2 Wood dropped."
 
 func _on_block_built(p: Vector3i, block: int) -> void:
+	_play_block_effect(p,block,true)
 	session_built += 1
 	remove_build_marker(p)
 	if block in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
@@ -2380,12 +2398,14 @@ func refresh_stockpile() -> void:
 		stockpile_view.update_stock(colony.logistics.depot,colony.logistics.stored_units(),int(colony.logistics.inventory.get(ResourceTypes.WOOD,0)))
 
 func _on_tree_chopped(p: Vector3i, amount: int) -> void:
+	_play_block_effect(p,World.Block.OAK_PLANK,false)
 	remove_woodcut_marker(p)
 	queue_chunk_rebuild(p)
 	if status != null and selection_stage == 0:
 		status.text = "Tree chopped: %d wood ready to haul" % amount
 
 func _on_block_mined(p: Vector3i, _block: int) -> void:
+	_play_block_effect(p,_block,false)
 	session_mined += 1
 	remove_mining_marker(p)
 	queue_chunk_rebuild(p)
@@ -2410,7 +2430,7 @@ func set_zoom(value: float) -> void:
 		for chunk_node in chunks.values():
 			var relief_node := (chunk_node as Node3D).get_node_or_null("TerrainRelief") as MeshInstance3D
 			if relief_node != null:
-				relief_node.visible = zoom <= 20.0
+				relief_node.visible = VisualStyle.relief_visible(graphics_options,zoom)
 	camera_dirty = true
 	chunk_check_dirty = true
 
@@ -2485,6 +2505,8 @@ func _process(_delta: float) -> void:
 		wildlife.sync_chunks(chunks.keys(),center_chunk,colony.colonists,_wildlife_exclusions())
 		update_info()
 		_refresh_layer_objects()
+		_update_mining_cracks()
+	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
@@ -2553,7 +2575,7 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, r
 		relief_node.mesh = relief_mesh
 		relief_node.material_override = material
 		relief_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		relief_node.visible = zoom <= 20.0
+		relief_node.visible = VisualStyle.relief_visible(graphics_options,zoom)
 		node.add_child(relief_node) # Never create physics or navigation from relief.
 	if layer_y == World.HEIGHT-1: Decor.populate(world,key,node,colony.woodcut.harvested)
 	chunks[key] = node
@@ -2821,3 +2843,96 @@ func spawn_colony(spawn: Vector3i) -> void:
 		view.setup(colonist)
 		view.visible = false
 		colonist_views[colonist.id] = view
+
+# All visual options are independent of world save and simulation state.
+func _apply_graphics() -> void:
+	TreeVisual.set_wind(bool(graphics_options["wind"]))
+	SmallPlants.set_wind(bool(graphics_options["wind"]))
+	water_material.set_shader_parameter("detail_strength",1.0 if graphics_options["water"] else 0.0)
+	if is_instance_valid(visual_fx): visual_fx.set_limit(int(graphics_options["particles"]))
+	_last_light_tick = -1
+	_update_daylight()
+	for chunk_node in chunks.values():
+		var relief_node := (chunk_node as Node3D).get_node_or_null("TerrainRelief") as MeshInstance3D
+		if relief_node != null: relief_node.visible = VisualStyle.relief_visible(graphics_options,zoom)
+
+func _open_graphics_dialog() -> void:
+	_reset_touch_gesture()
+	if graphics_dialog == null:
+		graphics_dialog = ConfirmationDialog.new()
+		graphics_dialog.title = "Graphics settings"
+		graphics_dialog.ok_button_text = "Apply"
+		var rows := VBoxContainer.new()
+		rows.custom_minimum_size = Vector2(310,0)
+		var label := Label.new()
+		label.text = "Quality preset"
+		rows.add_child(label)
+		graphics_choice = OptionButton.new()
+		for name_text in VisualStyle.NAMES: graphics_choice.add_item(name_text)
+		rows.add_child(graphics_choice)
+		graphics_choice.item_selected.connect(_graphics_select)
+		for entry in [["relief","Close-up block relief"],["shadows","Dynamic sun shadows"],["wind","Vegetation wind"],["water","Shoreline foam"],["fog","Atmospheric fog"]]:
+			var check := CheckBox.new()
+			check.text = entry[1]
+			rows.add_child(check)
+			graphics_checks[entry[0]] = check
+		var particle_label := Label.new()
+		particle_label.text = "Maximum active debris"
+		rows.add_child(particle_label)
+		graphics_particles = SpinBox.new()
+		graphics_particles.min_value = 0
+		graphics_particles.max_value = 64
+		graphics_particles.step = 4
+		rows.add_child(graphics_particles)
+		graphics_dialog.add_child(rows)
+		graphics_dialog.confirmed.connect(_confirm_graphics)
+		add_child(graphics_dialog)
+	graphics_choice.select(graphics_preset)
+	_fill_graphics_fields(graphics_options,graphics_preset == 3)
+	graphics_dialog.popup_centered()
+
+func _fill_graphics_fields(options: Dictionary, editable: bool) -> void:
+	for key in graphics_checks:
+		var check: CheckBox = graphics_checks[key]
+		check.set_pressed_no_signal(bool(options[key]))
+		check.disabled = not editable
+	graphics_particles.value = int(options["particles"])
+	graphics_particles.editable = editable
+
+func _graphics_select(index: int) -> void:
+	if index == 3:
+		for key in graphics_checks: graphics_checks[key].disabled = false
+		graphics_particles.editable = true
+	else:
+		_fill_graphics_fields(VisualStyle.preset(index),false)
+
+func _confirm_graphics() -> void:
+	graphics_preset = graphics_choice.selected
+	if graphics_preset == 3:
+		var raw := {"particles":int(graphics_particles.value)}
+		for key in graphics_checks: raw[key] = graphics_checks[key].button_pressed
+		graphics_options = VisualStyle.normalized(raw)
+	else:
+		graphics_options = VisualStyle.preset(graphics_preset)
+	_apply_graphics()
+	var saved := VisualStyle.save_settings(graphics_preset,graphics_options)
+	if status != null: status.text = "Graphics: %s%s" % [VisualStyle.NAMES[graphics_preset],"" if saved else " (not saved)"]
+
+func _play_block_effect(p: Vector3i, block: int, placement: bool) -> void:
+	if not is_instance_valid(visual_fx) or layer_y != World.HEIGHT-1 or not chunks.has(world.chunk_of(p)): return
+	var tint: Color = Mesher.COLORS[block] if block > 0 and block < Mesher.COLORS.size() else Color("ac8055")
+	visual_fx.burst(p,tint,placement)
+
+func _update_mining_cracks() -> void:
+	if not is_instance_valid(visual_fx): return
+	var targets := {}
+	if layer_y == World.HEIGHT-1:
+		for c in colony.colonists:
+			if c.health <= 0.0 or c.activity != "Mining" or c.work_progress <= 0.0 or not colony.mining.assignments.has(c.id): continue
+			var p: Vector3i = colony.mining.assignments[c.id]
+			if not chunks.has(world.chunk_of(p)): continue
+			var block := world.block_at(p)
+			if block in [World.Block.AIR,World.Block.WATER]: continue
+			var duration := Tools.mining_duration(c.effective_tool(),block,Colony.BUILDER_BREAK_DURATION if c.job_role == "Builder" else Colony.MINING_DURATION)*c.wear_multiplier()*colony.beacon.work_multiplier(c.position)
+			targets[p] = clampf(c.work_progress/maxf(duration,0.001),0.0,1.0)
+	visual_fx.set_cracks(targets)

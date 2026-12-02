@@ -7,7 +7,12 @@ const MAX_PER_CHUNK := 6
 const FOREST_POOL = [10,11,16,17,18,17,0,1,2,3,6,8]
 const MEADOW_POOL = [12,13,14,15,17,17,18,18]
 static var _templates: Dictionary = {}
-static var _material: StandardMaterial3D
+static var _material: ShaderMaterial
+static var _wind_strength := 0.025
+
+static func set_wind(enabled: bool) -> void:
+	_wind_strength = 0.025 if enabled else 0.0
+	if _material != null: _material.set_shader_parameter("wind_strength",_wind_strength)
 
 static func placements(world: World, key: Vector2i) -> Dictionary:
 	var result: Dictionary = {}
@@ -34,11 +39,11 @@ static func placements(world: World, key: Vector2i) -> Dictionary:
 static func _ensure_resources() -> void:
 	if _material != null:
 		return
-	_material = StandardMaterial3D.new()
-	_material.albedo_texture = ATLAS
-	_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_material.roughness = 1.0
-	_material.metallic = 0.0
+	_material = ShaderMaterial.new()
+	_material.shader = preload("res://world/vegetation_wind.gdshader")
+	_material.set_shader_parameter("atlas",ATLAS)
+	_material.set_shader_parameter("small_plant",true)
+	_material.set_shader_parameter("wind_strength",_wind_strength)
 
 # At most 19 immutable CPU-side templates. Decode only the used plant IDs,
 # once per process; no per-world/chunk retention or mutable world data.
@@ -80,6 +85,7 @@ static func _template_for(id: int) -> Array:
 static func build_mesh(plants: Dictionary, origin: Vector3) -> ArrayMesh:
 	_ensure_resources()
 	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -95,6 +101,7 @@ static func build_mesh(plants: Dictionary, origin: Vector3) -> ArrayMesh:
 		var source_indices: PackedInt32Array = source[3]
 		for v in source_vertices:
 			vertices.append(v+shift)
+			colors.append(Color(clampf(v.y*2.0,0.0,1.0),1.0,1.0,1.0))
 		normals.append_array(source_normals)
 		uvs.append_array(source_uvs)
 		for i in source_indices:
@@ -104,6 +111,7 @@ static func build_mesh(plants: Dictionary, origin: Vector3) -> ArrayMesh:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_INDEX] = indices
@@ -121,5 +129,6 @@ static func populate(world: World, key: Vector2i, parent: Node3D) -> void:
 	var visual := MeshInstance3D.new()
 	visual.name = "SmallVegetation"
 	visual.mesh = mesh
+	visual.extra_cull_margin = 0.06
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(visual)

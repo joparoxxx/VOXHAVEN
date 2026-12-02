@@ -7,6 +7,7 @@ uniform vec4 deep_color : source_color = vec4(0.27, 0.48, 0.61, 1.0);
 uniform vec4 light_color : source_color = vec4(0.43, 0.66, 0.73, 1.0);
 uniform vec4 shore_color : source_color = vec4(0.59, 0.74, 0.72, 1.0);
 uniform float ripple_speed : hint_range(0.0, 2.0) = 0.35;
+uniform float detail_strength : hint_range(0.0,1.0) = 1.0;
 varying vec3 water_position;
 varying float shore_weight;
 varying float surface_face;
@@ -25,8 +26,14 @@ void fragment() {
     float ripple = smoothstep(0.58, 0.95, a * 0.65 + b * 0.35);
     float shore = smoothstep(0.12, 1.0, shore_weight) * surface_face;
     vec3 water = mix(deep_color.rgb, light_color.rgb, 0.20 + 0.30 * ripple * surface_face);
-    ALBEDO = mix(water, shore_color.rgb, shore * 0.38);
-    ALPHA = mix(0.63, 0.48, shore);
+    // Animated shoreline foam is masked to existing solid-neighbor data.
+    // No screen texture, extra geometry or depth-buffer read.
+    float c = sin(dot(water_position.xz, vec2(5.8,-4.2)) - phase*1.9);
+    float foam = smoothstep(0.68,0.93,a*0.48+b*0.26+c*0.26);
+    foam *= shore * detail_strength;
+    vec3 shallow = mix(water, shore_color.rgb, shore * 0.43);
+    ALBEDO = mix(shallow, vec3(0.84,0.91,0.87), foam * 0.62);
+    ALPHA = mix(0.63, 0.48, shore) + foam*0.15;
     ROUGHNESS = 0.65;
     METALLIC = 0.0;
 }
