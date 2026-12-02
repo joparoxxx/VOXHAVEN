@@ -25,12 +25,12 @@ static func placements(world: World, key: Vector2i) -> Dictionary:
 			if posmod(h,5) >= 3:
 				continue
 			var biome: int = world.biome_at(gx,gz)
-			if biome != World.Biome.FOREST and biome != World.Biome.GRASSLAND:
-				continue
+			if biome not in [World.Biome.FOREST,World.Biome.GRASSLAND,World.Biome.JUNGLE,World.Biome.SWAMP,World.Biome.AUTUMN]: continue
+			if world.generator_version == World.GENERATOR_V2 and maxi(absi(gx),absi(gz)) <= 8: continue
 			var p := Vector3i(gx,world.surface_at(gx,gz)+1,gz)
 			if world.block_at(p-Vector3i.UP) != World.Block.GRASS or world.block_at(p) != World.Block.AIR:
 				continue
-			var pool: Array = FOREST_POOL if biome == World.Biome.FOREST else MEADOW_POOL
+			var pool: Array = MEADOW_POOL if biome == World.Biome.GRASSLAND else FOREST_POOL
 			result[p] = int(pool[posmod(hash(Vector3i(gz,gx,p.y)),pool.size())])
 			if result.size() >= MAX_PER_CHUNK:
 				return result
