@@ -191,6 +191,9 @@ func _open_corridor(from_point: Vector3,to_point: Vector3,target: Vector3i) -> b
 
 func can_reach_target(stand: Vector3i,p: Vector3i) -> bool:
  if terrain == null: return false
+ if scaffold_cleanup.has(p):
+  var builder = scaffold_builder_ref.get_ref() if scaffold_builder_ref != null else null
+  if builder == null or stand.y > builder.scaffold_entry.y: return false
  var delta := stand-p
  var horizontal := absi(delta.x)+absi(delta.z)
  if horizontal == 1 and delta.y >= -1 and delta.y <= 2: return true
