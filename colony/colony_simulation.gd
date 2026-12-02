@@ -442,6 +442,8 @@ func cancel_move(worker_id: int) -> bool:
 	if not manual_moves.has(worker_id): return false
 	manual_moves.erase(worker_id)
 	_route_revisions.erase(worker_id)
+	_passages.erase(worker_id)
+	_idle_yields.erase(worker_id)
 	for c in colonists:
 		if c.id != worker_id: continue
 		c.route.clear()
@@ -495,6 +497,35 @@ func worker_status(c: Colonist) -> String:
 		"Farmer": return "Waiting for a reachable farm task"
 	return c.activity
 
+# Release claims without cancelling queued designations. A failed target
+# remains available to other workers and is retried after cooldown or edit.
+func _defer_current_job(c: Colonist,reason: String) -> void:
+	for pair in [["mine",mining.assignments],["build",builder.assignments],["chop",woodcut.assignments]]:
+		var jobs: Dictionary = pair[1]
+		if jobs.has(c.id):
+			c.defer_work(str(pair[0]),jobs[c.id],terrain.edit_revision,reason)
+			break
+
+func _abort_route(c: Colonist,reason: String) -> void:
+	_defer_current_job(c,reason)
+	manual_moves.erase(c.id)
+	_route_revisions.erase(c.id)
+	_passages.erase(c.id)
+	_idle_yields.erase(c.id)
+	mining.release(c.id)
+	woodcut.release(c.id)
+	builder.release(c.id)
+	farm.release(c.id)
+	water.release(c.id)
+	craft.release(c.id)
+	logistics.release(c.id,c.position)
+	c.route.clear()
+	c.actions.clear()
+	c.work_progress = 0.0
+	c.path_wait = 0.0
+	c.activity = reason
+	_next_job_search.erase(c.id)
+
 func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
 		manual_moves.erase(c.id)
@@ -520,18 +551,7 @@ func execute(c: Colonist) -> void:
 		var p: Vector3i = c.route[0]
 		if not Nav.can_step(terrain,c.position,p):
 			if _repair_route(c): return
-			manual_moves.erase(c.id)
-			mining.release(c.id)
-			woodcut.release(c.id)
-			builder.release(c.id)
-			farm.release(c.id)
-			water.release(c.id)
-			craft.release(c.id)
-			logistics.release(c.id, c.position)
-			c.work_progress = 0.0
-			c.path_wait = 0.0
-			c.route.clear()
-			c.actions.clear()
+			_abort_route(c,"Path blocked")
 			return
 		for other in colonists:
 			if other != c and other.health>0.0 and other.position==p:
@@ -554,19 +574,7 @@ func execute(c: Colonist) -> void:
 							c.path_wait = 0.0
 							return
 				if c.path_wait >= YIELD_TIMEOUT:
-					manual_moves.erase(c.id)
-					_passages.erase(c.id)
-					mining.release(c.id)
-					woodcut.release(c.id)
-					builder.release(c.id)
-					farm.release(c.id)
-					water.release(c.id)
-					craft.release(c.id)
-					logistics.release(c.id, c.position)
-					c.route.clear()
-					c.actions.clear()
-					c.path_wait = 0.0
-					c.work_progress = 0.0
+					_abort_route(c,"Traffic blocked")
 				return
 		c.path_wait = 0.0
 		c.work_progress = 0.0
@@ -616,17 +624,20 @@ func execute(c: Colonist) -> void:
 			return
 		c.work_progress = 0.0
 		if mining.complete(c):
+			c.completed_work("mine",target)
 			c.wear_tool()
 			# The one-second idle retry limit is for failed searches, not completed work.
 			_next_job_search.erase(c.id)
 			return
 	if woodcut.has_assignment(c.id):
+		var tree_target: Vector3i = woodcut.assignments[c.id]
 		c.activity = "Chopping"
 		c.work_progress += STEP
 		if c.work_progress < c.tool_duration("chop",WOODCUT_DURATION)*beacon.work_multiplier(c.position):
 			return
 		c.work_progress = 0.0
 		if woodcut.complete(c):
+			c.completed_work("chop",tree_target)
 			c.wear_tool()
 			_next_job_search.erase(c.id)
 			return
@@ -642,6 +653,7 @@ func execute(c: Colonist) -> void:
 			return
 		c.work_progress = 0.0
 		if builder.complete(c):
+			c.completed_work("build",build_pos)
 			c.wear_tool()
 			_next_job_search.erase(c.id)
 			return
@@ -847,18 +859,7 @@ func _resume_passage(c: Colonist) -> bool:
 		_passages.erase(c.id)
 		return false
 	if elapsed >= float(passage["until"]):
-		_passages.erase(c.id)
-		mining.release(c.id)
-		woodcut.release(c.id)
-		builder.release(c.id)
-		farm.release(c.id)
-		water.release(c.id)
-		craft.release(c.id)
-		logistics.release(c.id,c.position)
-		c.actions.clear()
-		c.path_wait = 0.0
-		c.work_progress = 0.0
-		c.activity = "Path blocked"
+		_abort_route(c,"Path blocked")
 		return true
 	if elapsed >= float(passage["retry"]):
 		passage["retry"] = elapsed+REPATH_DELAY
@@ -918,6 +919,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		# Recover paid equipment before the existing role-starter reset.
 		_reclaim_paid_tool(c)
 		c.paid_remaining = 0
+		c.clear_interrupted_work()
 		c.job_role = new_role
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
