@@ -16,11 +16,15 @@ GitHub Actions → **Gameplay function tests** → Run workflow → choose `colo
 
 ## Temporary construction access and position persistence
 
-Builders can plan one bounded temporary Dirt staircase when an otherwise supported high block is out of reach (3 rises / 6 real Dirt units, flat accessible approach). Standard build jobs pay for each block. On completion/cancellation, eligible temporary blocks are dismantled through standard mining and returned as drops; uncertain support/worker clearance keeps the scaffold. The initial scope excludes arbitrary cliffs, tall shafts and undelivered wood orders. Saved worlds retain temporary ownership and safe colonist feet coordinates; invalid, occupied or threatened saved positions use bounded spawn fallback. Moving-blocker traffic can reroute without dropping the current task. New combined runtime validation pending; prior 7cf1d22 terrain and full Godot PASS. Physical Android NOT RUN.
+Builders can plan one bounded temporary Dirt staircase when an otherwise supported high block is out of reach (3 rises / 6 real Dirt units, flat accessible approach). Standard build jobs pay for each block. On completion/cancellation, eligible temporary blocks are dismantled through standard mining and returned as drops; uncertain support/worker clearance keeps the scaffold. The initial scope excludes arbitrary cliffs, tall shafts and undelivered wood orders. Saved worlds retain temporary ownership and safe colonist feet coordinates; invalid, occupied or threatened saved positions use bounded spawn fallback. Moving-blocker traffic can reroute without dropping the current task. Combined gameplay [46852956396](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956396) and full Godot [46852956364](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956364) PASS on 0dc0fce. Physical Android NOT RUN.
 
 ## Mine stairs and ramps
 
 Select the entrance first and a farther end point second, choose Mine Area → Mine stairs (tunnel) or Mine ramp (tunnel), set depth and confirm. Stairs descend one block per cell; ramps one per two cells. Extra cells form a level passage. The excavation preserves the roof and floor and clears two-block body space plus jump headroom where required. Too-short lines, water, missing floors, protected trees/furniture and existing plans are rejected. Work progresses entrance-first; cancelling an unfinished tread also cancels its dependent suffix. Focused terrain regression pending.
+
+## Group colonist control and work feedback
+
+Select a colonist, tap Group OFF to enable Group ON, then tap visible living workers to add/remove up to six members. Tap clear ground: workers receive separate reachable destinations in a 3×3 square on that elevation; workers without a safe slot or carrying a delivery retain their orders. Stop move cancels only selected manual routes. Group OFF returns to single control; Deselect, camera pivot and terrain tools clear selection without cancelling accepted movement. Green and gold rings indicate members and active destinations. Profile movement remains single-worker. Management → Work orders now lists actual excavation waiting states and high-priority counts alongside building reasons. The new group/feedback batch awaits runtime and device validation.
 
 ## Direct colonist control
 

@@ -457,10 +457,9 @@ func request_group_move(worker_ids: Array, destination: Vector3i) -> Dictionary:
 	if terrain == null or not Nav.standable(terrain,destination):
 		return {"accepted":accepted,"refused":refused,"issue":"Choose walkable ground"}
 	var candidates: Array[Vector3i] = [destination]
-	for radius in range(1,2):
-		for z in range(-radius,radius+1):
-			for x in range(-radius,radius+1):
-				if maxi(absi(x),absi(z)) == radius: candidates.append(destination+Vector3i(x,0,z))
+	# Cardinal slots precede diagonals to keep the group compact.
+	for offset in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK,Vector3i(-1,0,-1),Vector3i(1,0,-1),Vector3i(-1,0,1),Vector3i(1,0,1)]:
+		candidates.append(destination+offset)
 	var seen := {}
 	for raw_id in worker_ids:
 		if not raw_id is int or seen.has(raw_id): continue

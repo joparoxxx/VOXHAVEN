@@ -233,7 +233,10 @@ func _check_tunnel_controls() -> bool:
  var head := Vector3i(0,51,0)
  var next := Vector3i(1,51,0)
  var ok: bool = colony.dig.request_bounds(bounds) == 3 and colony.mining.designations.has(head) and not colony.mining.designations.has(next)
+ ok = ok and colony.dig.column_status(Vector2i.ZERO) == "Ready: waiting for eligible worker or route"
+ ok = ok and colony.dig.column_status(Vector2i(1,0)) == "Waiting for earlier tunnel stage"
  ok = ok and colony.dig.set_column_state([Vector2i.ZERO],"pause") == 1
+ ok = ok and colony.dig.column_status(Vector2i.ZERO) == "Paused"
  ok = ok and not colony.mining.designations.has(head) and not colony.mining.designations.has(next)
  colony.dig.set_column_state([Vector2i.ZERO],"high")
  var copy := Colony.new()
@@ -243,6 +246,10 @@ func _check_tunnel_controls() -> bool:
  copy.dig.terrain = world
  copy.dig.restore(colony.dig.snapshot())
  ok = ok and copy.dig.paused_columns.has(Vector2i.ZERO) and copy.dig.priority_columns.has(Vector2i.ZERO)
+ ok = ok and copy.dig.column_status(Vector2i.ZERO) == "Paused"
+ var before := copy.dig.snapshot()
+ copy.dig.column_status(Vector2i(1,0))
+ ok = ok and before == copy.dig.snapshot()
  copy.dig.set_column_state([Vector2i.ZERO],"resume")
  ok = ok and copy.mining.designations.has(head) and not copy.mining.designations.has(next)
  copy.mining.cancel(head)

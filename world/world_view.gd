@@ -1445,9 +1445,10 @@ func _clear_move_group() -> void:
 	move_group_ids.clear()
 
 func _move_ids() -> Array[int]:
-	if not move_group_enabled:
-		return [controlled_worker_id] if _controlled_worker() != null else []
 	var live: Array[int] = []
+	if not move_group_enabled:
+		if _controlled_worker() != null: live.append(controlled_worker_id)
+		return live
 	for c in colony.colonists:
 		if c.health > 0.0 and c.id in move_group_ids: live.append(c.id)
 	return live
@@ -1459,7 +1460,8 @@ func _toggle_move_group() -> void:
 		status.text = "Single colonist control"
 	else:
 		move_group_enabled = true
-		move_group_ids = [controlled_worker_id]
+		move_group_ids.clear()
+		move_group_ids.append(controlled_worker_id)
 		last_inspected_worker = -1
 		status.text = "Group ON: tap colonists to add/remove, then tap ground"
 	_refresh_move_controls()
@@ -1610,7 +1612,14 @@ func update_info() -> void:
 		_refresh_storage_dialog()
 	_refresh_management()
 	if action_mode == "Move colonist" and _controlled_worker() == null:
-		select_action("Pan")
+		var live := _move_ids()
+		if move_group_enabled and not live.is_empty():
+			controlled_worker_id = live[0]
+			move_group_ids = live
+			for i in colony.colonists.size():
+				if colony.colonists[i].id == controlled_worker_id: selected_index = i; break
+			_refresh_worker_buttons()
+		else: select_action("Pan")
 	_refresh_move_controls()
 	if selection_stage == 2 and area_confirm != null: _update_action_buttons()
 	if info == null: return

@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## P0 continuation — 2026-12-02
+
+Verified 0dc0fce via [gameplay 46852956396](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956396) and [Godot 46852956364](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956364): temporary access scaffold, moving-blocker detour and worker position persistence regressions PASS. Group movement and excavation work-state diagnostics implemented in subsequent source; runtime validation pending. Group scope max six workers, nine same-level destination candidates per worker, existing safety/cargo checks and partial success feedback. No strict priority preemption or general rescue. Next: validate group controls, improve cutaway and underground access reliability, then storage/progression according to owner sequence. Device acceptance NOT RUN.
+
 ## Independent CI reconciliation — 2026-12-02
 
 Audit HEAD `a55e273`; repository checkpoint identifies runtime baseline `670104a`. GitHub Actions job/step results independently confirm [gameplay 46802414520](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46802414520), [full Godot 46802414521](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46802414521) and [Android export 46804042467](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46804042467) succeeded. Full validation includes mining safety, world persistence, colony AI, scene/render smoke, asset libraries, tree batching and CL1 animation. Android preflight, export, APK identity verification and artifact upload succeeded; physical offline, touch and FPS acceptance remains NOT RUN. These results supersede older failure/APK references below as the current automated baseline, not as proof of current-head or device acceptance.
