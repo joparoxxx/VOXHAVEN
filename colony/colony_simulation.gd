@@ -472,6 +472,26 @@ func work_target(worker_id: int) -> Variant:
 		if assignments.has(worker_id): return assignments[worker_id]
 	return null
 
+# One duration calculation serves the real simulation and read-only profile.
+func current_work_duration(c: Colonist) -> float:
+	if terrain == null: return 0.0
+	var bonus := beacon.work_multiplier(c.position)
+	if mining.has_assignment(c.id):
+		var target: Vector3i = mining.assignments[c.id]
+		return Tools.mining_duration(c.effective_tool(),terrain.block_at(target),BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()*bonus
+	if woodcut.has_assignment(c.id): return c.tool_duration("chop",WOODCUT_DURATION)*bonus
+	if builder.has_assignment(c.id):
+		var p: Vector3i = builder.assignments[c.id]
+		var is_wood: bool = builder.is_wood_job(int(builder.orders.get(p,World.Block.AIR)))
+		return c.tool_duration("build",WOOD_BUILD_DURATION if is_wood else MINING_DURATION)*bonus
+	return 0.0
+
+func worker_progress(c: Colonist) -> float:
+	if c.health <= 0.0 or not c.route.is_empty() or c.activity not in ["Mining","Chopping","Building"]: return -1.0
+	var duration := current_work_duration(c)
+	if duration <= 0.0: return -1.0
+	return clampf(c.work_progress/duration,0.0,1.0)
+
 func worker_status(c: Colonist) -> String:
 	if c.health <= 0.0: return "Unavailable"
 	if manual_moves.has(c.id): return "Moving to "+str(manual_moves[c.id])
@@ -618,8 +638,7 @@ func execute(c: Colonist) -> void:
 		c.activity = "Mining"
 		c.work_progress += STEP
 		var target: Vector3i = mining.assignments[c.id]
-		var block := terrain.block_at(target)
-		var break_duration := Tools.mining_duration(c.effective_tool(),block,BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()*beacon.work_multiplier(c.position)
+		var break_duration := current_work_duration(c)
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
@@ -633,7 +652,7 @@ func execute(c: Colonist) -> void:
 		var tree_target: Vector3i = woodcut.assignments[c.id]
 		c.activity = "Chopping"
 		c.work_progress += STEP
-		if c.work_progress < c.tool_duration("chop",WOODCUT_DURATION)*beacon.work_multiplier(c.position):
+		if c.work_progress < current_work_duration(c):
 			return
 		c.work_progress = 0.0
 		if woodcut.complete(c):
@@ -647,7 +666,7 @@ func execute(c: Colonist) -> void:
 		var is_wood: bool = builder.is_wood_job(int(builder.orders.get(build_pos,World.Block.AIR)))
 		if is_wood: c.work_progress = float(builder.wood_progress.get(build_pos,0.0))
 		c.work_progress += STEP
-		var duration := c.tool_duration("build",WOOD_BUILD_DURATION if is_wood else MINING_DURATION)*beacon.work_multiplier(c.position)
+		var duration := current_work_duration(c)
 		if is_wood: builder.wood_progress[build_pos] = c.work_progress
 		if c.work_progress < duration:
 			return
