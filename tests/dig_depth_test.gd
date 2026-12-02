@@ -276,7 +276,7 @@ func _check_real_stairs() -> bool:
  var last := Vector3i(9,49,0)
  var keys := Plan.columns(first,last,Plan.Shape.LINE)
  var plan := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,8)
- if not str(plan.get("issue","")).is_empty() or int(plan["blocks"]) != 52: return false
+ if not str(plan.get("issue","")).is_empty() or int(plan["blocks"]) != 26: return false
  if colony.dig.request_stairs(plan) != 10 or colony.dig.active.size() != 1: return false
  var events: Array[Vector3i] = []
  colony.mining.mined.connect(func(p: Vector3i,_block: int) -> void: events.append(p))
@@ -285,7 +285,7 @@ func _check_real_stairs() -> bool:
   colony.advance(Colony.STEP)
   safe = safe and Nav.standable(world,colony.colonists[0].position)
   if colony.dig.columns.is_empty(): break
- var ok := safe and events.size() == 52 and colony.dig.columns.is_empty()
+ var ok := safe and events.size() == 26 and colony.dig.columns.is_empty()
  for i in range(1,events.size()):
   ok = ok and events[i].x >= events[i-1].x
   if events[i].x == events[i-1].x: ok = ok and events[i].y == events[i-1].y-1
@@ -294,6 +294,8 @@ func _check_real_stairs() -> bool:
   var foot := Vector3i(i,49-mini(8,i+1)+1,0)
   ok = ok and Nav.can_step(world,previous,foot) and Nav.can_step(world,foot,previous)
   ok = ok and world.block_at(foot-Vector3i.UP) == World.Block.STONE
+  var roof := foot+Vector3i.UP*(3 if i < 8 else 2)
+  if roof.y <= 49: ok = ok and world.block_at(roof) == World.Block.STONE
   ok = ok and not colony.mining.respects_excavation_floor(foot-Vector3i.UP)
   previous = foot
  ok = ok and not Nav.route(world,entrance,previous).is_empty() and not Nav.route(world,previous,entrance).is_empty()

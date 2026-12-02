@@ -113,8 +113,8 @@ static func excavation(world: World,keys: Array[Vector2i],first: Vector3i,mode: 
 		blocks += solid
 	return {"bounds":bounds,"skipped":skipped,"blocks":blocks}
 
-# A descending access route is one ordered line. The floor is NEVER part
-# of the excavation. Each stage clears the previous tread before advancing.
+# A descending tunnel is one ordered line. Preserve the roof and floor;
+# clear only body and ascent headroom, not every block above the passage.
 static func _descending_plan(world: World,keys: Array[Vector2i],first: Vector3i,mode: int,depth: int) -> Dictionary:
 	var bounds := {}
 	var treads := {}
@@ -133,7 +133,10 @@ static func _descending_plan(world: World,keys: Array[Vector2i],first: Vector3i,
 			break
 		var step := mini(depth,i+1) if mode == MineMode.STAIR else mini(depth,1+floori(float(i)/2.0))
 		var bottom := first.y-step+1 # standing Y after excavation
-		var top := Dig.actual_surface(world,key.x,key.y)
+		# On ascent, Nav.can_step needs a third free voxel above the
+		# lower launch cell. Flat sections only need body headroom.
+		var previous_bottom := first.y+1 if i == 0 else int(treads[keys[i-1]])
+		var top := bottom+1+(1 if previous_bottom > bottom else 0)
 		var floor_cell := Vector3i(key.x,bottom-1,key.y)
 		if bottom < 1 or bottom >= World.HEIGHT-1 or top >= World.HEIGHT-1 or top-bottom+1 > Dig.MAX_DEPTH:
 			issue = "Stair exceeds safe excavation depth at "+str(key)
@@ -143,7 +146,7 @@ static func _descending_plan(world: World,keys: Array[Vector2i],first: Vector3i,
 			break
 		var count := 0
 		# Water and furniture cannot be cleared by ordinary terrain mining.
-		for y in range(bottom,maxi(top,bottom+1)+1):
+		for y in range(bottom,top+1):
 			var p := Vector3i(key.x,y,key.y)
 			var block := world.block_at(p)
 			if block == World.Block.WATER or world.furniture_blocks(p) or world.furniture_support(p):

@@ -391,7 +391,7 @@ func _check_terrain_modes() -> void:
 	var tunnel := Plan.excavation(terrain,line,first,Plan.MineMode.TUNNEL,1)
 	_check(int(tunnel["blocks"]) == line.size()*2 and int(tunnel["bounds"][line[1]]["stage"]) == 1,"Tunnel has two-high staged columns")
 	var stairs := Plan.excavation(terrain,line,first,Plan.MineMode.STAIR,3)
-	_check(int(stairs["bounds"][line[0]]["bottom"]) == 49 and int(stairs["bounds"][line[2]]["bottom"]) == 47,"Stair mining descends to requested cap")
+	_check(int(stairs["bounds"][line[0]]["bottom"]) == 49 and int(stairs["bounds"][line[2]]["bottom"]) == 47 and int(stairs["bounds"][line[2]]["top"]) == 49,"Descending tunnel has bounded ascent headroom")
 	var ramp := Plan.excavation(terrain,line,first,Plan.MineMode.RAMP,3)
 	_check(int(ramp["bounds"][line[0]]["bottom"]) == 49 and int(ramp["bounds"][line[1]]["bottom"]) == 49 and int(ramp["bounds"][line[2]]["bottom"]) == 48,"Ramp uses two-cell treads")
 	var layer := Plan.excavation(terrain,line,first,Plan.MineMode.LAYER,1)

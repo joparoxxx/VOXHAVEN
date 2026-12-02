@@ -1634,7 +1634,7 @@ func _selection_status() -> void:
 						if not str(plan.get("issue","")).is_empty():
 							status.text = str(plan["issue"])
 							return
-						mode_hint = "%s • Entrance Y %d → floor Y %d" % ["Stair" if area_mine_mode == TerrainPlan.MineMode.STAIR else "Ramp",selection_first.y,selection_first.y-dig_depth]
+						mode_hint = "%s • Entrance Y %d → floor Y %d" % ["Descending tunnel" if area_mine_mode == TerrainPlan.MineMode.STAIR else "Descending ramp",selection_first.y,selection_first.y-dig_depth]
 					if area_mine_mode == TerrainPlan.MineMode.LEVEL: mode_hint = "Level to Y %d" % selection_first.y
 					elif area_mine_mode == TerrainPlan.MineMode.TUNNEL: mode_hint = "Tunnel 2 high at Y %d" % selection_first.y
 					elif area_mine_mode == TerrainPlan.MineMode.LAYER: mode_hint = "Layer Y %d" % selection_first.y
@@ -1773,7 +1773,7 @@ func _mine_selected() -> void:
 		if queued > 0:
 			clear_selection()
 			action_mode = "Pan"
-			status.text = "Stair/ramp queued: %d columns, %d blocks • entrance first" % [queued,int(plan["blocks"])]
+			status.text = "Descending tunnel queued: %d columns, %d blocks • entrance first" % [queued,int(plan["blocks"])]
 		else: status.text = "Stair unavailable; check the route"
 		return
 	var harvest := area_mine_mode not in [TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]
