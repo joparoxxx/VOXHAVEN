@@ -27,10 +27,28 @@ class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
 	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
+class MoveView extends "res://world/world_view.gd":
+	var tapped_index := -1
+	var pan_count := 0
+	var orbit_count := 0
+	var top_face := true
+	var profile_opened := false
+	func _worker_index_at(_screen: Vector2,_hit: Dictionary) -> int:
+		return tapped_index
+	func _ray_hit(screen: Vector2) -> Dictionary:
+		return {"position":Vector3(screen.x+0.5,50.0,screen.y+0.5),"normal":Vector3.UP if top_face else Vector3.RIGHT}
+	func pan_camera(_movement: Vector2) -> void:
+		pan_count += 1
+	func orbit_camera(_movement: Vector2) -> void:
+		orbit_count += 1
+	func _open_colonist_profile() -> void:
+		profile_opened = true
+
 class AreaView extends "res://world/world_view.gd":
 	func show_build_markers(_positions: Array) -> void: pass
 
 func _initialize() -> void:
+	_check_direct_worker_control()
 	_check_area_placement()
 	_check_terrain_modes()
 	_check_frontier_theme()
@@ -389,3 +407,83 @@ func _check_terrain_modes() -> void:
 		if vertex.y > 6.001: ceiling_ok = false
 		if is_equal_approx(vertex.y,6.0): cut_face = true
 	_check(ceiling_ok and cut_face and world.edits == before,"Underground cutaway exposes capped geometry without changing terrain")
+
+# Drive the actual tap dispatcher and movement API with a deterministic ray
+# fixture. Test gestures separately from renderer/physics-dependent picking.
+func _check_direct_worker_control() -> void:
+	var view := MoveView.new()
+	view.status = Label.new()
+	view.camera = Camera3D.new()
+	view.add_child(view.camera)
+	var terrain := FlatWorld.new()
+	for x in range(-2,9):
+		for z in range(-2,5): terrain.set_block(Vector3i(x,49,z),World.Block.STONE)
+	view.world = terrain
+	view.colony.initialize(Vector3i(0,50,0))
+	view.colony.terrain = terrain
+	view.colony.mining.terrain = terrain
+	view.colony.builder.terrain = terrain
+	view.colony.woodcut.terrain = terrain
+	view.colony.colonists[1].position = Vector3i(0,50,1)
+	view.colony.colonists[2].position = Vector3i(0,50,2)
+	_check(view.controlled_worker_id == -1 and view.action_mode == "Pan","Default profile index does not arm movement")
+	view.tapped_index = 1
+	view._tap_world(Vector2(0,1))
+	_check(view.controlled_worker_id == 2 and view.action_mode == "Move colonist","Tap live worker arms its movement")
+	view._tap_world(Vector2(0,1))
+	_check(view.profile_opened,"Double tap preserves profile access")
+	view.tapped_index = -1
+	view._tap_world(Vector2(4,1))
+	var target := Vector3i(4,50,1)
+	_check(view.colony.manual_moves.get(2) == target and not view.colony.manual_moves.has(1),"Ground tap routes only the selected worker")
+	_check(view.colony.colonists[1].position != target and view.action_mode == "Move colonist","Move order is a route, not teleport; selection remains")
+	view.top_face = false
+	view._tap_world(Vector2(5,1))
+	_check(view.colony.manual_moves.get(2) == target,"Side face cannot overwrite destination")
+	view.top_face = true
+	view._tap_world(Vector2(0,0))
+	_check(view.colony.manual_moves.get(2) == target,"Occupied destination cannot discard valid order")
+	var press := InputEventScreenTouch.new()
+	press.index = 0
+	press.pressed = true
+	press.position = Vector2(4,1)
+	view._unhandled_input(press)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(24,1)
+	drag.relative = Vector2(20,0)
+	view._unhandled_input(drag)
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.position = drag.position
+	view._unhandled_input(release)
+	_check(view.pan_count == 1 and view.colony.manual_moves.get(2) == target,"Drag pans without redirecting worker")
+	view._tap_world(Vector2(6,1))
+	_check(view.colony.manual_moves.get(2) == Vector3i(6,50,1),"Repeated ground tap redirects selected worker")
+	view.tapped_index = 0
+	view._tap_world(Vector2(0,0))
+	_check(view.controlled_worker_id == 1 and view.colony.manual_moves.has(2),"Switch worker without cancelling previous movement")
+	view.tapped_index = -1
+	view._tap_world(Vector2(4,0))
+	_check(view.colony.manual_moves.has(1) and view.colony.manual_moves.has(2),"Independent manual routes")
+	view._stop_selected_move()
+	_check(not view.colony.manual_moves.has(1) and view.colony.manual_moves.has(2),"Stop affects selected worker only")
+	view.select_action("Pan")
+	_check(view.controlled_worker_id == -1 and view.colony.manual_moves.has(2),"Deselect leaves accepted move intact")
+	view.tapped_index = 1
+	view._tap_world(Vector2(0,1))
+	view._on_camera_control_toggled(true)
+	_check(view.controlled_worker_id == -1 and view.camera_control_enabled and view.action_mode == "Pan","Camera pivot disarms move input")
+	view._tap_world(Vector2(3,2))
+	_check(view.colony.manual_moves.get(2) == Vector3i(6,50,1),"Pivot tap cannot issue a move")
+	view._on_camera_control_toggled(false)
+	view.tapped_index = 1
+	view._tap_world(Vector2(0,1))
+	view._on_profile_selected(2)
+	_check(view.controlled_worker_id == -1 and view.action_mode == "Pan","Browsing another profile disarms previous worker")
+	view.tapped_index = 2
+	view._tap_world(Vector2(0,2))
+	view.select_action("Select")
+	_check(view.controlled_worker_id == -1 and view.action_mode == "Select","Terrain selection disarms worker input")
+	view.status.free()
+	view.free()
