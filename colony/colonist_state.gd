@@ -39,6 +39,40 @@ const MAX_WORK_RADIUS := 32
 var work_zone_center := Vector2i.ZERO
 var work_zone_radius := 0 # zero = unrestricted; X/Z square, not movement barrier
 
+# Transient job-memory: remember failed destinations without locking an
+# order against other workers. A terrain edit invalidates old failures.
+const JOB_RETRY_SECONDS := 4.0
+const MAX_DEFERRED_JOBS := 8
+var work_clock := 0.0
+var deferred_work: Dictionary = {}
+var last_interrupted: Dictionary = {}
+
+func defer_work(kind: String, target: Vector3i, revision: int, reason: String) -> void:
+	var key := kind+":"+str(target)
+	deferred_work.erase(key)
+	if deferred_work.size() >= MAX_DEFERRED_JOBS: deferred_work.erase(deferred_work.keys()[0])
+	deferred_work[key] = {"until":work_clock+JOB_RETRY_SECONDS,"revision":revision}
+	last_interrupted = {"kind":kind,"target":target,"reason":reason}
+
+func can_retry_work(kind: String,target: Vector3i,revision: int) -> bool:
+	if deferred_work.is_empty(): return true
+	var key := kind+":"+str(target)
+	if not deferred_work.has(key): return true
+	var row: Dictionary = deferred_work[key]
+	if int(row["revision"]) != revision or work_clock >= float(row["until"]):
+		deferred_work.erase(key)
+		return true
+	return false
+
+func clear_interrupted_work() -> void:
+	deferred_work.clear()
+	last_interrupted.clear()
+
+func completed_work(kind: String,target: Vector3i) -> void:
+	deferred_work.erase(kind+":"+str(target))
+	if last_interrupted.get("kind") == kind and last_interrupted.get("target") == target: last_interrupted.clear()
+
+
 func allows_work_at(p: Vector3i) -> bool:
 	return work_zone_radius == 0 or (absi(p.x-work_zone_center.x) <= work_zone_radius and absi(p.z-work_zone_center.y) <= work_zone_radius)
 
@@ -110,6 +144,7 @@ func _init(identifier: int, label: String, spawn: Vector3i) -> void:
 
 func tick(seconds: float, recovery_grace: bool = false) -> void:
 	if health <= 0.0 or seconds <= 0.0: return
+	work_clock += seconds
 	hunger = minf(100.0,hunger+seconds*Balance.HUNGER_PER_SECOND)
 	thirst = minf(100.0,thirst+seconds*Balance.THIRST_PER_SECOND)
 	if not recovery_grace and (hunger >= 100.0 or thirst >= 100.0):
