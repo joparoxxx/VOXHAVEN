@@ -165,6 +165,12 @@ var simulation_speed := 1.0
 var session_mined := 0
 var session_built := 0
 var selected_index := 0
+var controlled_worker_id := -1 # explicit selection, independent of profile index
+var move_controls: HFlowContainer
+var move_label: Label
+var stop_move_button: Button
+var selected_worker_ring: MeshInstance3D
+var move_destination_ring: MeshInstance3D
 var worker_button: Button
 var colonist_profile: ColonistProfile
 var colony_management: ColonyManagement
@@ -535,6 +541,16 @@ func _ready() -> void:
 		update_selection_preview()
 		_selection_status())
 	selection_actions.add_child(area_material_selector)
+	move_label = Label.new()
+	move_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls.add_child(move_label)
+	move_controls = HFlowContainer.new()
+	controls.add_child(move_controls)
+	_add_hud_button(move_controls,"Profile","colonist",_open_colonist_profile)
+	stop_move_button = _add_hud_button(move_controls,"Stop move","cancel_order",_stop_selected_move)
+	_add_hud_button(move_controls,"Deselect","close",select_action.bind("Pan"))
+	move_label.hide()
+	move_controls.hide()
 	quick_bar = HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
@@ -1310,6 +1326,9 @@ func _on_camera_control_toggled(enabled: bool) -> void:
 	if enabled:
 		clear_build_preview()
 		clear_selection()
+		if action_mode == "Move colonist":
+			controlled_worker_id = -1
+			action_mode = "Pan"
 	# Camera ON reserves taps for setting the pivot; gestures work in both modes.
 	_reset_touch_gesture()
 	camera_control_enabled = enabled
@@ -1350,9 +1369,8 @@ func _on_profile_settings_changed(index: int) -> void:
 
 func _on_profile_move_requested(index: int) -> void:
 	if index < 0 or index >= colony.colonists.size(): return
-	_on_profile_selected(index)
+	if not _select_worker_for_move(index): return
 	colonist_profile.hide()
-	select_action("Move colonist")
 
 func _on_profile_job_changed(index: int) -> void:
 	_on_profile_selected(index)
@@ -1379,6 +1397,79 @@ func _on_profile_name_changed(index: int) -> void:
 	else:
 		colonist_profile.set_name_feedback("Name changed, but save failed. Try Save again.")
 		status.text = "Name changed; save failed"
+
+# Only a tap on a live worker or the explicit Profile move action arms a
+# movement command. The profile's default index never arms a command.
+func _controlled_worker():
+	for c in colony.colonists:
+		if c.id == controlled_worker_id and c.health > 0.0: return c
+	return null
+
+func _select_worker_for_move(index: int) -> bool:
+	if index < 0 or index >= colony.colonists.size(): return false
+	var c = colony.colonists[index]
+	if c.health <= 0.0: return false
+	_on_profile_selected(index)
+	controlled_worker_id = c.id
+	select_action("Move colonist")
+	return true
+
+func _stop_selected_move() -> void:
+	var c = _controlled_worker()
+	if c == null: return
+	if colony.cancel_move(c.id):
+		status.text = "%s stopped; autonomous jobs resume. Tap another destination." % c.display_name
+	_refresh_move_controls()
+	_sync_move_markers()
+
+func _refresh_move_controls() -> void:
+	var c = _controlled_worker()
+	var active := c != null and action_mode == "Move colonist" and not camera_control_enabled
+	if move_controls != null: move_controls.visible = active
+	if move_label != null:
+		move_label.visible = active
+		if active:
+			move_label.text = "%s • %s" % [c.display_name,colony.worker_status(c)]
+	if stop_move_button != null: stop_move_button.disabled = not active or not colony.manual_moves.has(controlled_worker_id)
+
+func _make_move_ring(color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.38
+	ring.outer_radius = 0.49
+	ring.rings = 24
+	ring.ring_segments = 6
+	node.mesh = ring
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	node.hide()
+	return node
+
+func _sync_move_markers() -> void:
+	var c = _controlled_worker()
+	var active := c != null and action_mode == "Move colonist" and not camera_control_enabled
+	if not active:
+		if is_instance_valid(selected_worker_ring): selected_worker_ring.hide()
+		if is_instance_valid(move_destination_ring): move_destination_ring.hide()
+		return
+	if not is_instance_valid(selected_worker_ring):
+		selected_worker_ring = _make_move_ring(Color("92d987"))
+	if not is_instance_valid(move_destination_ring):
+		move_destination_ring = _make_move_ring(Color("f4c56d"))
+	var view: Node3D = colonist_views.get(c.id)
+	selected_worker_ring.visible = is_instance_valid(view) and view.visible
+	if selected_worker_ring.visible:
+		selected_worker_ring.global_position = view.global_position+Vector3(0,0.08,0)
+	move_destination_ring.hide()
+	if colony.manual_moves.has(c.id):
+		var destination: Vector3i = colony.manual_moves[c.id]
+		if chunks.has(world.chunk_of(destination)) and (layer_y == World.HEIGHT-1 or destination.y <= layer_y+1):
+			move_destination_ring.position = Vector3(destination)+Vector3(0.5,0.08,0.5)
+			move_destination_ring.show()
 
 func _refresh_worker_buttons() -> void:
 	if colony.colonists.is_empty() or selected_index < 0:
@@ -1421,6 +1512,9 @@ func update_info() -> void:
 	if storage_dialog != null and storage_dialog.visible:
 		_refresh_storage_dialog()
 	_refresh_management()
+	if action_mode == "Move colonist" and _controlled_worker() == null:
+		select_action("Pan")
+	_refresh_move_controls()
 	if selection_stage == 2 and area_confirm != null: _update_action_buttons()
 	if info == null: return
 	info.text = ("DEBUG | " if debug_active else "") + "Pop %d  •  Wood %d  •  Stone %d  •  Food %d  •  Water %d" % [colony.colonists.size(),colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(World.Block.STONE),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER)]
@@ -1783,7 +1877,8 @@ func _update_action_buttons() -> void:
 	for intent in area_mode_buttons:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
 	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
-	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or action_mode != "Pan"
+	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or (action_mode != "Pan" and action_mode != "Move colonist")
+	_refresh_move_controls()
 	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready
 	if area_work_menu != null: area_work_menu.visible = area_ready
 	if selection_clear_button != null:
@@ -1796,6 +1891,8 @@ func _update_action_buttons() -> void:
 
 func select_action(action: String) -> void:
 	last_inspected_worker = -1
+	if action == "Move colonist" and _controlled_worker() == null: return
+	if action not in ["Move colonist","Save"]: controlled_worker_id = -1
 	# Mine/Select can return early while an area selection is pending.
 	if action not in ["Place","Cancel","Save"]: clear_build_preview()
 	if action == "Select" and action_mode == "Select" and not camera_control_enabled:
@@ -1856,7 +1953,7 @@ func select_action(action: String) -> void:
 	_update_action_buttons()
 	match action:
 		"Move colonist":
-			status.text = "Move %s: tap clear ground" % colony.colonists[selected_index].display_name
+			status.text = "Move %s: tap clear ground; tap another worker to switch." % _controlled_worker().display_name
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
 		"Select": status.text = "Tap first and second corners; then choose Mine or Place"
 		"Pan": status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
@@ -1906,6 +2003,12 @@ func pick_block(screen: Vector2) -> void:
 		_select_screen(screen)
 		return
 	var hit := _ray_hit(screen)
+	if action_mode == "Move colonist":
+		if _try_select_worker(screen,hit): return
+		last_inspected_worker = -1
+		if hit.is_empty():
+			status.text = "Tap walkable ground"
+			return
 	if action_mode == "Inspect" and _inspect_wildlife(screen,hit): return
 	if hit.is_empty():
 		return
@@ -1920,14 +2023,17 @@ func pick_block(screen: Vector2) -> void:
 	var p := Vector3i(point.floor())
 	match action_mode:
 		"Move colonist":
-			if hit.normal.y < 0.9 or selected_index < 0 or selected_index >= colony.colonists.size():
-				status.text = "Choose a walkable top face"
+			var selected = _controlled_worker()
+			if selected == null:
+				select_action("Pan")
 				return
-			var selected = colony.colonists[selected_index]
+			if hit.normal.y < 0.9 or (collider is StaticBody3D and collider.has_meta("furniture_anchor")):
+				status.text = "Choose a walkable terrain top face"
+				return
 			var issue: String = colony.request_move(selected.id,p+Vector3i.UP)
 			if issue.is_empty():
-				select_action("Pan")
-				status.text = "%s moving to %s" % [selected.display_name,str(p+Vector3i.UP)]
+				status.text = "%s moving to %s • Tap again to redirect" % [selected.display_name,str(p+Vector3i.UP)]
+				_refresh_move_controls()
 			else: status.text = issue
 		"Beacon":
 			var stand := p+Vector3i.UP
@@ -2556,6 +2662,7 @@ func _process(_delta: float) -> void:
 					view.position = Vector3(colonist.position)+Vector3(0.5,0,0.5)
 					view.jump_active = false
 				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
+	_sync_move_markers()
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and in_window(active_key):
@@ -2679,17 +2786,16 @@ func _tap_world(screen: Vector2) -> void:
 	else:
 		_inspect_idle(screen)
 
-# Idle taps are read-only. Use the same terrain occlusion limit as wildlife inspection.
-func _inspect_idle(screen: Vector2) -> void:
-	if camera == null: return
-	var hit := _ray_hit(screen)
+# Worker picking uses the visible rendered body, with terrain occlusion.
+func _worker_index_at(screen: Vector2, hit: Dictionary) -> int:
+	if camera == null: return -1
 	var origin := camera.project_ray_origin(screen)
 	var direction := camera.project_ray_normal(screen)
 	var best := origin.distance_to(Vector3(hit["position"])) if not hit.is_empty() else 200.0
 	var index := -1
 	for i in colony.colonists.size():
 		var c = colony.colonists[i]
-		if not colonist_views.has(c.id): continue
+		if c.health <= 0.0 or not colonist_views.has(c.id): continue
 		var view: Node3D = colonist_views[c.id]
 		if not view.visible: continue
 		var center := view.global_position + Vector3(0,0.9,0)
@@ -2697,19 +2803,27 @@ func _inspect_idle(screen: Vector2) -> void:
 		if distance > 0.0 and distance < best and (origin+direction*distance).distance_to(center) <= 0.65:
 			best = distance
 			index = i
-	if index >= 0:
-		selected_index = index
-		_refresh_worker_buttons()
-		var c = colony.colonists[index]
-		status.text = "%s | %s | %s • Tap again for profile" % [c.display_name,c.job_role,c.activity]
-		var now := Time.get_ticks_msec()
-		if last_inspected_worker == c.id and now-last_inspected_at <= 450:
-			last_inspected_worker = -1
-			_open_colonist_profile()
-		else:
-			last_inspected_worker = c.id
-			last_inspected_at = now
-		return
+	return index
+
+func _try_select_worker(screen: Vector2,hit: Dictionary) -> bool:
+	var index := _worker_index_at(screen,hit)
+	if index < 0 or index >= colony.colonists.size(): return false
+	var c = colony.colonists[index]
+	var now := Time.get_ticks_msec()
+	var open_profile := last_inspected_worker == c.id and now-last_inspected_at <= 450
+	if not _select_worker_for_move(index): return false
+	if open_profile:
+		last_inspected_worker = -1
+		_open_colonist_profile()
+	else:
+		last_inspected_worker = c.id
+		last_inspected_at = now
+	return true
+
+func _inspect_idle(screen: Vector2) -> void:
+	if camera == null: return
+	var hit := _ray_hit(screen)
+	if _try_select_worker(screen,hit): return
 	last_inspected_worker = -1
 	if _inspect_wildlife(screen,hit) or hit.is_empty(): return
 	var point: Vector3 = hit["position"]
