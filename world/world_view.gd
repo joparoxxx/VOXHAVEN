@@ -146,7 +146,7 @@ var graphics_dialog: ConfirmationDialog
 var graphics_choice: OptionButton
 var graphics_checks: Dictionary = {}
 var graphics_particles: SpinBox
-var visual_fx: Node3D
+var visual_fx: VisualFX
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -2598,7 +2598,13 @@ func edit_block(p: Vector3i, block: int) -> bool:
 func queue_chunk_rebuild(p: Vector3i) -> void:
 	revision += 1
 	var key := world.chunk_of(p)
-	for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+	# AO corner sampling crosses two chunk borders at an edited corner.
+	var offsets := [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
+	var lx := posmod(p.x,World.CHUNK_SIZE)
+	var lz := posmod(p.z,World.CHUNK_SIZE)
+	if lx in [0,World.CHUNK_SIZE-1] and lz in [0,World.CHUNK_SIZE-1]:
+		offsets.append(Vector2i(-1 if lx == 0 else 1,-1 if lz == 0 else 1))
+	for offset in offsets:
 		var affected: Vector2i = key+offset
 		if chunks.has(affected) and not pending.has(affected): pending.append(affected)
 
@@ -2921,6 +2927,7 @@ func _confirm_graphics() -> void:
 func _play_block_effect(p: Vector3i, block: int, placement: bool) -> void:
 	if not is_instance_valid(visual_fx) or layer_y != World.HEIGHT-1 or not chunks.has(world.chunk_of(p)): return
 	var tint: Color = Mesher.COLORS[block] if block > 0 and block < Mesher.COLORS.size() else Color("ac8055")
+	visual_fx.clear_crack(p)
 	visual_fx.burst(p,tint,placement)
 
 func _update_mining_cracks() -> void:
