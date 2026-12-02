@@ -9,9 +9,9 @@ Read docs/GAME_MASTER_PLAN.md before changing gameplay. The current humanoid col
 - Separate simulation, presentation and persistence. Bound planning, navigation and chunk workloads.
 - Target Android ARM64 and Compatibility rendering; profile before claiming performance.
 - Use development branches for gameplay. Do not merge or release without owner approval.
-- Owner CI policy: use [skip ci] for small incremental updates; batch Godot validation at major milestones or failed-run repairs. Record skipped checks as NOT RUN, not PASS. Do not manually dispatch validation for minor updates or build APKs without owner request.
+- Owner CI policy (2026-12-02): gameplay-only batches run Gameplay function tests ONLY, never full Godot validation. Visual-only batches use Visual validation. Full Godot validation is manual-only for explicitly requested or approved integrated checks. Use [skip ci] on small incremental commits; batch validation by relevant scope. Record skipped checks as NOT RUN, not PASS. No APK without owner request.
 - Run applicable tests under this CI policy and report actual outcomes; never hide errors or claim unverified builds.
-- Owner requests an independent gameplay-function test suite: add deterministic regressions for changed functions to `tests/` and register them in `tests/run_gameplay.sh` and the full Godot suite. Use the focused Gameplay function tests workflow for targeted batches, not an APK build. Retain existing full validation for major milestones; report exact results.
+- Owner requests an independent gameplay-function test suite: add deterministic regressions for changed functions to `tests/` and register them in `tests/run_gameplay.sh` and the full Godot suite. Use the focused Gameplay function tests workflow for targeted batches, not an APK build. Retain existing full suite for explicit integrated checks; registering gameplay tests there does not authorize running it. Report exact results.
 - Keep README and current documentation accurate. Preserve historical branches.
 
 ## Active owner priority — 2026-12-01

@@ -37,7 +37,7 @@ Repeat within the authorized task scope and available runtime:
 1. Read current state and select the highest-priority unfinished roadmap item whose dependencies are satisfied.
 2. Inspect affected code and assets; establish measurable acceptance criteria.
 3. Implement a complete, coherent change using existing architecture and conventions.
-4. Run relevant tests, lint, asset checks and build validation using discovered commands (see `.agents/skills/asset-validation/SKILL.md` for Godot commands and CI triggers).
+4. Run only scope-appropriate checks (see AGENTS.md and `.agents/skills/asset-validation/SKILL.md`). Gameplay-only changes run Gameplay function tests, never full Godot validation. Visual-only changes use Visual validation. Full Godot validation is manual-only for explicitly authorized integrated checks.
 5. Diagnose failures, repair root causes and rerun checks. Use bounded retries; change strategy when the same error repeats.
 6. Review the diff for regressions, accidental deletions, security issues and scope drift.
 7. Persist verified changes through available authorized repository tools. Use descriptive commits when appropriate.

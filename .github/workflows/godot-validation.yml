@@ -1,16 +1,7 @@
 name: Godot validation
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - game/colony-foundation
-    paths:
-      - 'world/**'
-      - 'colony/**'
-      - 'tests/**'
-      - 'assets/**'
-      - 'project.godot'
-      - '.github/workflows/godot-validation.yml'
+  # Owner policy: full integration is explicit, never an automatic gameplay push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

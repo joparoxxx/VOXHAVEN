@@ -20,7 +20,7 @@ GLB/glTF structure and external dependencies, finite transforms, bounds, scale, 
 
 ## CI and APK
 
-- Godot validation runs automatically only for `world/`, `colony/`, `tests/`, `assets/`, `project.godot` and its own workflow file. For changes only in `core/`, `scenes/`, `export_presets.cfg` or elsewhere, dispatch it manually.
+- Full Godot validation is workflow_dispatch only. Owner policy: gameplay-only changes run Gameplay function tests, visual-only changes run Visual validation. Do not dispatch the full suite for gameplay-only changes even at major milestones. Use explicit full integration checks only when authorized; keep every existing test in the full suite.
 - `Block Factory BL1` covers `tools/block_factory/`.
 - The Android APK workflow is manual (`workflow_dispatch`); it also runs on pushes that change its own file. Prefer manual dispatch to editing the file as a trigger.
 - A result counts only for the commit it ran on.

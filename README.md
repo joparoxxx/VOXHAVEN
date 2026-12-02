@@ -12,7 +12,7 @@ New World (Backup) → select integer seed, terrain (Balanced/Flatlands/Mountain
 
 ## Focused gameplay testing
 
-GitHub Actions → **Gameplay function tests** → Run workflow → choose `colonist-v2`, `terrain`, `economy`, `worldgen` or `all`. The test runner is `bash tests/run_gameplay.sh colonist-v2` (after project import with Godot 4.5.1; Linux with bash and timeout). Per-test logs and a Markdown PASS/FAIL summary are retained even if a case fails. This avoids APK exports and the asset/rendering smoke suite; focused tests still use the real Godot simulation and selected profile/controls regressions. Full Godot validation remains required for major milestones. Add a deterministic regression for each new gameplay behavior.
+GitHub Actions → **Gameplay function tests** → Run workflow → choose `colonist-v2`, `terrain`, `economy`, `worldgen` or `all`. The test runner is `bash tests/run_gameplay.sh colonist-v2` (after project import with Godot 4.5.1; Linux with bash and timeout). Per-test logs and a Markdown PASS/FAIL summary are retained even if a case fails. This avoids APK exports and the asset/rendering smoke suite; focused tests still use the real Godot simulation and selected profile/controls regressions. Full Godot validation is manual-only for explicitly approved integrated checks; gameplay-only batches run this gameplay workflow only. Visual-only batches run Visual validation. Add a deterministic regression for each new gameplay behavior.
 
 ## Temporary construction access and position persistence
 
