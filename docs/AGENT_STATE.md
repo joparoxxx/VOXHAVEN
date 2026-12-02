@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — Worldgen test runner repair
+- Integrated run 46779644417 on b667892: 31/32 PASS. World Generation V2 itself passed all assertions, as did all colonist/mining/building/legacy-save cases. The sole failure was tree_batching_test: it requires actual MultiMesh storage and rejects headless dummy rendering before testing. Route that test through xvfb and software OpenGL, matching existing full Godot CI. Keep assertions unchanged and rerun the complete suite. New validation pending; Android NOT RUN.
+
 ## 2026-12-02 — owner-approved World Generation V2 first integrated milestone
 - Prior gameplay all 23 suite 46776255439 PASS on b4eb5a5; latest visual 46776789748 PASS on 48defff. No physical Android measurement.
 - World V2 preserves legacy V1 algorithm and IDs; optional generator_version and generation_settings in save v1; unknown generator rejected. New worlds explicitly V2, old saves V1 by default; immutable meshing snapshot carries both fields. 16x16x64, same streaming policy, existing texture/mesh library; no new GLB.

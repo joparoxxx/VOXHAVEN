@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run gameplay logic only. Import project once before invoking this script.
+# Run gameplay/worldgen regressions. Import project before running.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 group="${1:-all}"
@@ -19,7 +19,12 @@ failed=0
 passed=0
 for test in "${tests[@]}"; do
   echo "::group::$test"
-  if timeout 180 "${GODOT_BIN:-godot}" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$logdir/$test.log"; then
+  command=(timeout 180 "${GODOT_BIN:-godot}" --headless --path . --script "res://tests/$test.gd")
+  # MultiMesh transforms and AABB round-trips need a real rendering backend.
+  if [[ "$test" == tree_batching_test ]]; then
+    command=(env LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a "${GODOT_BIN:-godot}" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$test.gd")
+  fi
+  if "${command[@]}" 2>&1 | tee "$logdir/$test.log"; then
     if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL' "$logdir/$test.log"; then result=FAIL; else result=PASS; fi
   else
     result=FAIL
