@@ -17,7 +17,7 @@ static func save(world: World, path: String, mining_jobs: Array = [], logistics_
 			designations.append([p.x,p.y,p.z])
 	var file := FileAccess.open(path + ".tmp",FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":furnishing_rows}))
+	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"generator_version":world.generator_version,"generation_settings":world.generation_settings,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":furnishing_rows}))
 	file.close()
 	return DirAccess.rename_absolute(path+".tmp",path) == OK
 
@@ -28,7 +28,12 @@ static func restore(path: String) -> World:
 	if not data is Dictionary: return null
 	if data.get("version") != VERSION or not data.get("edits") is Array: return null
 	if not data.get("seed") is float and not data.get("seed") is int: return null
-	var world := World.new(int(data.seed))
+	var generator = data.get("generator_version",World.GENERATOR_V1)
+	if not (generator is int or generator is float) or not is_finite(float(generator)) or float(generator) != floor(float(generator)) or int(generator) not in [World.GENERATOR_V1,World.GENERATOR_V2]: return null
+	var settings = data.get("generation_settings",{})
+	if not settings is Dictionary: return null
+	# Unknown generator revisions are never silently interpreted as V1.
+	var world := World.new(int(data.seed),int(generator),settings)
 	for row in data.edits:
 		if not row is Array or row.size()!=4: return null
 		for value in row:
