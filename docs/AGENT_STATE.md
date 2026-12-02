@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — Colonist V2 P0 route recovery and work feedback
+- Verified prior focused run 46773685303 on 78a2e16: 6/6 PASS, including move/repath/save zones, stock claims, delivery guard, movement, traffic and profile. Visual validation 46773543693 on 3cd9d84 PASS. Newest full Godot and Android export still 7eeab39; physical Android NOT RUN.
+- Implemented worker-local failed job memory (maximum 8 entries, 4 simulated seconds or terrain revision invalidation) for mining, building and timber routes, including autonomous discovery. On invalidated path/traffic/retreat timeout release claims and preserve pending designations, let another worker take the target, clear stale manual moves/passages. Timber retains the order when stand becomes invalid. No teleport, new resource cost, automatic scaffold or saved transient route state.
+- Added shared actual work-duration calculation, profile progress for mining/chopping/building, last interruption reason and amber blocked activity labels. Existing clips reused; distinct clips/impact sync/particles remain open.
+- Added regression to colonist_v2_gameplay_test.gd for real blocked building path, stock claim release, second worker taking order, terrain-edit retry, timeout/cap, progress and completed-memory clearing. New source awaits gameplay validation. Automatic scaffolding remains pending; preserve manual access and safety. Next after validation: skill XP/stats then equipment, survival/social and population. No APK or secrets.
+
 ## 2026-12-02 — focused gameplay import failure repair
 - Gameplay run 46769386205 failed at Import assets, before executing any gameplay case. Actual root errors in that revision: unsupported Vector3i.cross() in chunk_mesh.gd and PackedFloat32Array.min() in visual_only_test.gd. Concurrent visual-agent commits 0f54189 and aa4536c corrected these methods; verified current files use Vector3 cross conversion and explicit minimum loop. Visual run 46769541544 failed separately on VK_KHR_surface; visual workflow repair 3cd9d84 is already running (46773543693).
 - Gameplay retry commit 78a2e16 retains import logs in uploaded test evidence, strict error detection and 900-second import timeout. New run 46773685303 status: in_progress. Current-head gameplay and physical Android QA not confirmed. No APK requested; no new features in repair.
