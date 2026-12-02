@@ -119,7 +119,8 @@ func _update_ground(delta: float, center: Vector3, query: Callable) -> void:
 			var point: Variant = query.call(x,z,mode == 2)
 			if point is Vector3: ground_points.append(point)
 	ground_batch.visible = true
-	ground_batch.multimesh.mesh = ground_snow if mode == 2 else ground_rain
+	var wanted_mesh := ground_snow if mode == 2 else ground_rain
+	if ground_batch.multimesh.mesh != wanted_mesh: ground_batch.multimesh.mesh = wanted_mesh
 	if mode == 2: snow_cover = minf(1.0,snow_cover+delta*0.08)
 	var count := ground_points.size()
 	ground_batch.multimesh.visible_instance_count = count

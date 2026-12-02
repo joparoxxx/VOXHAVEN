@@ -41,7 +41,7 @@ void sky() {
         mp = floor(mp*220.0)/220.0;
         float moon = square_disc(mp,0.032)*(1.0-square_disc(mp-vec2(0.018,-0.009),0.027));
         col = mix(col,vec3(0.76,0.86,0.98),moon*night*(1.0-overcast*0.8));
-        // Clustered, stepped cloud silhouettes. Two bounded shader layers;
+        // Clustered, stepped cloud silhouettes. One bounded shader layer;
         // no transparent geometry over the colony or extra draw calls.
         if (cloud_enabled > 0.5) {
             vec2 cp = vec2(uv.x*28.0+cloud_phase,uv.y*18.0);

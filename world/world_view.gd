@@ -3433,7 +3433,11 @@ func _open_graphics_dialog() -> void:
 		graphics_weather = OptionButton.new()
 		for weather_name in AmbientWeather.NAMES: graphics_weather.add_item(weather_name)
 		rows.add_child(graphics_weather)
-		graphics_dialog.add_child(rows)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(328,minf(320.0,get_viewport().get_visible_rect().size.y*0.58))
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.add_child(rows)
+		graphics_dialog.add_child(scroll)
 		graphics_dialog.confirmed.connect(_confirm_graphics)
 		add_child(graphics_dialog)
 	graphics_choice.select(graphics_preset)

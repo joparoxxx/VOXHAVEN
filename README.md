@@ -70,6 +70,10 @@ New colonists receive three distinct names from an original 120-name offline poo
 
 Tap **Menu → Debug sandbox → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
 
+## V9 World atmosphere
+
+Original animated voxel sky backdrop with sun, moon, stars and stepped clouds. High/Custom fog includes dawn mist; Custom supports Clear/Rain/Snow/Storm with bounded local splash/snow cover and opt-in gentle lightning. Weather is cosmetic only; no persistent snow or thunder audio. See [visual QA](docs/VISUAL_QA.md). Automated and Android acceptance pending for this batch.
+
 ## Visual polish and graphics quality
 
 Menu → **Graphics settings** offers Low, Medium (default), High and Custom with optional close-up relief, sun shadows, vegetation wind, shoreline foam, fog, bounded debris, and visual-only clear/rain/snow preview. Lighting uses warm dawn/dusk and day/night color changes. Mining cracks read actual work progress; successful block break/place and tree chop trigger capped visual debris, without extra collision or changes to mining/placement rules. User settings are separate from saved colony data. Expanded [Visual validation](docs/VISUAL_QA.md) covers isolated effects, screenshot comparisons, existing assets and frozen-world screenshots; prior run 46773543693 PASS, expanded run 46776789748 pending result at checkpoint. Android testing NOT RUN.

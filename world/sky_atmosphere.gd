@@ -43,7 +43,6 @@ func apply(env: Environment, hour: float, daylight: float, options: Dictionary, 
 	var colors := palette(hour,daylight,mode)
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
-	env.reflected_light_source = Environment.REFLECTED_SOURCE_DISABLED
 	material.set_shader_parameter("zenith",colors["top"])
 	material.set_shader_parameter("horizon",colors["horizon"])
 	material.set_shader_parameter("day",daylight)
@@ -58,7 +57,7 @@ func tick(delta: float, options: Dictionary, full_view: bool) -> void:
 		flash = 0.0
 		storm_time = 0.0
 		return
-	phase = fposmod(phase+maxf(0.0,delta)*0.48,4000.0)
+	if bool(options.get("clouds",true)): phase = fposmod(phase+maxf(0.0,delta)*0.48,4000.0)
 	var storm := int(options.get("weather",0)) == 3 and bool(options.get("lightning",false))
 	if storm:
 		storm_time = fposmod(storm_time+maxf(0.0,delta),14.0)

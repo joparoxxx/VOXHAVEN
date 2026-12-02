@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — V9 atmosphere
+- Prior expanded visual run 46776789748 PASS. Original atmosphere implementation fe47d3f: sky shader (screen-space background, stepped animated clouds, square sun/moon/stars), weather palette, dawn mist, optional low-intensity storm lightning, capped ground splash and growing snow patches. Graphics custom options and scrollable dialog; only loaded exposed voxels sampled; no GLBs, new block IDs, terrain/save edits or simulation weather. Lightning default off, no thunder audio. Dedicated atmosphere renderer fixture added. Latest visual CI pending; Android profiling and screenshot art review NOT RUN.
+
+
 ## 2026-12-02 — Equipment progression and V3 ore generation
 - Prior colonist progression b0937fd gameplay [46877357713](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46877357713) FAILED on GDScript reserved identifier trait at colonist_state.gd:60. Renamed to trait_slot in 82a6276. Combined regression still pending, not PASS.
 - Added stable tool IDs 13–24: Iron, Gold, Diamond, Heavensteel pickaxe/axe/mallet. Two processed materials each, durability 420/80/800/1600 and duration factors .65/.40/.55/.45. Gold optional fastest, low durability; advanced ore gate Copper+ for iron, Iron/Diamond/Heavensteel for diamond, Diamond/Heavensteel for Heavensteel. Legacy ore behavior retained. Existing paid equipment transaction, wear, salvage and auto replacement generalized; new profile options and stable asset IDs. Existing visual placeholders retained.
