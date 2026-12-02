@@ -202,6 +202,10 @@ var pinch_reference_zoom := 32.0
 var center_chunk := Vector2i(999999,999999)
 
 func _ready() -> void:
+	# The visual CI world fixture loads no saved game and advances no simulation.
+	if "--visual-static" in OS.get_cmdline_user_args() and "--world-smoke" in OS.get_cmdline_user_args():
+		simulation_speed = 0.0
+		zoom = 16.0
 	_load_camera_settings()
 	var restored_ok := false
 	if not "--world-smoke" in OS.get_cmdline_user_args() and FileAccess.file_exists(SAVE_PATH):
