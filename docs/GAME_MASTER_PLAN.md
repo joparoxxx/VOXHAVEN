@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Owner-approved World Generation V2 — 2026-12-02
+
+Keep existing saves and mining/construction contracts intact. Preserve 16×16×64 and static water while improving generation in order: generator revision persistence → safe starter layout → macro terrain profiles and biome transitions → lowland channels and caves/veins → deterministic biome vegetation → configurable seeds/presets and preview → bounded data caching and regression suite. First integrated source batch covers these foundations; see AGENT_STATE. New ore types require full append-only registry, tools, crafting/economy and texture integration; no unsupported drops or new GLB. Broader ecology, connected hydrology, additional cave features, vertical sections/LOD and Android acceptance remain pending. Gameplay all 23 run 46776255439 and visual 46776789748 PASS before new world changes; new validation pending.
+
 ## Owner-approved Colonist Development V2 — 2026-12-02
 
 Maintain mining/construction acceptance and extend colonists in order: P0 movement/repath/anti-stuck → bounded role job choice → manual movement and work zones → work presentation/feedback. Then P1 stats/skill XP, equipment gameplay (models delegated), individual schedules/housing/medical and personality/relationships; P2 recruitment/population cap and measured Android optimization. Do not expand population before reliability and device profiling. Local deterministic AI only. Baseline 7eeab39: Godot 46761899183 and Android export 46763363511 PASS; physical QA NOT RUN. First P0 slice verified by focused Gameplay function tests 46773685303 (6/6 PASS on 78a2e16); Visual validation 46773543693 PASS. Next P0 slice: worker-local route-failure cooldown/retry memory and real work progress implemented, awaiting focused combined gameplay validation. Automatic scaffolding, distinct clips and later systems remain open; physical QA NOT RUN.
