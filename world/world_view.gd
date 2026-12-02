@@ -241,7 +241,7 @@ func _ready() -> void:
 			_save_load_invalid = true
 			push_warning("VOXHAVEN: world save could not be loaded; New World (Backup) preserves it.")
 	if not restored_ok and not "--world-smoke" in OS.get_cmdline_user_args():
-		world = World.new(123,World.GENERATOR_V2)
+		world = World.new(123,World.GENERATOR_V3)
 	var spawn := world.find_spawn()
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
 	home_focus = focus
@@ -972,10 +972,14 @@ func _management_command(command: String) -> void:
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"craft_site": select_action("Workshop")
 		"beacon_site": select_action("Beacon")
-		"craft_planks", "craft_stone", "craft_copper":
+		"craft_planks", "craft_stone", "craft_copper", "craft_iron", "craft_gold", "craft_diamond", "craft_heavensteel":
 			var recipe := Recipes.SAW_PLANKS
 			if command == "craft_stone": recipe = Recipes.DRESS_STONE
 			elif command == "craft_copper": recipe = Recipes.SMELT_COPPER
+			elif command == "craft_iron": recipe = Recipes.SMELT_IRON
+			elif command == "craft_gold": recipe = Recipes.SMELT_GOLD
+			elif command == "craft_diamond": recipe = Recipes.CUT_DIAMOND
+			elif command == "craft_heavensteel": recipe = Recipes.REFINE_HEAVENSTEEL
 			status.text = "Craft order queued" if colony.craft.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
 		"craft_repeat":
 			colony.craft.repeat = not colony.craft.repeat
@@ -1048,7 +1052,7 @@ func _refresh_management() -> void:
 			result += "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
 			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
-			for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
+			for item in ResourceTypes.ITEMS:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
@@ -1148,7 +1152,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter = OptionButton.new()
 	storage_filter.custom_minimum_size.y = 48
 	storage_filter.add_item("All resources",0)
-	for item in [1,2,3,4,5,6,7,8,9,ResourceTypes.WOOD,ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER,ResourceTypes.PLANKS,ResourceTypes.DRESSED_STONE,ResourceTypes.COPPER_INGOT]:
+	for item in ResourceTypes.ITEMS:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
 	body.add_child(storage_filter)
 	storage_filter.item_selected.connect(_set_storage_filter)
@@ -1852,7 +1856,7 @@ func _new_world_with_backup() -> void:
 	if config.is_empty():
 		status.text = "Invalid seed; original world unchanged"
 		return
-	var fresh := World.new(int(config["seed"]),World.GENERATOR_V2,config["settings"])
+	var fresh := World.new(int(config["seed"]),World.GENERATOR_V3,config["settings"])
 	# Stage the replacement before archiving. Never drop the previous world
 	# if staging fails, and keep the archive if activation fails.
 	var staged := SAVE_PATH+".new"

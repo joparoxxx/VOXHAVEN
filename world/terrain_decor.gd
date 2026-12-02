@@ -16,7 +16,7 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 			var biome := world.biome_at(gx,gz)
 			var density := 0.45
 			var starter := false
-			if world.generator_version == World.GENERATOR_V2:
+			if world.generator_version >= World.GENERATOR_V2:
 				# Preserve the same 4x4 resource grid so tree-protection and
 				# harvesting continue using identical world-space coordinates.
 				if maxi(absi(gx),absi(gz)) <= 8: continue
@@ -36,7 +36,7 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 			if not starter and rng.randf() > density: continue
 			var p := Vector3i(gx,world.surface_at(gx,gz),gz)
 			var ground := world.block_at(p)
-			var allowed := ground == World.Block.GRASS or (world.generator_version == World.GENERATOR_V2 and ((biome == World.Biome.FROZEN and ground == World.Block.SNOW) or (biome == World.Biome.DESERT and ground == World.Block.SAND)))
+			var allowed := ground == World.Block.GRASS or (world.generator_version >= World.GENERATOR_V2 and ((biome == World.Biome.FROZEN and ground == World.Block.SNOW) or (biome == World.Biome.DESERT and ground == World.Block.SAND)))
 			if allowed and world.block_at(p+Vector3i.UP)==World.Block.AIR and not harvested.has(p+Vector3i.UP):
 				result.append(p+Vector3i.UP)
 	return result
@@ -47,7 +47,7 @@ const FOREST_SPECIES = [0,1,2,3,6,8]
 
 static func tree_visual_index(p: Vector3i,world: World = null) -> int:
 	var pool: Array = FOREST_SPECIES
-	if world != null and world.generator_version == World.GENERATOR_V2:
+	if world != null and world.generator_version >= World.GENERATOR_V2:
 		match world.biome_at(p.x,p.z):
 			World.Biome.FROZEN: pool = [2]
 			World.Biome.JUNGLE: pool = [4,9]

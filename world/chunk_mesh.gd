@@ -3,7 +3,7 @@ const World = preload("res://world/voxel_world.gd")
 const Atlas = preload("res://world/terrain_atlas.gd")
 const Relief = preload("res://world/terrain_relief.gd")
 const DIRS = [Vector3i(1,0,0),Vector3i(-1,0,0),Vector3i(0,1,0),Vector3i(0,-1,0),Vector3i(0,0,1),Vector3i(0,0,-1)]
-const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"),Color("d6bf83"),Color("e4eef4"),Color("45434b"),Color("b77950"),Color("a9b8c2"),Color("d8ad42"),Color("4e8299"),Color("9b7141")]
+const COLORS = [Color.TRANSPARENT,Color("638b42"),Color("79563b"),Color("85858a"),Color("d6bf83"),Color("e4eef4"),Color("45434b"),Color("b77950"),Color("a9b8c2"),Color("d8ad42"),Color("4e8299"),Color("9b7141"),Color("9c9a93"),Color("77cddd"),Color("8871b5")]
 # Original atlas supplies final material colors; no extra tint.
 
 # Alpha water is visual-only: never included in terrain collision meshes.

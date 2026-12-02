@@ -111,7 +111,7 @@ func restore_progression(data: Variant) -> void:
 	var maintain = data.get("auto_maintain",true)
 	if maintain is bool: auto_maintain = maintain
 	var preferred = data.get("preferred_tool",preferred_tool)
-	if (preferred is int or preferred is float) and is_finite(float(preferred)) and floor(float(preferred)) == float(preferred) and float(preferred) >= Tools.AUTO and float(preferred) <= Tools.STONE_MALLET and Tools.valid(int(preferred)):
+	if (preferred is int or preferred is float) and is_finite(float(preferred)) and floor(float(preferred)) == float(preferred) and float(preferred) >= Tools.AUTO and float(preferred) <= Tools.HEAVENSTEEL_MALLET and Tools.valid(int(preferred)):
 		preferred_tool = int(preferred)
 	if Tools.material(preferred_tool) != 0 and Tools.base_tool(preferred_tool) != Tools.base_tool(effective_tool()): preferred_tool = Tools.AUTO
 

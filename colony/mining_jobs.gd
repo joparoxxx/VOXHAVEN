@@ -1,6 +1,7 @@
 extends RefCounted
 ## Offline mining designations, exclusive colonist reservations and unhauled drops.
 const World = preload("res://world/voxel_world.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Decor = preload("res://world/terrain_decor.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
@@ -274,10 +275,10 @@ func reserve(c: Colonist) -> bool:
   if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
    cancel(p)
    continue
-  var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
+  var is_ore: bool = Tools.is_ore(terrain.block_at(p))
   if (c.job_role == "Miner" and not is_ore) or (c.job_role == "Builder" and is_ore):
    continue
-  if not c.can_work("ore" if is_ore else "dig"):
+  if not Tools.can_mine_block(c.effective_tool(),terrain.block_at(p)):
    continue
   # Keep saved/pending jobs, but do not reserve them while occupied.
   if is_protected(p):
@@ -342,8 +343,8 @@ func complete(c: Colonist) -> bool:
  if not designations.has(p) or c.position != work_positions[c.id] or not Nav.standable(terrain, c.position):
   release(c.id)
   return false
- var is_ore: bool = terrain.block_at(p) in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
- if not c.can_work("ore" if is_ore else "dig"):
+ var is_ore: bool = Tools.is_ore(terrain.block_at(p))
+ if not Tools.can_mine_block(c.effective_tool(),terrain.block_at(p)):
   release(c.id)
   return false
  if terrain.furniture.has(p):

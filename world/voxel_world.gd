@@ -4,10 +4,11 @@ const CHUNK_SIZE := 16
 const HEIGHT := 64
 const WATER_LEVEL := 22
 # WATER is appended, never inserted, to preserve persisted block identifiers.
-enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD, WATER, OAK_PLANK }
+enum Block { AIR, GRASS, DIRT, STONE, SAND, SNOW, DARK_STONE, COPPER, SILVER, GOLD, WATER, OAK_PLANK, IRON_ORE, DIAMOND_ORE, HEAVENSTEEL_ORE }
 enum Biome { GRASSLAND, FOREST, DESERT, FROZEN, MOUNTAIN, VOLCANIC, JUNGLE, SWAMP, AUTUMN }
 const GENERATOR_V1 := 1
 const GENERATOR_V2 := 2
+const GENERATOR_V3 := 3
 const START_HEIGHT := 26
 const TERRAIN_NAMES := ["Balanced","Flatlands","Mountainous","Islands","Continental"]
 const ABUNDANCE_NAMES := ["Low","Normal","High"]
@@ -39,13 +40,13 @@ var edit_revision := 0
 func _init(seed_value: int = 1, generator: int = GENERATOR_V1, settings: Dictionary = {}) -> void:
 	world_seed = seed_value
 	generator_version = generator
-	generation_settings = normalized_settings(settings) if generator == GENERATOR_V2 else {}
+	generation_settings = normalized_settings(settings) if generator >= GENERATOR_V2 else {}
 	var fields := [elevation, climate, moisture, caves, ore]
 	var frequencies := [0.018, 0.006, 0.008, 0.065, 0.12]
 	for i in fields.size():
 		fields[i].seed = world_seed + i * 7919
 		fields[i].frequency = frequencies[i]
-	if generator_version == GENERATOR_V2:
+	if generator_version >= GENERATOR_V2:
 		var extra := [macro,ridges,rivers,caverns]
 		var rates := [0.0035,0.009,0.008,0.036]
 		for i in extra.size():
@@ -119,10 +120,10 @@ func _profile(x: int,z: int) -> Vector4i:
 	return profile
 
 func water_level_at(x: int,z: int) -> int:
-	return _profile(x,z).z if generator_version == GENERATOR_V2 else WATER_LEVEL
+	return _profile(x,z).z if generator_version >= GENERATOR_V2 else WATER_LEVEL
 
 func is_foundation(p: Vector3i) -> bool:
-	return generator_version == GENERATOR_V2 and p.y == 0
+	return generator_version >= GENERATOR_V2 and p.y == 0
 
 # Reuse existing block IDs: shore sand, thicker soils, rock outcrops,
 # independent clustered ore fields and two cave scales. New ore types
@@ -150,13 +151,18 @@ func _block_v2(p: Vector3i,column: Vector4i) -> int:
 		var room := caverns.get_noise_3d(p.x,p.y,p.z)
 		if (absf(tube) < 0.075 and room > 0.18) or room > 0.48: return Block.AIR
 	var abundance := float(int(generation_settings["ore"])-1)*0.055
+	# V3 only: keep every V1/V2 generated voxel unchanged.
+	if generator_version == GENERATOR_V3:
+		if p.y <= 5 and ore.get_noise_3d(p.x+307,p.y+91,p.z-263) > 0.62-abundance: return Block.HEAVENSTEEL_ORE
+		if p.y <= 11 and ore.get_noise_3d(p.x-191,p.y+113,p.z+227) > 0.51-abundance: return Block.DIAMOND_ORE
+		if p.y <= 23 and ore.get_noise_3d(p.x+89,p.y-67,p.z+143) > 0.38-abundance: return Block.IRON_ORE
 	if p.y < 10 and ore.get_noise_3d(p.x+139,p.y,p.z-83) > 0.53-abundance: return Block.GOLD
 	if p.y < 18 and ore.get_noise_3d(p.x-71,p.y+47,p.z+101) > 0.43-abundance: return Block.SILVER
 	if ore.get_noise_3d(p.x,p.y,p.z) > 0.34-abundance: return Block.COPPER
 	return Block.DARK_STONE if p.y < 8 or biome == Biome.VOLCANIC else Block.STONE
 
 func biome_at(x: int, z: int) -> int:
-	if generator_version == GENERATOR_V2: return _profile(x,z).y
+	if generator_version >= GENERATOR_V2: return _profile(x,z).y
 	var t := climate.get_noise_2d(x, z)
 	var m := moisture.get_noise_2d(x, z)
 	if t < -0.3: return Biome.FROZEN
@@ -165,13 +171,13 @@ func biome_at(x: int, z: int) -> int:
 	return Biome.FOREST if m > 0.12 else Biome.GRASSLAND
 
 func surface_at(x: int, z: int) -> int:
-	if generator_version == GENERATOR_V2: return _profile(x,z).x
+	if generator_version >= GENERATOR_V2: return _profile(x,z).x
 	return clampi(24 + roundi(elevation.get_noise_2d(x, z) * 18), 4, HEIGHT - 2)
 
 func block_at(p: Vector3i) -> int:
 	if p.y < 0 or p.y >= HEIGHT: return Block.AIR
 	if edits.has(p): return edits[p]
-	if generator_version == GENERATOR_V2: return _block_v2(p,_profile(p.x,p.z))
+	if generator_version >= GENERATOR_V2: return _block_v2(p,_profile(p.x,p.z))
 	var h := surface_at(p.x, p.z)
 	if p.y > h: return Block.WATER if p.y <= WATER_LEVEL else Block.AIR
 	var biome := biome_at(p.x, p.z)
@@ -253,7 +259,7 @@ func remove_furniture(p: Vector3i) -> bool:
 	return true
 
 func set_block(p: Vector3i, block: int) -> bool:
-	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.OAK_PLANK: return false
+	if p.y < 0 or p.y >= HEIGHT or block < 0 or block > Block.HEAVENSTEEL_ORE: return false
 	if is_foundation(p): return false
 	if block != Block.AIR and furniture_cells.has(p): return false
 	if block == Block.AIR and furniture_support(p): return false
@@ -269,7 +275,7 @@ func chunk_of(p: Vector3i) -> Vector2i:
 ## per x/z column instead of recalculating five noise fields for every air
 ## cell. Chunks remain 16x16xHEIGHT, with identical edits and geology.
 func generate_chunk(chunk: Vector2i) -> PackedByteArray:
-	if generator_version == GENERATOR_V2: return _generate_chunk_v2(chunk)
+	if generator_version >= GENERATOR_V2: return _generate_chunk_v2(chunk)
 	var data := PackedByteArray()
 	data.resize(CHUNK_SIZE * CHUNK_SIZE * HEIGHT)
 	var column_heights := PackedInt32Array()
@@ -340,7 +346,7 @@ func _generate_chunk_v2(chunk: Vector2i) -> PackedByteArray:
 
 ## Prefer flat grassland or forest with solid ground and headroom.
 func find_spawn() -> Vector3i:
-	if generator_version == GENERATOR_V2:
+	if generator_version >= GENERATOR_V2:
 		# Fresh worlds have a flat, dry origin; edited worlds get a bounded
 		# safe surface search rather than an unchecked underwater fallback.
 		for radius in range(0,65,2):

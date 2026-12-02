@@ -29,7 +29,7 @@ static func restore(path: String) -> World:
 	if data.get("version") != VERSION or not data.get("edits") is Array: return null
 	if not data.get("seed") is float and not data.get("seed") is int: return null
 	var generator = data.get("generator_version",World.GENERATOR_V1)
-	if not (generator is int or generator is float) or not is_finite(float(generator)) or float(generator) != floor(float(generator)) or int(generator) not in [World.GENERATOR_V1,World.GENERATOR_V2]: return null
+	if not (generator is int or generator is float) or not is_finite(float(generator)) or float(generator) != floor(float(generator)) or int(generator) not in [World.GENERATOR_V1,World.GENERATOR_V2,World.GENERATOR_V3]: return null
 	var settings = data.get("generation_settings",{})
 	if not settings is Dictionary: return null
 	# Unknown generator revisions are never silently interpreted as V1.

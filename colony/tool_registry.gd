@@ -17,6 +17,22 @@ const WOOD_MALLET := 9
 const STONE_PICKAXE := 10
 const STONE_AXE := 11
 const STONE_MALLET := 12
+const IRON_PICKAXE := 13
+const IRON_AXE := 14
+const IRON_MALLET := 15
+const GOLD_PICKAXE := 16
+const GOLD_AXE := 17
+const GOLD_MALLET := 18
+const DIAMOND_PICKAXE := 19
+const DIAMOND_AXE := 20
+const DIAMOND_MALLET := 21
+const HEAVENSTEEL_PICKAXE := 22
+const HEAVENSTEEL_AXE := 23
+const HEAVENSTEEL_MALLET := 24
+const IRON_IDS := [IRON_PICKAXE,IRON_AXE,IRON_MALLET]
+const GOLD_IDS := [GOLD_PICKAXE,GOLD_AXE,GOLD_MALLET]
+const DIAMOND_IDS := [DIAMOND_PICKAXE,DIAMOND_AXE,DIAMOND_MALLET]
+const HEAVENSTEEL_IDS := [HEAVENSTEEL_PICKAXE,HEAVENSTEEL_AXE,HEAVENSTEEL_MALLET]
 const WOOD_IDS := [WOOD_PICKAXE,WOOD_AXE,WOOD_MALLET]
 const STONE_IDS := [STONE_PICKAXE,STONE_AXE,STONE_MALLET]
 const WOOD_DURABILITY := 40
@@ -29,7 +45,9 @@ const COPPER_UPGRADE_COST := 2
 const COPPER_WORK_MULTIPLIER := 0.75
 const COPPER_MINING_MULTIPLIER := COPPER_WORK_MULTIPLIER
 const COPPER_IDS := [COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET]
-const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET,WOOD_PICKAXE,WOOD_AXE,WOOD_MALLET,STONE_PICKAXE,STONE_AXE,STONE_MALLET]
+const ADVANCED_IDS := IRON_IDS+GOLD_IDS+DIAMOND_IDS+HEAVENSTEEL_IDS
+const PAID_IDS := STONE_IDS+COPPER_IDS+ADVANCED_IDS
+const IDS := [AUTO,HANDS,PICKAXE,AXE,MALLET,COPPER_PICKAXE,COPPER_AXE,COPPER_MALLET,WOOD_PICKAXE,WOOD_AXE,WOOD_MALLET,STONE_PICKAXE,STONE_AXE,STONE_MALLET]+ADVANCED_IDS
 
 static func valid(id: int) -> bool:
 	return id in IDS
@@ -46,6 +64,10 @@ static func is_stone(id: int) -> bool:
 static func material(id: int) -> int:
 	if is_copper(id): return Resources.COPPER_INGOT
 	if is_stone(id): return Resources.DRESSED_STONE
+	if id in IRON_IDS: return Resources.IRON_INGOT
+	if id in GOLD_IDS: return Resources.GOLD_INGOT
+	if id in DIAMOND_IDS: return Resources.DIAMOND
+	if id in HEAVENSTEEL_IDS: return Resources.HEAVENSTEEL_INGOT
 	return 0
 
 static func cost(id: int) -> int:
@@ -55,6 +77,10 @@ static func max_durability(id: int) -> int:
 	if is_wood(id): return WOOD_DURABILITY
 	if is_stone(id): return STONE_DURABILITY
 	if is_copper(id): return COPPER_DURABILITY
+	if id in IRON_IDS: return 420
+	if id in GOLD_IDS: return 80
+	if id in DIAMOND_IDS: return 800
+	if id in HEAVENSTEEL_IDS: return 1600
 	return 0
 
 static func wood_for(id: int) -> int:
@@ -66,9 +92,9 @@ static func wood_for(id: int) -> int:
 
 static func base_tool(id: int) -> int:
 	match id:
-		COPPER_PICKAXE, WOOD_PICKAXE, STONE_PICKAXE: return PICKAXE
-		COPPER_AXE, WOOD_AXE, STONE_AXE: return AXE
-		COPPER_MALLET, WOOD_MALLET, STONE_MALLET: return MALLET
+		COPPER_PICKAXE, WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, GOLD_PICKAXE, DIAMOND_PICKAXE, HEAVENSTEEL_PICKAXE: return PICKAXE
+		COPPER_AXE, WOOD_AXE, STONE_AXE, IRON_AXE, GOLD_AXE, DIAMOND_AXE, HEAVENSTEEL_AXE: return AXE
+		COPPER_MALLET, WOOD_MALLET, STONE_MALLET, IRON_MALLET, GOLD_MALLET, DIAMOND_MALLET, HEAVENSTEEL_MALLET: return MALLET
 		_: return id
 
 # Stable identifier for externally supplied standalone equipment assets.
@@ -78,6 +104,10 @@ static func asset_id(id: int) -> String:
 	if is_wood(id): tier = "wood"
 	elif is_stone(id): tier = "stone"
 	elif is_copper(id): tier = "copper"
+	elif id in IRON_IDS: tier = "iron"
+	elif id in GOLD_IDS: tier = "gold"
+	elif id in DIAMOND_IDS: tier = "diamond"
+	elif id in HEAVENSTEEL_IDS: tier = "heavensteel"
 	else: return ""
 	match base_tool(id):
 		PICKAXE: return tier+"_pickaxe"
@@ -93,6 +123,7 @@ static func default_for_role(role: String) -> int:
 		_: return HANDS
 
 static func label(id: int) -> String:
+	if id in ADVANCED_IDS: return asset_id(id).replace("_"," ").capitalize()+" (2 "+Resources.display_name(material(id))+")"
 	match id:
 		AUTO: return "Automatic starter kit"
 		PICKAXE: return "Starter pickaxe"
@@ -128,6 +159,10 @@ static func duration_multiplier(id: int, work: String) -> float:
 	if allows(id,work):
 		if is_copper(id): multiplier *= COPPER_WORK_MULTIPLIER
 		elif is_wood(id): multiplier *= WOOD_WORK_MULTIPLIER
+		elif id in IRON_IDS: multiplier *= 0.65
+		elif id in GOLD_IDS: multiplier *= 0.40
+		elif id in DIAMOND_IDS: multiplier *= 0.55
+		elif id in HEAVENSTEEL_IDS: multiplier *= 0.45
 	return multiplier
 
 # Hardness is an additive time adjustment in simulated seconds. Keep the
@@ -136,14 +171,23 @@ static func hardness_seconds(block: int) -> float:
 	match block:
 		World.Block.GRASS, World.Block.DIRT, World.Block.SAND, World.Block.SNOW:
 			return -0.25
-		World.Block.DARK_STONE, World.Block.SILVER:
+		World.Block.DARK_STONE, World.Block.SILVER, World.Block.IRON_ORE:
 			return 0.25
-		World.Block.GOLD:
+		World.Block.GOLD, World.Block.DIAMOND_ORE:
 			return 0.5
+		World.Block.HEAVENSTEEL_ORE:
+			return 0.75
 		_: return 0.0
 
 static func is_ore(block: int) -> bool:
-	return block in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]
+	return block in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD,World.Block.IRON_ORE,World.Block.DIAMOND_ORE,World.Block.HEAVENSTEEL_ORE]
+
+static func can_mine_block(tool: int, block: int) -> bool:
+	if not allows(tool,"ore" if is_ore(block) else "dig"): return false
+	if block == World.Block.IRON_ORE: return tool in COPPER_IDS+IRON_IDS+GOLD_IDS+DIAMOND_IDS+HEAVENSTEEL_IDS
+	if block == World.Block.DIAMOND_ORE: return tool in IRON_IDS+DIAMOND_IDS+HEAVENSTEEL_IDS
+	if block == World.Block.HEAVENSTEEL_ORE: return tool in DIAMOND_IDS+HEAVENSTEEL_IDS
+	return true
 
 static func mining_duration(tool: int, block: int, base: float) -> float:
 	var work := "ore" if is_ore(block) else "dig"

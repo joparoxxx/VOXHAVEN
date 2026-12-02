@@ -1,6 +1,7 @@
 extends RefCounted
 ## Incremental nearby searches; existing job managers handle reachability and reservations.
 const World = preload("res://world/voxel_world.gd")
+const Tools = preload("res://colony/tool_registry.gd")
 const Decor = preload("res://world/terrain_decor.gd")
 const RADIUS := 4
 const VERTICAL_RADIUS := 4
@@ -32,7 +33,7 @@ func find_ore(c, world, mining) -> Variant:
 		for dy in range(-VERTICAL_RADIUS,VERTICAL_RADIUS+1):
 			var p := Vector3i(x,c.position.y+dy,z)
 			if not c.allows_work_at(p) or not c.can_retry_work("mine",p,world.edit_revision): continue
-			if world.block_at(p) not in [World.Block.COPPER,World.Block.SILVER,World.Block.GOLD]:
+			if not Tools.is_ore(world.block_at(p)) or not Tools.can_mine_block(c.effective_tool(),world.block_at(p)):
 				continue
 			if mining.designations.has(p) or not mining.designate(p):
 				continue

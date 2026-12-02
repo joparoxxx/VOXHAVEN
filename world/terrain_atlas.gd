@@ -23,6 +23,10 @@ static func variant_key(block: int, p: Vector3i) -> int:
 	return block + variant_for(p) * VARIANT_STRIDE if variant_count(block) == 4 else block
 
 static func tile_for_face(block: int, direction: Vector3, variant: int = 0) -> int:
+	# Temporary existing atlas tiles; distinct original ore art is separate work.
+	if block == World.Block.IRON_ORE: block = World.Block.SILVER
+	elif block == World.Block.DIAMOND_ORE: block = World.Block.SNOW
+	elif block == World.Block.HEAVENSTEEL_ORE: block = World.Block.DARK_STONE
 	if block == World.Block.OAK_PLANK:
 		return 84
 	var face := 0 if direction.y > 0.5 else (2 if direction.y < -0.5 else 1)
@@ -35,7 +39,7 @@ static func tile_rect(tile: int) -> Rect2:
 
 static func build_lookup() -> Dictionary:
 	var lookup := {}
-	for block in range(1, World.Block.OAK_PLANK + 1):
+	for block in range(1, World.Block.HEAVENSTEEL_ORE + 1):
 		for variant in variant_count(block):
 			for i in DIRS.size():
 				var direction: Vector3 = DIRS[i]

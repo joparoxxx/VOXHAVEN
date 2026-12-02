@@ -406,7 +406,7 @@ func refresh() -> void:
 		role_selector.select(index)
 	var tool_index := Tools.IDS.find(worker.tool_id)
 	if tool_index >= 0 and tool_selector.selected != tool_index: tool_selector.select(tool_index)
-	for paid_id in Tools.STONE_IDS + Tools.COPPER_IDS:
+	for paid_id in Tools.PAID_IDS:
 		var paid_index := Tools.IDS.find(paid_id)
 		var item := Tools.material(paid_id)
 		var stock := colony.logistics.available_units(item)
@@ -446,6 +446,8 @@ func refresh() -> void:
 			Tools.AXE: tool_description.text = "Cuts trees. Cannot mine or build."
 			Tools.MALLET: tool_description.text = "Builds and clears common blocks. Cannot mine ore or chop."
 			_: tool_description.text = "Hauling needs no tool. Equip a suitable tool for other jobs."
+	if effective in Tools.ADVANCED_IDS:
+		tool_description.text = "%s • %.0f%% base work time. Paid replacement; salvage depends on wear." % [Tools.asset_id(effective).replace("_"," ").capitalize(),Tools.duration_multiplier(effective,"ore" if Tools.base_tool(effective) == Tools.PICKAXE else ("chop" if Tools.base_tool(effective) == Tools.AXE else "build"))*100.0]
 	if maximum > 0:
 		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
 		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"

@@ -97,7 +97,7 @@ func refresh_preview() -> void:
 	if config.is_empty():
 		_mark_dirty()
 		return
-	var world := World.new(int(config["seed"]),World.GENERATOR_V2,config["settings"])
+	var world := World.new(int(config["seed"]),World.GENERATOR_V3,config["settings"])
 	var img := Image.create(SAMPLE_SIDE,SAMPLE_SIDE,false,Image.FORMAT_RGB8)
 	var land := 0
 	var center := floori(float(SAMPLE_SIDE)/2.0)

@@ -1263,7 +1263,7 @@ func worker_tools() -> Dictionary:
 func restore_worker_tools(saved: Dictionary) -> void:
 	for c in colonists:
 		var value = saved.get(str(c.id),Tools.AUTO)
-		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.STONE_MALLET and Tools.valid(int(value)):
+		if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= Tools.AUTO and float(value) <= Tools.HEAVENSTEEL_MALLET and Tools.valid(int(value)):
 			_change_tool(c.id,int(value),true)
 		else:
 			_change_tool(c.id,Tools.AUTO,true)

@@ -26,7 +26,7 @@ static func placements(world: World, key: Vector2i) -> Dictionary:
 				continue
 			var biome: int = world.biome_at(gx,gz)
 			if biome not in [World.Biome.FOREST,World.Biome.GRASSLAND,World.Biome.JUNGLE,World.Biome.SWAMP,World.Biome.AUTUMN]: continue
-			if world.generator_version == World.GENERATOR_V2 and maxi(absi(gx),absi(gz)) <= 8: continue
+			if world.generator_version >= World.GENERATOR_V2 and maxi(absi(gx),absi(gz)) <= 8: continue
 			var p := Vector3i(gx,world.surface_at(gx,gz)+1,gz)
 			if world.block_at(p-Vector3i.UP) != World.Block.GRASS or world.block_at(p) != World.Block.AIR:
 				continue
