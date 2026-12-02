@@ -69,7 +69,7 @@ func reserve(c: Colonist) -> bool:
 	var window: Array[Vector3i] = []
 	for offset in mini(keys.size(),MAX_SCAN):
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
-		if c.allows_work_at(p): window.append(p)
+		if c.allows_work_at(p) and c.can_retry_work("chop",p,terrain.edit_revision): window.append(p)
 	if not keys.is_empty(): scan_cursor = (scan_cursor+mini(keys.size(),MAX_SCAN))%keys.size()
 	# Rotate the bounded candidate window before ranking nearby jobs, so an
 	# unreachable first tree never permanently starves later work.
@@ -119,8 +119,11 @@ func complete(c: Colonist) -> bool:
 		release(c.id)
 		return false
 	var p: Vector3i = assignments[c.id]
-	if not designations.has(p) or c.position != work_positions[c.id] or not tree_exists(p) or not Nav.standable(terrain,c.position):
+	if not designations.has(p) or not tree_exists(p):
 		cancel(p)
+		return false
+	if c.position != work_positions[c.id] or not Nav.standable(terrain,c.position):
+		release(c.id)
 		return false
 	# Do not remove the tree if the resource registry has no room for the drop.
 	if not logistics.add_drop(p, Resources.WOOD, WOOD_YIELD):
