@@ -1,12 +1,33 @@
 # VOXHAVEN visual-only QA
 
-Run from repository root with Godot 4.5.1 and a display (Linux CI uses Xvfb):
+## Run and evidence
+
+The dedicated [Visual validation](https://github.com/joparoxxx/VOXHAVEN/actions/workflows/visual-validation.yml) workflow uses Godot 4.5.1, Xvfb/Mesa and Compatibility rendering. It does not execute gameplay-function suites or export APKs. Local equivalent from the repository root (a real display is required):
 
 ```sh
 godot --editor --path . --import
 godot --path . --rendering-method gl_compatibility --script res://tests/visual_only_test.gd
+godot --path . --rendering-method gl_compatibility -- --world-smoke --terrain-preview --visual-static
 ```
 
-The isolated lab uses the actual runtime atlas, mesher, relief and solid/water shaders. It does not create WorldView, advance simulation, touch saves or build APKs. Checks: all 85 padded tiles, nonuniform texture detail, mipmap availability, AO corner and cutaway behavior, geometry preservation, deterministic shading, relief budget, nonblank PNG output. Screenshots: daytime material sampler, close-up and night sampler. Night fixture uses a controlled light preset, not a test of the simulation clock.
+The isolated fixture checks the actual 85-tile atlas, extruded padding, mipmaps, AO, cutaway, deterministic vertex shading, collision mesh preservation, and relief triangle budget. The expanded fixture checks runtime light presets, warm twilight, particle cap/retirement, mining crack removal, wind parameters and bound textures, rain/snow cap, custom graphics settings round trip, visible camera focus and rendered day/night differences. It creates material/day, repeated static, close, night, twilight, work effects, asset consistency, rain and snow PNGs. The frozen-world render loads a fresh scene without loading/saving a real world or advancing simulation; it captures the actual terrain and HUD.
 
-The separate Visual validation workflow uploads screenshots and logs. A nonblank screenshot is not proof of art quality; inspect images manually. Software-rendered tests do not prove Android FPS. Additional VFX, vegetation/character animation, weather, consistency and device quality presets remain pending. Current atlas and AO are source-integrated candidates; do not mark accepted until checks pass.
+Existing terrain decoration, tree batching, asset cache, CL1 models and legacy colonist model tests are included separately. They check model import, material presence, existing clip availability and looping, geometry and cached material reuse. They do not prove all animation endpoints visually seamless.
+
+## Regression comparisons and budgets
+
+Same-run repeated static image mean RGB difference must stay within 0.025; day/night images must differ by more than 0.03. For cross-run comparisons, supply a directory of human-approved reference PNGs via the `VOXHAVEN_VISUAL_BASELINE` environment variable; matching filenames use mean RGB difference <=0.06. Without a baseline, this gate is explicitly NOT RUN. The thresholds are initial choices, not calibrated against every device. Review screenshots manually for style and z-fighting; the static repeat check is not an exhaustive temporal flicker detector.
+
+The fixture checks available engine counters against provisional ceilings (256 draw calls, 1 million primitives, 512 MiB texture memory); unavailable zero counters are reported NOT RUN. These are fixture guards, not physical Android budgets. Use Menu → Performance stats on the same device/world/camera to measure actual FPS, frame pacing, draw calls and memory.
+
+## Verification
+
+- Prior baseline: [run 46773543693](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46773543693), commit 3cd9d84, PASS, 0 failures. Three screenshot PNGs retained.
+- Expanded source batch: commit 48defff, [run 46776789748](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46776789748) queued when recorded. New results NOT CONFIRMED.
+- Physical Android, visual reference approval and measured performance: NOT RUN. No new APK.
+
+## Graphics settings
+
+Menu → Graphics settings → Low, Medium (default), High or Custom. Low disables relief/wind/shadows/foam/fog, cap 12 debris. Medium enables relief/wind/foam, cap 32; shadows and fog off. High also enables bounded directional shadow distance and fog, cap 64. Custom permits separate switches, 0–64 debris and clear/rain/snow preview. All weather is visual only; rain/snow do not affect terrain, farming or needs. User preferences are in a separate user://visual_settings.cfg. Relief remains capped at 64 triangles per chunk and only appears at zoom <=20. Cracks capped at 16 overlays; particles use one MultiMesh, weather one fixed 64-instance batch. Water has a shoreline mask, not real depth sampling or fluid simulation.
+
+Pending: human screenshot review, cloud/sky art, specialized new colonist animation clips and expression art, true bathymetric depth, measured Android quality calibration. No new GLBs or equipment models.
