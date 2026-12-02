@@ -14,6 +14,11 @@ const ABUNDANCE_NAMES := ["Low","Normal","High"]
 const DEFAULT_SETTINGS := {"terrain":0,"water":1,"ore":1,"trees":1}
 var generator_version: int
 var generation_settings: Dictionary = {}
+# Main-thread world queries reuse bounded immutable column profiles. Mesh
+# snapshots disable caching to avoid shared mutable dictionaries in workers.
+const COLUMN_CACHE_LIMIT := 2048
+var cache_columns := true
+var _column_cache: Dictionary = {}
 var macro := FastNoiseLite.new()
 var ridges := FastNoiseLite.new()
 var rivers := FastNoiseLite.new()
@@ -104,8 +109,17 @@ func _column_v2(x: int,z: int) -> Vector4i:
 			return Vector4i(clampi(roundi(h),4,HEIGHT-3),biome,water_y,1)
 	return Vector4i(clampi(roundi(h),4,HEIGHT-3),biome,water_y,0)
 
+func _profile(x: int,z: int) -> Vector4i:
+	if not cache_columns: return _column_v2(x,z)
+	var key := Vector2i(x,z)
+	if _column_cache.has(key): return _column_cache[key]
+	var profile := _column_v2(x,z)
+	if _column_cache.size() >= COLUMN_CACHE_LIMIT: _column_cache.clear()
+	_column_cache[key] = profile
+	return profile
+
 func water_level_at(x: int,z: int) -> int:
-	return _column_v2(x,z).z if generator_version == GENERATOR_V2 else WATER_LEVEL
+	return _profile(x,z).z if generator_version == GENERATOR_V2 else WATER_LEVEL
 
 func is_foundation(p: Vector3i) -> bool:
 	return generator_version == GENERATOR_V2 and p.y == 0
@@ -119,6 +133,7 @@ func _block_v2(p: Vector3i,column: Vector4i) -> int:
 	if p.y == 0: return Block.DARK_STONE
 	if p.y > h: return Block.WATER if p.y <= column.z else Block.AIR
 	if p.y == h:
+		if column.w == 1 and p.z in [-10,-11] and absi(p.x) <= 2: return Block.COPPER
 		if biome == Biome.FROZEN: return Block.SNOW
 		if biome == Biome.MOUNTAIN: return Block.STONE
 		if biome == Biome.VOLCANIC: return Block.DARK_STONE
@@ -141,7 +156,7 @@ func _block_v2(p: Vector3i,column: Vector4i) -> int:
 	return Block.DARK_STONE if p.y < 8 or biome == Biome.VOLCANIC else Block.STONE
 
 func biome_at(x: int, z: int) -> int:
-	if generator_version == GENERATOR_V2: return _column_v2(x,z).y
+	if generator_version == GENERATOR_V2: return _profile(x,z).y
 	var t := climate.get_noise_2d(x, z)
 	var m := moisture.get_noise_2d(x, z)
 	if t < -0.3: return Biome.FROZEN
@@ -150,13 +165,13 @@ func biome_at(x: int, z: int) -> int:
 	return Biome.FOREST if m > 0.12 else Biome.GRASSLAND
 
 func surface_at(x: int, z: int) -> int:
-	if generator_version == GENERATOR_V2: return _column_v2(x,z).x
+	if generator_version == GENERATOR_V2: return _profile(x,z).x
 	return clampi(24 + roundi(elevation.get_noise_2d(x, z) * 18), 4, HEIGHT - 2)
 
 func block_at(p: Vector3i) -> int:
 	if p.y < 0 or p.y >= HEIGHT: return Block.AIR
 	if edits.has(p): return edits[p]
-	if generator_version == GENERATOR_V2: return _block_v2(p,_column_v2(p.x,p.z))
+	if generator_version == GENERATOR_V2: return _block_v2(p,_profile(p.x,p.z))
 	var h := surface_at(p.x, p.z)
 	if p.y > h: return Block.WATER if p.y <= WATER_LEVEL else Block.AIR
 	var biome := biome_at(p.x, p.z)
