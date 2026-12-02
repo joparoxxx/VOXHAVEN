@@ -7,6 +7,7 @@ const Atlas = preload("res://world/terrain_atlas.gd")
 const VisualStyle = preload("res://world/visual_style.gd")
 const VisualFX = preload("res://world/visual_fx.gd")
 const AmbientWeather = preload("res://world/ambient_weather.gd")
+const SkyAtmosphere = preload("res://world/sky_atmosphere.gd")
 const TreeVisual = preload("res://world/tree_visual_library.gd")
 const SmallPlants = preload("res://world/small_vegetation.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
@@ -162,6 +163,7 @@ var graphics_particles: SpinBox
 var graphics_weather: OptionButton
 var visual_fx: VisualFX
 var ambient_weather: AmbientWeather
+var sky_atmosphere := SkyAtmosphere.new()
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -1808,6 +1810,7 @@ func _update_daylight() -> void:
 	if sun_light == null or daylight_environment == null or _last_light_tick == colony.clock.ticks: return
 	_last_light_tick = colony.clock.ticks
 	VisualStyle.lighting(daylight_environment,sun_light,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
+	sky_atmosphere.apply(daylight_environment,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
 
 func update_info() -> void:
 	_update_daylight()
@@ -3027,7 +3030,9 @@ func _process(_delta: float) -> void:
 		_refresh_layer_objects()
 		_update_mining_cracks()
 	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
-	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,layer_y == World.HEIGHT-1)
+	var full_atmosphere := layer_y == World.HEIGHT-1
+	sky_atmosphere.tick(_delta,graphics_options,full_atmosphere)
+	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,full_atmosphere,_weather_surface)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
@@ -3409,7 +3414,7 @@ func _open_graphics_dialog() -> void:
 		for name_text in VisualStyle.NAMES: graphics_choice.add_item(name_text)
 		rows.add_child(graphics_choice)
 		graphics_choice.item_selected.connect(_graphics_select)
-		for entry in [["relief","Close-up block relief"],["shadows","Dynamic sun shadows"],["wind","Vegetation wind"],["water","Shoreline foam"],["fog","Atmospheric fog"]]:
+		for entry in [["relief","Close-up block relief"],["shadows","Dynamic sun shadows"],["wind","Vegetation wind"],["water","Shoreline foam"],["fog","Atmospheric fog"],["sky","Sky backdrop"],["clouds","Voxel clouds"],["lightning","Gentle storm flash"]]:
 			var check := CheckBox.new()
 			check.text = entry[1]
 			rows.add_child(check)
@@ -3484,3 +3489,14 @@ func _update_mining_cracks() -> void:
 			var duration := Tools.mining_duration(c.effective_tool(),block,Colony.BUILDER_BREAK_DURATION if c.job_role == "Builder" else Colony.MINING_DURATION)*c.wear_multiplier()*colony.beacon.work_multiplier(c.position)
 			targets[p] = clampf(c.work_progress/maxf(duration,0.001),0.0,1.0)
 	visual_fx.set_cracks(targets)
+
+# Weather samples the actual highest exposed voxel, including player edits.
+# Only loaded chunks; never writes terrain or performs physics queries.
+func _weather_surface(x: int,z: int,snow: bool) -> Variant:
+	if not chunks.has(world.chunk_of(Vector3i(x,0,z))): return null
+	for y in range(World.HEIGHT-1,-1,-1):
+		var block := world.block_at(Vector3i(x,y,z))
+		if block == World.Block.AIR: continue
+		if snow and block == World.Block.WATER: return null
+		return Vector3(x+0.5,float(y)+1.026-(0.12 if block == World.Block.WATER else 0.0),z+0.5)
+	return null

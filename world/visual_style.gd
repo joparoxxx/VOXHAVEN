@@ -6,17 +6,17 @@ const SETTINGS := "user://visual_settings.cfg"
 
 static func preset(index: int) -> Dictionary:
 	match index:
-		0: return {"relief":false,"shadows":false,"wind":false,"water":false,"particles":12,"fog":false,"weather":0}
-		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true,"weather":0}
-		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false,"weather":0}
+		0: return {"relief":false,"shadows":false,"wind":false,"water":false,"particles":12,"fog":false,"weather":0,"sky":false,"clouds":false,"lightning":false}
+		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true,"weather":0,"sky":true,"clouds":true,"lightning":false}
+		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false,"weather":0,"sky":true,"clouds":true,"lightning":false}
 
 static func normalized(raw: Dictionary) -> Dictionary:
 	var result := preset(DEFAULT)
-	for key in ["relief","shadows","wind","water","fog"]:
+	for key in ["relief","shadows","wind","water","fog","sky","clouds","lightning"]:
 		if raw.has(key) and raw[key] is bool: result[key] = raw[key]
 	if raw.has("particles") and raw["particles"] is int:
 		result["particles"] = clampi(int(raw["particles"]),0,64)
-	if raw.has("weather") and raw["weather"] is int: result["weather"] = clampi(int(raw["weather"]),0,2)
+	if raw.has("weather") and raw["weather"] is int: result["weather"] = clampi(int(raw["weather"]),0,3)
 	return result
 
 static func load_settings(path: String = SETTINGS) -> Dictionary:
@@ -48,4 +48,16 @@ static func lighting(env: Environment, sun: DirectionalLight3D, hour: float, day
 	sun.directional_shadow_max_distance = 48.0
 	env.fog_enabled = bool(options.get("fog",false)) and full_view
 	env.fog_light_color = env.background_color
-	env.fog_density = 0.004
+	var mode := int(options.get("weather",0)) if full_view else 0
+	var mist := maxf(0.0,1.0-absf(hour-6.0)/2.0)
+	var cover := 0.0
+	match mode:
+		1: cover = 0.45
+		2: cover = 0.28
+		3: cover = 0.68
+	env.fog_density = 0.004 + mist*0.007 + cover*0.012
+	if mode != 0:
+		env.background_color = env.background_color.lerp(Color("697d8a"),cover)
+		env.fog_light_color = env.background_color
+		sun.light_energy *= 1.0-cover*0.6
+		env.ambient_light_energy *= 1.0-cover*0.22
