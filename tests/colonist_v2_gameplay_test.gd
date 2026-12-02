@@ -25,7 +25,9 @@ func _initialize() -> void:
 	print("Group move safety and unique destinations: ", "PASS" if group_ok else "FAIL")
 	var return_ok := _return_access()
 	print("Underground return and blocked route safety: ", "PASS" if return_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok else 1)
+	var rescue_ok := _short_rescue()
+	print("Natural-wall rescue, conservation and safe return: ", "PASS" if rescue_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok and rescue_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -238,3 +240,63 @@ func _return_access() -> bool:
 	if colony.request_return_to_depot(1).is_empty() or colony.manual_moves != previous: return false
 	colony.logistics.carried[1] = {"block":World.Block.DIRT,"count":1}
 	return colony.request_return_to_depot(1) == "Finish current delivery first" and colony.manual_moves == previous
+
+# Natural blocks are separate from edits so the planner can distinguish
+# original terrain from player-built walls. All real mining still uses edits.
+class RescueWorld extends FlatWorld:
+	var natural: Dictionary = {}
+	func block_at(p: Vector3i) -> int: return int(edits.get(p,natural.get(p,Block.AIR)))
+
+func _rescue_fixture() -> Colony:
+	var world := RescueWorld.new()
+	for x in range(7): world.natural[Vector3i(x,49,0)] = World.Block.STONE
+	world.natural[Vector3i(3,50,0)] = World.Block.STONE
+	world.natural[Vector3i(3,51,0)] = World.Block.STONE
+	world.natural[Vector3i(3,52,0)] = World.Block.STONE
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.dig.terrain = world
+	colony.builder.terrain = world
+	colony.colonists[0].position = Vector3i(4,50,0)
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	return colony
+
+func _short_rescue() -> bool:
+	var colony := _rescue_fixture()
+	var world: World = colony.terrain
+	var c = colony.colonists[0]
+	var opening := Vector3i(3,50,0)
+	var key := Vector2i(3,0)
+	if colony.request_return_to_depot(1).is_empty(): return false
+	if not colony.request_rescue_access(1).begins_with("Rescue queued"): return false
+	if world.block_at(opening) != World.Block.STONE or not colony.dig.priority_columns.has(key) or colony.dig.active.size() != 1: return false
+	if colony.request_rescue_access(1) != "A rescue is already active": return false
+	var events: Array[Vector3i] = []
+	colony.mining.mined.connect(func(p: Vector3i,_block: int): events.append(p))
+	var safe := true
+	for tick in range(160):
+		colony.advance(Colony.STEP)
+		safe = safe and Nav.standable(world,c.position)
+		if colony.rescue_requests.is_empty() and colony.manual_moves.is_empty() and colony.logistics._near_depot(c.position): break
+	var units := 0
+	for row in colony.mining.drops.values():
+		if int(row["block"]) == World.Block.STONE: units += int(row["count"])
+	var ok := safe and events == [opening+Vector3i.UP,opening] and units == 2 and colony.logistics._near_depot(c.position) and colony.rescue_requests.is_empty()
+	ok = ok and world.block_at(opening+Vector3i.DOWN) == World.Block.STONE and world.block_at(opening+Vector3i.UP*2) == World.Block.STONE
+	var blocked := _rescue_fixture()
+	blocked.terrain.set_block(opening,World.Block.OAK_PLANK)
+	ok = ok and not blocked.request_rescue_access(1).begins_with("Rescue queued") and blocked.dig.columns.is_empty()
+	var no_builder := _rescue_fixture()
+	no_builder.set_role(1,"Hauler")
+	ok = ok and not no_builder.request_rescue_access(1).begins_with("Rescue queued") and no_builder.dig.columns.is_empty()
+	var cancelled := _rescue_fixture()
+	ok = ok and cancelled.request_rescue_access(1).begins_with("Rescue queued")
+	cancelled.dig.cancel_columns([key])
+	cancelled.advance(Colony.STEP)
+	ok = ok and cancelled.rescue_requests.is_empty() and cancelled.manual_moves.is_empty() and cancelled.terrain.block_at(opening) == World.Block.STONE
+	if not ok: printerr("FAIL: rescue events=",events," safe=",safe," drops=",units," position=",c.position)
+	return ok

@@ -566,6 +566,7 @@ func _ready() -> void:
 	move_group_button = _add_hud_button(move_controls,"Group OFF","select",_toggle_move_group)
 	_add_hud_button(move_controls,"Locate","colonist",_locate_selected_worker)
 	_add_hud_button(move_controls,"Return","stockpile",_return_selected_workers)
+	_add_hud_button(move_controls,"Rescue","mine",_rescue_selected_worker)
 	stop_move_button = _add_hud_button(move_controls,"Stop move","cancel_order",_stop_selected_move)
 	_add_hud_button(move_controls,"Deselect","close",select_action.bind("Pan"))
 	move_label.hide()
@@ -1469,6 +1470,16 @@ func _locate_selected_worker() -> void:
 	camera_dirty = true
 	chunk_check_dirty = true
 	status.text = "%s at %s • %s" % [c.display_name,str(p),"Full view" if cut == World.HEIGHT-1 else "Cutaway Y %d" % cut]
+
+func _rescue_selected_worker() -> void:
+	var c = _controlled_worker()
+	if c == null: return
+	# Explicit single-worker command; group Return remains non-destructive.
+	if _move_ids().size() != 1:
+		status.text = "Select one colonist for rescue"
+		return
+	status.text = colony.request_rescue_access(c.id)
+	_refresh_move_controls()
 
 func _return_selected_workers() -> void:
 	var ids := _move_ids()

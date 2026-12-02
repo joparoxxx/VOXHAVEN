@@ -70,6 +70,9 @@ var _needs_retry: Dictionary = {}
 var _rest_retry: Dictionary = {}
 const MAX_MOVE_GROUP := 6
 var manual_moves: Dictionary = {} # worker ID -> transient destination
+# At most one explicitly requested rescue opening; the excavation itself
+# persists through the normal dig planner, automatic return intent does not.
+var rescue_requests: Dictionary = {}
 var _route_revisions: Dictionary = {} # worker ID -> last attempted terrain revision
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
@@ -117,6 +120,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_needs_retry.clear()
 	_rest_retry.clear()
 	manual_moves.clear()
+	rescue_requests.clear()
 	_route_revisions.clear()
 	recovery_enabled = false
 	job_search_count = 0
@@ -285,6 +289,7 @@ func advance(delta: float) -> void:
 					execute(colonist)
 			elif colonist.health <= 0.0:
 				manual_moves.erase(colonist.id)
+				rescue_requests.erase(colonist.id)
 				_route_revisions.erase(colonist.id)
 				mining.release(colonist.id)
 				woodcut.release(colonist.id)
@@ -443,6 +448,7 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
 		_route_revisions.erase(c.id)
+		rescue_requests.erase(c.id)
 		manual_moves[c.id] = destination
 		c.activity = "Moving to marker"
 		return ""
@@ -472,6 +478,102 @@ func request_return_to_depot(worker_id: int) -> String:
 	for p in candidates:
 		if request_move(worker_id,p).is_empty(): return ""
 	return "No safe return route found. Inspect the tunnel and designate access stairs."
+
+# A conservative rescue opens at most one natural, two-voxel-high wall.
+# The far side must already have a real route to a safe depot stand.
+# No auto-dig through arbitrary terrain, buildings, ores or protected floors.
+func request_rescue_access(worker_id: int) -> String:
+	if terrain == null: return "World unavailable"
+	if not rescue_requests.is_empty(): return "A rescue is already active"
+	var member: Colonist = null
+	for c in colonists:
+		if c.id == worker_id: member = c; break
+	if member == null or member.health <= 0.0: return "Colonist unavailable"
+	if logistics.has_job(worker_id) or logistics.carried.has(worker_id): return "Finish current delivery first"
+	if recovery_enabled and member.stamina <= Needs.REST_CRITICAL: return "Colonist needs rest"
+	if active_job_count(worker_id) != 0 or not member.route.is_empty() or manual_moves.has(worker_id): return "Stop current movement or finish work before rescue"
+	if not Nav.standable(terrain,member.position): return "Colonist needs a stable floor"
+	if request_return_to_depot(worker_id).is_empty(): return "Existing exit found; returning to stockpile"
+	# Planning occurs only on the explicit player command, not per frame.
+	mining.terrain = terrain
+	dig.terrain = terrain
+	var occupied := _occupied_cells(member)
+	var threatened := _mining_clearance_targets()
+	var builds := {}
+	for target in builder.orders:
+		for cell in builder.job_footprint(target,int(builder.orders[target])):
+			builds[cell] = true
+			builds[cell+Vector3i.DOWN] = true
+	var goals: Array[Vector3i] = []
+	for offset in [Vector3i.ZERO,Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+		var goal: Vector3i = logistics.depot+offset
+		if Nav.standable(terrain,goal) and not occupied.has(goal) and not Nav.threatened(goal,threatened) and not builds.has(goal) and not builds.has(goal+Vector3i.UP) and not manual_moves.values().has(goal): goals.append(goal)
+	if goals.is_empty(): return "No free safe depot stand"
+	for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+		var opening: Vector3i = member.position+direction
+		var exit: Vector3i = opening+direction
+		var key := Vector2i(opening.x,opening.z)
+		if opening.y >= World.HEIGHT-2 or dig.columns.has(key) or mining.manual_bottoms.has(key) or Nav.threatened(member.position,threatened) or Nav.threatened(exit,threatened): continue
+		if not Nav.standable(terrain,exit) or occupied.has(exit) or occupied.has(opening): continue
+		var floor_cell := opening+Vector3i.DOWN
+		if terrain.block_at(floor_cell) in [World.Block.AIR,World.Block.WATER] or builds.has(floor_cell): continue
+		var valid := true
+		for p in mining.designations:
+			if p.x == opening.x and p.z == opening.z: valid = false; break
+		if not valid: continue
+		var cells: Array[Vector3i] = []
+		for p in [opening,opening+Vector3i.UP]:
+			var block := terrain.block_at(p)
+			if builds.has(p) or terrain.furniture_cells.has(p) or mining.is_protected(p): valid = false; break
+			if block == World.Block.AIR: continue
+			if terrain.edits.has(p) or block not in [World.Block.GRASS,World.Block.DIRT,World.Block.STONE,World.Block.SAND,World.Block.SNOW,World.Block.DARK_STONE]:
+				valid = false
+				break
+			cells.append(p)
+		if not valid or cells.is_empty(): continue
+		var returns := false
+		for goal in goals:
+			if exit == goal or not Nav.route(terrain,exit,goal,occupied).is_empty():
+				returns = true
+				break
+		if not returns: continue
+		# A qualified builder on either side must be able to reach the
+		# opening before we queue it. Existing reservations are not stolen.
+		var builder_available := false
+		for worker in colonists:
+			if worker.health <= 0.0 or worker.stamina < 15.0 or worker.job_role not in ["Builder","Generalist"] or not worker.can_work("dig"): continue
+			var eligible := true
+			for p in cells:
+				if not worker.allows_work_at(p): eligible = false; break
+			if not eligible: continue
+			var blocked := _occupied_cells(worker)
+			for stand in [member.position,exit]:
+				if blocked.has(stand) or Nav.threatened(stand,threatened): continue
+				if worker.position == stand or not Nav.route(terrain,worker.position,stand,blocked).is_empty():
+					builder_available = true
+					break
+			if builder_available: break
+		if not builder_available: continue
+		var bounds := {key:{"top":opening.y+1,"bottom":opening.y,"stage":0,"stair":true}}
+		if dig.request_bounds(bounds) != 1: continue
+		dig.set_column_state([key],"high")
+		rescue_requests[worker_id] = {"key":key,"opening":opening}
+		return "Rescue queued: %d blocks, then return to stockpile" % cells.size()
+	return "No safe short rescue opening found. Designate access stairs manually."
+
+func _finish_rescue(c: Colonist) -> bool:
+	if not rescue_requests.has(c.id): return false
+	var row: Dictionary = rescue_requests[c.id]
+	var key: Vector2i = row["key"]
+	if dig.columns.has(key): return false
+	var opening: Vector3i = row["opening"]
+	rescue_requests.erase(c.id)
+	if not Nav.standable(terrain,opening):
+		c.activity = "Rescue interrupted — inspect access"
+		return true
+	var issue := request_return_to_depot(c.id)
+	if not issue.is_empty(): c.activity = "Rescue opened — "+issue
+	return true
 
 func request_group_move(worker_ids: Array, destination: Vector3i) -> Dictionary:
 	var accepted := {}
@@ -564,6 +666,7 @@ func worker_progress(c: Colonist) -> float:
 func worker_status(c: Colonist) -> String:
 	if c.health <= 0.0: return "Unavailable"
 	if manual_moves.has(c.id): return "Moving to "+str(manual_moves[c.id])
+	if rescue_requests.has(c.id): return "Rescue access queued • "+c.activity
 	var target = work_target(c.id)
 	if target != null: return c.activity+" • "+str(target)
 	if active_job_count(c.id) > 0 or not c.route.is_empty() or c.activity not in ["Idle","Searching for ore","Searching for trees"]: return c.activity
@@ -756,6 +859,7 @@ func execute(c: Colonist) -> void:
 	if craft.has_assignment(c.id):
 		craft.progress(c,STEP)
 		return
+	if _finish_rescue(c): return
 	if _try_recover(c): return
 	if _try_rest(c): return
 	if c.stamina >= 15.0 and active_job_count(c.id) == 0 and elapsed >= float(_next_job_search.get(c.id,0.0)):
