@@ -100,10 +100,11 @@ func refresh_preview() -> void:
 	var world := World.new(int(config["seed"]),World.GENERATOR_V2,config["settings"])
 	var img := Image.create(SAMPLE_SIDE,SAMPLE_SIDE,false,Image.FORMAT_RGB8)
 	var land := 0
+	var center := floori(float(SAMPLE_SIDE)/2.0)
 	for z in SAMPLE_SIDE:
 		for x in SAMPLE_SIDE:
-			var gx := (x-SAMPLE_SIDE/2)*SAMPLE_STEP
-			var gz := (z-SAMPLE_SIDE/2)*SAMPLE_STEP
+			var gx := (x-center)*SAMPLE_STEP
+			var gz := (z-center)*SAMPLE_STEP
 			var h := world.surface_at(gx,gz)
 			var water_y := world.water_level_at(gx,gz)
 			var color: Color = Color("548baa") if h < water_y else COLORS[world.biome_at(gx,gz)]
@@ -111,7 +112,6 @@ func refresh_preview() -> void:
 				land += 1
 				color = color.lerp(Color.WHITE,clampf(float(h-26)/120.0,0.0,0.25))
 			img.set_pixel(x,z,color)
-	var center := floori(float(SAMPLE_SIDE)/2.0)
 	for d in range(-1,2):
 		img.set_pixel(center+d,center,Color("fff0a0"))
 		img.set_pixel(center,center+d,Color("fff0a0"))
