@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — Gameplay registry compile repair
+- Gameplay run [46879976080](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46879976080) on 169812f FAILED at import: tool_registry.gd:50, IDS constant expression. Progression tests were skipped. Replaced all three concatenated constant arrays with equivalent literal arrays, preserving stable IDs, paid ordering and equipment behavior. Added exact membership regression and requested only focused progression CI. Runtime result pending; full Godot, visual and Android NOT RUN for this repair.
+
 ## 2026-12-02 — V9 atmosphere
 - Prior expanded visual run 46776789748 PASS. Original atmosphere implementation fe47d3f: sky shader (screen-space background, stepped animated clouds, square sun/moon/stars), weather palette, dawn mist, optional low-intensity storm lightning, capped ground splash and growing snow patches. Graphics custom options and scrollable dialog; only loaded exposed voxels sampled; no GLBs, new block IDs, terrain/save edits or simulation weather. Lightning default off, no thunder audio. Dedicated atmosphere renderer fixture added. Latest visual CI pending; Android profiling and screenshot art review NOT RUN.
 

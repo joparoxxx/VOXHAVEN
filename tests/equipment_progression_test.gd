@@ -32,6 +32,10 @@ func _tools_and_recipes() -> bool:
 	colony.colonists[2].health = 0.0
 	var c = colony.colonists[0]
 	var stock = colony.logistics
+	# Registry lists must preserve stable ID order, exact membership and no duplicates.
+	if Tools.IDS != range(-1,25) or Tools.ADVANCED_IDS != range(13,25): return false
+	if Tools.PAID_IDS != [10,11,12,4,5,6,13,14,15,16,17,18,19,20,21,22,23,24]: return false
+	if Tools.valid(-2) or Tools.valid(25): return false
 	if Tools.IDS.size() != 26 or Tools.asset_id(Tools.HEAVENSTEEL_MALLET) != "heavensteel_mallet": return false
 	for recipe_id in [Recipes.SMELT_IRON,Recipes.SMELT_GOLD,Recipes.CUT_DIAMOND,Recipes.REFINE_HEAVENSTEEL]:
 		var recipe := Recipes.recipe(recipe_id)
