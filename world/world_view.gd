@@ -301,6 +301,10 @@ func _ready() -> void:
 		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
 		colony.craft.restore(Save.restore_craft(SAVE_PATH))
 		colony.beacon.restore(Save.restore_beacon(SAVE_PATH))
+		colony.restore_worker_positions(Save.restore_worker_settings(SAVE_PATH))
+		for c in colony.colonists:
+			if colonist_views.has(c.id):
+				colonist_views[c.id].position = Vector3(c.position)+Vector3(0.5,0,0.5)
 		for p in colony.mining.designations:
 			show_mining_marker(p)
 		for p in colony.woodcut.designations:

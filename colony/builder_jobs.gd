@@ -613,6 +613,7 @@ func try_scaffold(c) -> bool:
 		var target: Vector3i = keys[index]
 		var block := int(orders[target])
 		if is_wood_job(block) and not delivered_wood.has(target): continue
+		if is_direct_job(block) and logistics.available_units(stock_item(block)) < 1: continue
 		if scaffold_suppressed.has(target) or not c.allows_work_at(target) or reservations.has(target) or not _valid_site(target) or _job_occupied(target,block): continue
 		if block in [DOOR_JOB,BED_JOB] or target.y-c.position.y <= BUILD_REACH_VERTICAL or target.y-c.position.y > BUILD_REACH_VERTICAL+MAX_SCAFFOLD_STEPS: continue
 		if not work_route(c.position,target,block,c.id).is_empty(): continue
@@ -719,11 +720,23 @@ func tick_scaffold() -> void:
 			return
 		mining.scaffold_cleanup.erase(p)
 
+# Called synchronously for a real mined temporary block, so a save between
+# fixed ticks cannot retain stale ownership of removed terrain.
+func forget_scaffold_cell(p: Vector3i) -> void:
+	if not scaffold_cells.has(p): return
+	if not scaffold_finished(): scaffold_abandoned = true
+	scaffold_cells.erase(p)
+	if mining != null: mining.scaffold_cleanup.erase(p)
+
 func scaffold_snapshot() -> Dictionary:
 	if scaffold_target == null: return {}
 	var target: Vector3i = scaffold_target
 	var rows: Array = []
-	for p in scaffold_cells: rows.append([p.x,p.y,p.z,bool(scaffold_cells[p]),mining != null and mining.scaffold_cleanup.has(p)])
+	for p in scaffold_cells:
+		if bool(scaffold_cells[p]) and terrain.block_at(p) != World.Block.DIRT: continue
+		if not bool(scaffold_cells[p]) and not orders.has(p): continue
+		rows.append([p.x,p.y,p.z,bool(scaffold_cells[p]),mining != null and mining.scaffold_cleanup.has(p)])
+	if rows.is_empty(): return {}
 	return {"target":[target.x,target.y,target.z],"entry":[scaffold_entry.x,scaffold_entry.y,scaffold_entry.z],"cells":rows,"abandoned":scaffold_abandoned}
 
 static func _saved_cell(row: Variant) -> Variant:

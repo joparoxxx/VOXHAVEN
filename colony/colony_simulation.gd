@@ -1078,8 +1078,80 @@ func set_worker_zone(worker_id: int,radius: int) -> bool:
 
 func worker_settings() -> Dictionary:
 	var result := {}
-	for c in colonists: result[str(c.id)] = c.work_settings()
+	for c in colonists:
+		var row := c.work_settings()
+		if terrain != null and c.health > 0.0 and Nav.standable(terrain,c.position):
+			row["position"] = [c.position.x,c.position.y,c.position.z]
+		result[str(c.id)] = row
 	return result
+
+# Old saves have no position fields and retain existing spawn behavior.
+# Job claims and routes are transient: restore only safe feet coordinates.
+func _position_from_save(row: Variant) -> Variant:
+	if not row is Array or row.size() != 3: return null
+	for value in row:
+		if not (value is int or value is float) or not is_finite(float(value)) or floor(float(value)) != float(value) or absf(float(value)) > 1000000.0: return null
+	if int(row[1]) <= 0 or int(row[1]) >= World.HEIGHT-1: return null
+	return Vector3i(int(row[0]),int(row[1]),int(row[2]))
+
+func _safe_saved_position(p: Vector3i,claimed: Dictionary,excavation: Dictionary,builds: Dictionary) -> bool:
+	return not claimed.has(p) and Nav.standable(terrain,p) and not Nav.threatened(p,excavation) and not builds.has(p) and not builds.has(p+Vector3i.UP)
+
+func restore_worker_positions(saved: Dictionary) -> int:
+	if terrain == null: return 0
+	var any_positions := false
+	for c in colonists:
+		var row = saved.get(str(c.id),{})
+		if row is Dictionary and row.has("position"): any_positions = true
+	if not any_positions: return 0
+	# Restore after all world edits and orders. Reserve valid saved cells
+	# first, then find bounded safe spawn alternatives for the others.
+	var excavation := _mining_clearance_targets()
+	var builds := {}
+	for target in builder.orders:
+		for cell in builder.job_footprint(target,int(builder.orders[target])): builds[cell] = true
+	var claimed := {}
+	var assigned := {}
+	var restored := 0
+	for c in colonists:
+		if c.health <= 0.0: continue
+		var row = saved.get(str(c.id),{})
+		var p = _position_from_save(row.get("position")) if row is Dictionary else null
+		if p == null or not _safe_saved_position(p,claimed,excavation,builds): continue
+		c.position = p
+		claimed[p] = true
+		assigned[c.id] = true
+		restored += 1
+	for c in colonists:
+		if c.health <= 0.0 or assigned.has(c.id): continue
+		var spawn := c.position
+		var fallback: Variant = null
+		if _safe_saved_position(spawn,claimed,excavation,builds): fallback = spawn
+		else:
+			# Search nearby spawn cells only, never teleport into solid
+			# terrain from an invalid or malicious saved coordinate.
+			for radius in range(1,9):
+				for z in range(-radius,radius+1):
+					for x in range(-radius,radius+1):
+						if maxi(absi(x),absi(z)) != radius: continue
+						var gx := spawn.x+x
+						var gz := spawn.z+z
+						var h := terrain.surface_at(gx,gz)+1
+						for y in [spawn.y,h,spawn.y+1,spawn.y-1]:
+							var p := Vector3i(gx,y,gz)
+							if _safe_saved_position(p,claimed,excavation,builds):
+								fallback = p
+								break
+						if fallback != null: break
+					if fallback != null: break
+				if fallback != null: break
+		if fallback != null:
+			c.position = fallback
+			claimed[fallback] = true
+		else: c.activity = "No safe restored spawn"
+	_ground_cache.clear()
+	_fall_no_landing.clear()
+	return restored
 
 func restore_worker_settings(saved: Dictionary) -> void:
 	for c in colonists:
@@ -1187,6 +1259,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 ## Immediately unlock the next excavation layer on a completed mine. Unlike
 ## constant per-tick scans, this work only runs when actual terrain changes.
 func _on_mining_completed(_position: Vector3i, _block: int) -> void:
+	builder.forget_scaffold_cell(_position)
 	if not dig.columns.is_empty():
 		planner_refresh_elapsed = 0.0
 		dig.schedule()
