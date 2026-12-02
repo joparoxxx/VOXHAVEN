@@ -33,6 +33,8 @@ var clearance_targets: Dictionary = {}
 var excavation_columns: Dictionary = {} # live planner bounds
 var priority_columns: Dictionary = {} # live explicit player priorities
 var manual_bottoms: Dictionary = {} # lowest authorized removable Y per column
+var scaffold_cleanup: Dictionary = {} # explicit temporary block cleanup only
+var scaffold_builder_ref: WeakRef
 
 func drop_cell(p: Vector3i, item_id: int) -> Variant:
  if not Resources.is_valid(item_id):
@@ -69,6 +71,7 @@ func reset() -> void:
  clearance_targets.clear()
  excavation_columns = {}
  manual_bottoms.clear()
+ scaffold_cleanup.clear()
 
 ## A standing Cube World tree protects its entire vertical column below
 ## the tree, not just the surface grass block. The grid precheck avoids
@@ -96,6 +99,9 @@ func is_worker_above(p: Vector3i) -> bool:
  return false
 
 func is_protected(p: Vector3i) -> bool:
+ if scaffold_cleanup.has(p):
+  var builder = scaffold_builder_ref.get_ref() if scaffold_builder_ref != null else null
+  if builder == null or not builder.scaffold_removal_safe(p): return true
  return is_worker_above(p) or is_tree_above(p) or (terrain != null and (terrain.is_foundation(p) or terrain.furniture_support(p)))
 
 func respects_excavation_floor(p: Vector3i) -> bool:
@@ -190,7 +196,7 @@ func can_reach_target(stand: Vector3i,p: Vector3i) -> bool:
  if horizontal == 1 and delta.y >= -1 and delta.y <= 2: return true
  if terrain.furniture.has(p) or horizontal < 1 or horizontal > MINING_REACH: return false
  var key := Vector2i(p.x,p.z)
- if not manual_bottoms.has(key) or not respects_excavation_floor(p): return false
+ if (not manual_bottoms.has(key) and not scaffold_cleanup.has(p)) or not respects_excavation_floor(p): return false
  var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
  if absi(delta.y) <= MINING_REACH and _open_corridor(origin,Vector3(p)+Vector3.ONE*0.5,p): return true
  if not _planned(p) or delta.y < 1 or delta.y > SHAFT_REACH or not _stable_stand(stand): return false
@@ -211,7 +217,7 @@ func _blocked_stands(c: Colonist) -> Dictionary:
 # Search walkable cells, not every possible target/stand pair. A bounded
 # search prefers a stable rim and can work without entering a deep pit.
 func _extended_stand(c: Colonist,p: Vector3i,blocked: Dictionary) -> Dictionary:
- if not manual_bottoms.has(Vector2i(p.x,p.z)): return {}
+ if not manual_bottoms.has(Vector2i(p.x,p.z)) and not scaffold_cleanup.has(p): return {}
  var open: Array[Vector3i] = [c.position]
  var costs := {c.position:0}
  var parent := {}
@@ -290,7 +296,7 @@ func reserve(c: Colonist) -> bool:
    chosen = c.position
    found = true
    shortest = 0
-  if shortest > 0 and manual_bottoms.has(Vector2i(p.x,p.z)) and not terrain.furniture.has(p):
+  if shortest > 0 and (manual_bottoms.has(Vector2i(p.x,p.z)) or scaffold_cleanup.has(p)) and not terrain.furniture.has(p):
    # One bounded multi-goal search for manual excavation; no 16 separate A* calls.
    var extended := _extended_stand(c,p,blocked)
    if not extended.is_empty():
@@ -364,7 +370,7 @@ func complete(c: Colonist) -> bool:
  var delta := c.position-p
  var remote := absi(delta.x)+absi(delta.z) != 1 or delta.y < -1 or delta.y > 2
  var deep_plan := _planned(p) and int(excavation_columns[Vector2i(p.x,p.z)]["top"])-int(excavation_columns[Vector2i(p.x,p.z)]["bottom"]) > 0
- var drop_origin := c.position if remote or deep_plan else p
+ var drop_origin := c.position if remote or deep_plan or scaffold_cleanup.has(p) else p
  if drop_cell(drop_origin,item_id) == null:
   release(c.id)
   return false

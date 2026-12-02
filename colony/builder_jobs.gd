@@ -612,27 +612,28 @@ func try_scaffold(c) -> bool:
 		var index := (scaffold_scan_cursor+offset)%keys.size()
 		var target: Vector3i = keys[index]
 		var block := int(orders[target])
+		if is_wood_job(block) and not delivered_wood.has(target): continue
 		if scaffold_suppressed.has(target) or not c.allows_work_at(target) or reservations.has(target) or not _valid_site(target) or _job_occupied(target,block): continue
 		if block in [DOOR_JOB,BED_JOB] or target.y-c.position.y <= BUILD_REACH_VERTICAL or target.y-c.position.y > BUILD_REACH_VERTICAL+MAX_SCAFFOLD_STEPS: continue
 		if not work_route(c.position,target,block,c.id).is_empty(): continue
-		var rises := target.y-c.position.y-BUILD_REACH_VERTICAL
-		# Use the first reachable, conflict-free approach; no speculative
-		# terrain edits or allocations while evaluating candidates.
+		# Prefer the highest bounded approach with a two-cell reach corridor;
+		# a supported pillar may obstruct a closer, lower work stand.
 		for direction in OFFSETS:
-			var entry := Vector3i(target.x,c.position.y,target.z)+direction*(rises+1)
+			var rises := MAX_SCAFFOLD_STEPS
+			var entry: Vector3i = Vector3i(target.x,c.position.y,target.z)+direction*(rises+2)
 			if not Nav.standable(terrain,entry) or _stand_occupied(entry,c.id): continue
 			if c.position != entry and Nav.route(terrain,c.position,entry).is_empty(): continue
 			var cells: Array[Vector3i] = []
 			var valid := true
 			for step in range(1,rises+1):
-				var foot := entry-direction*step
+				var foot: Vector3i = entry-direction*step
 				if not Nav.standable(terrain,foot): valid = false; break
 				var key := Vector2i(foot.x,foot.z)
 				if mining.manual_bottoms.has(key) or mining.excavation_columns.has(key): valid = false; break
 				# No occupied cells, future building footprint, tree or
 				# overhead obstruction in the whole planned stair volume.
 				for dy in range(step+3):
-					var p := foot+Vector3i.UP*dy
+					var p: Vector3i = foot+Vector3i.UP*dy
 					if p.y >= World.HEIGHT-2 or terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p) or _occupied(p) or _mining_cell_pending(p) or (logistics != null and p == logistics.depot) or (woodcut != null and woodcut.tree_exists(p)):
 						valid = false
 						break
@@ -641,10 +642,10 @@ func try_scaffold(c) -> bool:
 					if not valid: break
 					if dy < step: cells.append(p)
 				if not valid: break
-			if not valid or cells.is_empty() or cells.size() > MAX_SCAFFOLD_CELLS or orders.size()+cells.size() > MAX_ORDERS or logistics.available_units(World.Block.DIRT) < cells.size(): continue
+			if not valid or cells.is_empty() or cells.size() > MAX_SCAFFOLD_CELLS or orders.size()+cells.size() > MAX_ORDERS or logistics.available_units(World.Block.DIRT) < cells.size()+(1 if stock_item(block) == World.Block.DIRT else 0): continue
 			# At the top, the target must be within the existing reach
 			# envelope. Verify the current corridor is unobstructed.
-			var stand := entry-direction*rises+Vector3i.UP*rises
+			var stand: Vector3i = entry-direction*rises+Vector3i.UP*rises
 			if not can_reach_site(stand,target,block): continue
 			scaffold_target = target
 			scaffold_entry = entry
@@ -681,9 +682,9 @@ func scaffold_removal_safe(p: Vector3i) -> bool:
 	return true
 
 func tick_scaffold() -> void:
-	if scaffold_target == null or terrain == null or mining == null: return
 	for p in scaffold_suppressed.keys():
 		if not orders.has(p): scaffold_suppressed.erase(p)
+	if scaffold_target == null or terrain == null or mining == null: return
 	for p in scaffold_cells.keys():
 		if bool(scaffold_cells[p]):
 			if terrain.block_at(p) != World.Block.DIRT:
@@ -694,6 +695,7 @@ func tick_scaffold() -> void:
 			scaffold_cells.erase(p)
 			scaffold_abandoned = true
 	if not scaffold_finished(): return
+	if scaffold_abandoned and orders.has(scaffold_target): scaffold_suppressed[scaffold_target] = true
 	# Cancel only generated unbuilt orders; never cancel the player's target.
 	for p in scaffold_cells.keys():
 		if not bool(scaffold_cells[p]):

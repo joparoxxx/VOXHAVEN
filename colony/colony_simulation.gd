@@ -51,6 +51,7 @@ var elapsed := 0.0
 var accumulator := 0.0
 # Excavation planner needs changes, not four full area scans each second.
 var planner_refresh_elapsed := 0.0
+var scaffold_refresh_elapsed := 0.0
 # Ground support depends only on the worker's cell and terrain edit revision.
 # Re-checking identical cells twice every tick was wasted work on idle phones.
 var _ground_cache: Dictionary = {}
@@ -92,6 +93,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	logistics.builder_ref = weakref(builder)
 	builder.woodcut = woodcut
 	builder.mining = mining
+	mining.scaffold_builder_ref = weakref(builder)
 	mining.build_stands = builder.work_positions
 	mining.chop_stands = woodcut.work_positions
 	dig.mining = mining
@@ -101,6 +103,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	clock.restore(Clock.START_TICK)
 	accumulator = 0.0
 	planner_refresh_elapsed = 0.0
+	scaffold_refresh_elapsed = 0.0
 	_ground_cache.clear()
 	_gravity_world = null
 	_fall_no_landing.clear()
@@ -263,6 +266,10 @@ func advance(delta: float) -> void:
 				dig.schedule(true)
 		else:
 			planner_refresh_elapsed = 0.0
+		scaffold_refresh_elapsed += STEP
+		if scaffold_refresh_elapsed >= 1.0:
+			scaffold_refresh_elapsed = 0.0
+			builder.tick_scaffold()
 		var targets := _mining_clearance_targets()
 		mining.clearance_targets = targets
 		# One bounded snapshot shared by all workers in this fixed step.
@@ -734,8 +741,12 @@ func execute(c: Colonist) -> void:
 				if builder.reserve(c):
 					c.activity = "Going to build"
 					return
+				if _leave_finished_scaffold(c): return
 				if mining.reserve(c):
 					c.activity = "Going to dig"
+					return
+				if builder.try_scaffold(c):
+					c.activity = "Planning temporary access"
 					return
 			"Farmer":
 				if farm.reserve(c,logistics):
@@ -896,6 +907,19 @@ func _resume_passage(c: Colonist) -> bool:
 	return true
 
 # Divide mining/woodcut priority between colonists so neither job type starves.
+# Return an idle builder from its temporary access before cleaning it.
+# Never interrupt an active assignment, manual move, or carried resource.
+func _leave_finished_scaffold(c: Colonist) -> bool:
+	if not builder.scaffold_finished() or not builder.scaffold_cells.has(c.position+Vector3i.DOWN): return false
+	if active_job_count(c.id) != 0 or not c.route.is_empty() or manual_moves.has(c.id): return false
+	var entry: Vector3i = builder.scaffold_entry
+	var route := Nav.route(terrain,c.position,entry,_occupied_cells(c))
+	if route.is_empty(): return false
+	c.route = route
+	c.actions.clear()
+	c.activity = "Leaving temporary access"
+	return true
+
 func _reserve_work(c: Colonist) -> bool:
 	var assigned := false
 	if c.id % 2 == 0:
