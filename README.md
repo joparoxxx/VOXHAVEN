@@ -14,6 +14,10 @@ New World (Backup) → select integer seed, terrain (Balanced/Flatlands/Mountain
 
 GitHub Actions → **Gameplay function tests** → Run workflow → choose `colonist-v2`, `terrain`, `economy`, `worldgen` or `all`. The test runner is `bash tests/run_gameplay.sh colonist-v2` (after project import with Godot 4.5.1; Linux with bash and timeout). Per-test logs and a Markdown PASS/FAIL summary are retained even if a case fails. This avoids APK exports and the asset/rendering smoke suite; focused tests still use the real Godot simulation and selected profile/controls regressions. Full Godot validation remains required for major milestones. Add a deterministic regression for each new gameplay behavior.
 
+## Temporary construction access and position persistence
+
+Builders can plan one bounded temporary Dirt staircase when an otherwise supported high block is out of reach (3 rises / 6 real Dirt units, flat accessible approach). Standard build jobs pay for each block. On completion/cancellation, eligible temporary blocks are dismantled through standard mining and returned as drops; uncertain support/worker clearance keeps the scaffold. The initial scope excludes arbitrary cliffs, tall shafts and undelivered wood orders. Saved worlds retain temporary ownership and safe colonist feet coordinates; invalid, occupied or threatened saved positions use bounded spawn fallback. Moving-blocker traffic can reroute without dropping the current task. New combined runtime validation pending; prior 7cf1d22 terrain and full Godot PASS. Physical Android NOT RUN.
+
 ## Mine stairs and ramps
 
 Select the entrance first and a farther end point second, choose Mine Area → Mine stairs (tunnel) or Mine ramp (tunnel), set depth and confirm. Stairs descend one block per cell; ramps one per two cells. Extra cells form a level passage. The excavation preserves the roof and floor and clears two-block body space plus jump headroom where required. Too-short lines, water, missing floors, protected trees/furniture and existing plans are rejected. Work progresses entrance-first; cancelling an unfinished tread also cancels its dependent suffix. Focused terrain regression pending.

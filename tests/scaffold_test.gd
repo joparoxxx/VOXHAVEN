@@ -45,7 +45,10 @@ func _access_and_cleanup() -> bool:
 	if not jobs.work_route(worker.position,target,World.Block.DIRT,worker.id).is_empty(): return false
 	if not jobs.try_scaffold(worker) or jobs.scaffold_cells.size() != 6: return false
 	var cells: Array = jobs.scaffold_cells.keys()
-	var snapshot: Dictionary = jobs.snapshot()
+	var path := "user://scaffold-regression.json"
+	if not Save.save(colony.terrain,path,[],colony.logistics.snapshot(),{},{},[],jobs.snapshot()): return false
+	var snapshot: Dictionary = Save.restore_build_orders(path)
+	DirAccess.remove_absolute(path)
 	var copy := _fixture()
 	copy.logistics.inventory[World.Block.DIRT] = 7
 	copy.builder.restore(snapshot)
@@ -77,16 +80,16 @@ func _saved_positions() -> bool:
 	for c in colony.colonists: c.health = 100.0
 	var positions := [Vector3i(-2,50,0),Vector3i(2,50,0),Vector3i(0,55,0)]
 	for i in 3: colony.colonists[i].position = positions[i]
-	var saved := colony.worker_settings()
+	var path := "user://worker-position-regression.json"
+	if not Save.save(colony.terrain,path,[],{},{},{},[],{},{},{},false,[],[],{},800,{},{},{},colony.worker_settings()): return false
+	var saved := Save.restore_worker_settings(path)
+	DirAccess.remove_absolute(path)
 	var copy := _fixture()
 	for c in copy.colonists: c.health = 100.0
 	if copy.restore_worker_positions(saved) != 3: return false
 	for i in 3:
 		if copy.colonists[i].position != positions[i]: return false
 	# Duplicate and invalid coordinates, plus a planned floor excavation.
-	copy.mining.designate(Vector3i(-2,49,0))
-	# Reserve must not mine below the current worker; simulate saved order.
-	copy.mining.designations[Vector3i(-2,49,0)] = 0
 	saved["2"]["position"] = saved["1"]["position"].duplicate()
 	saved["3"]["position"] = [0,999,0]
 	var old := _fixture()

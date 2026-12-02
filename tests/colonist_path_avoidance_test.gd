@@ -86,6 +86,7 @@ func _initialize() -> void:
 	stuck.route = Nav.route(world,stuck.position,stand)
 	no_detour.advance(Colony.STEP * 3)
 	_check(not no_detour.mining.has_assignment(stuck.id) and no_detour.mining.designations.has(target) and stuck.position != no_detour.colonists[1].position,"no detour releases reservation but keeps the mining order")
+	_moving_blocker_detour()
 	_staircase_handoff()
 	_idle_staircase_blocker()
 	print("Colonist path avoidance: ","PASS" if failures == 0 else "FAIL")
@@ -158,3 +159,31 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAIL: ",message)
+
+func _moving_blocker_detour() -> void:
+	var world := FlatWorld.new()
+	for x in range(5):
+		for z in range(2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	var mover = colony.colonists[0]
+	var blocker = colony.colonists[1]
+	colony.colonists[2].health = 0.0
+	mover.job_role = "Builder"
+	blocker.job_role = "Builder"
+	blocker.position = Vector3i(1,50,0)
+	blocker.route = Nav.route(world,blocker.position,Vector3i(3,50,0))
+	var goal := Vector3i(4,50,0)
+	mover.route = Nav.route(world,mover.position,goal)
+	colony.manual_moves[mover.id] = goal
+	# Hold the blocker in place to model congestion ahead, but keep its
+	# nonempty route. Only execute the moving worker in this fixture.
+	colony.execute(mover)
+	colony.execute(mover)
+	_check(not mover.route.is_empty() and mover.route[0] != blocker.position and mover.route[-1] == goal and colony.manual_moves.get(mover.id) == goal,"moving blocker detour retains manual destination")
+	for tick in range(12):
+		if mover.position == goal: break
+		colony.execute(mover)
+	_check(mover.position == goal and mover.position != blocker.position,"moving blocker detour reaches goal without overlap")

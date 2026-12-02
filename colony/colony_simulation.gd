@@ -590,14 +590,16 @@ func execute(c: Colonist) -> void:
 				if previous_wait < REPATH_DELAY and c.path_wait >= REPATH_DELAY:
 					if not other.route.is_empty() and other.route[0] == c.position:
 						if _negotiate_passage(c,other): return
-					elif other.route.is_empty():
+					else:
+						# A moving blocker can itself be stuck in traffic. Try a
+						# bounded detour once before giving up the current job.
 						var alternative := Nav.route(terrain,c.position,c.route[-1],_occupied_cells(c))
 						if not alternative.is_empty():
 							c.route = alternative
 							c.path_wait = 0.0
 							c.activity = "Finding another path"
 							return
-						if _make_idle_room(other,c):
+						if other.route.is_empty() and _make_idle_room(other,c):
 							c.path_wait = 0.0
 							return
 				if c.path_wait >= YIELD_TIMEOUT:
