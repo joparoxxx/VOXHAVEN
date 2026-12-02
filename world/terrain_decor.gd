@@ -33,7 +33,7 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 			elif biome != World.Biome.FOREST: continue
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(Vector3i(gx,world.world_seed,gz))
-			if not starter and rng.randf() >= density: continue
+			if not starter and rng.randf() > density: continue
 			var p := Vector3i(gx,world.surface_at(gx,gz),gz)
 			var ground := world.block_at(p)
 			var allowed := ground == World.Block.GRASS or (world.generator_version == World.GENERATOR_V2 and ((biome == World.Biome.FROZEN and ground == World.Block.SNOW) or (biome == World.Biome.DESERT and ground == World.Block.SAND)))
