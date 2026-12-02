@@ -19,7 +19,9 @@ func _initialize() -> void:
 	print("Movement preserves carried resources: ", "PASS" if delivery_ok else "FAIL")
 	var retry_ok := _blocked_route_retry()
 	print("Blocked job memory, claim release and retry: ", "PASS" if retry_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok else 1)
+	var progress_ok := _work_progress()
+	print("Live progress and completed job memory: ", "PASS" if progress_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -148,3 +150,28 @@ func _blocked_route_retry() -> bool:
 	if not first.can_retry_work("build",target,world.edit_revision): return false
 	for x in range(20): first.defer_work("mine",Vector3i(x,49,0),world.edit_revision,"Path blocked")
 	return first.deferred_work.size() == first.MAX_DEFERRED_JOBS and colony.logistics.available_units(World.Block.DIRT) == 1
+
+func _work_progress() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-2,4):
+		for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var c = colony.colonists[0]
+	var target := Vector3i(1,49,0)
+	if not colony.mining.designate(target) or not colony.mining.reserve(c): return false
+	if colony.worker_progress(c) != -1.0: return false
+	c.activity = "Mining"
+	var duration := colony.current_work_duration(c)
+	if duration <= 0.0: return false
+	c.work_progress = duration*0.5
+	if not is_equal_approx(colony.worker_progress(c),0.5): return false
+	c.defer_work("mine",target,world.edit_revision,"Earlier blocked route")
+	c.work_progress = duration
+	colony.advance(Colony.STEP)
+	return world.block_at(target) == World.Block.AIR and c.last_interrupted.is_empty() and colony.worker_progress(c) < 0.0
