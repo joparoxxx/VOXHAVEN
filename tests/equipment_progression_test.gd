@@ -14,9 +14,11 @@ class FlatWorld extends "res://world/voxel_world.gd":
 func _initialize() -> void:
 	var equipment := _tools_and_recipes()
 	var generation := _world_versions()
+	var enhancement := _enhancement()
+	print("Tool enhancement transactions, timing and persistence: ","PASS" if enhancement else "FAIL")
 	print("Advanced equipment transactions and recipes: ","PASS" if equipment else "FAIL")
 	print("Versioned ore generation and persistence: ","PASS" if generation else "FAIL")
-	quit(0 if equipment and generation else 1)
+	quit(0 if equipment and generation and enhancement else 1)
 
 func _tools_and_recipes() -> bool:
 	var world := FlatWorld.new()
@@ -76,6 +78,51 @@ func _tools_and_recipes() -> bool:
 		colony.advance(Colony.STEP)
 		if world.block_at(target) == World.Block.AIR: break
 	return world.block_at(target) == World.Block.AIR and stock.supply_units(World.Block.DIAMOND_ORE) == 1
+
+func _enhancement() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i.ZERO)
+	colony.set_role(1,"Miner")
+	colony.enable_equipment_progression()
+	var c = colony.colonists[0]
+	var stock = colony.logistics
+	if not colony.set_tool(1,Tools.WOOD_PICKAXE): return false
+	stock.inventory[Resources.WOOD] = 1
+	if not stock.reserve_stock(99,Resources.WOOD,1) or colony.enhance_tool(1): return false
+	stock.release_stock(99)
+	var wood_time: float = c.tool_duration("ore",2.0)
+	if not colony.enhance_tool(1) or c.wood_rank != 1 or stock.available_units(Resources.WOOD) != 0: return false
+	if not is_equal_approx(c.tool_duration("ore",2.0),wood_time*0.975) or c.wood_remaining != Tools.WOOD_DURABILITY: return false
+	stock.inventory[Resources.IRON_INGOT] = 24
+	if not colony.set_tool(1,Tools.IRON_PICKAXE): return false
+	var base_time: float = c.tool_duration("ore",2.0)
+	c.paid_remaining = 200
+	for rank in range(10):
+		var before: int = stock.available_units(Resources.IRON_INGOT)
+		if not colony.enhance_tool(1) or c.paid_rank != rank+1 or stock.available_units(Resources.IRON_INGOT) != before-Tools.enhancement_cost(rank): return false
+	if c.paid_remaining != 200 or c.equipment_glint_rank() != 10 or not is_equal_approx(c.tool_duration("ore",2.0),base_time*0.75): return false
+	var left: int = stock.available_units(Resources.IRON_INGOT)
+	if colony.enhance_tool(1) or stock.available_units(Resources.IRON_INGOT) != left: return false
+	if not colony.set_tool(1,Tools.IRON_AXE) or c.paid_rank != 10: return false
+	var copy := Colony.new()
+	copy.initialize(Vector3i.ZERO)
+	copy.restore_worker_tools(colony.worker_tools())
+	var encoded = JSON.parse_string(JSON.stringify(colony.worker_equipment()))
+	copy.restore_worker_equipment(encoded)
+	if copy.colonists[0].paid_rank != 10 or copy.colonists[0].wood_rank != 1 or copy.colonists[0].paid_remaining != 200: return false
+	copy.restore_worker_equipment({"1":{"paid_rank":"bad","wood_rank":-2,"paid":200}})
+	if copy.colonists[0].paid_rank != 0 or copy.colonists[0].wood_rank != 0: return false
+	c.paid_remaining = 1
+	c.wear_tool()
+	if c.paid_rank != 0 or c.wood_rank != 1 or c.effective_tool() != Tools.WOOD_AXE: return false
+	stock.inventory[Resources.WOOD] = 10
+	c.route.append(Vector3i(1,0,0))
+	if colony.enhance_tool(1) or stock.available_units(Resources.WOOD) != 10: return false
+	c.route.clear()
+	c.wood_remaining = 0
+	if colony.enhance_tool(1) or c.equipment_glint_rank() != 0: return false
+	if not colony.repair_wood_tool(1) or c.wood_rank != 1: return false
+	return true
 
 func _world_versions() -> bool:
 	var old := World.new(123,World.GENERATOR_V2,{"ore":2})

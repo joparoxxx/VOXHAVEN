@@ -2,6 +2,9 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Equipment enhancement V1 — 2026-12-02
+Owner assigned primary tool enhancement independently of visual repair. Material-paid +1–10 with bounded duration bonuses, idle-only transaction, wear-preserving rank and save compatibility, profile controls and external glint rank hook implemented. Focused gameplay regression pending; no new visuals or APK. Bag material tiers, furnace/fuel, armor and external equipment presentation remain pending.
+
 ## Equipment progression V2 — 2026-12-02
 
 Implemented advanced material tools, recipes, mining requirements and versioned V3 ore generation. Gold remains fastest but fragile; Iron → Diamond → Heavensteel is durable progression. Stable IDs append only, existing V1/V2 terrain unchanged. Existing workshop processes single material recipes; dedicated furnace/fuel, enhancement +1–10, armor, combat equipment and bag material tiers pending. Temporary atlas mappings and existing character models retained. Prior colonist progression run failed reserved keyword trait; source fix included. Combined gameplay validation pending, physical Android NOT RUN.

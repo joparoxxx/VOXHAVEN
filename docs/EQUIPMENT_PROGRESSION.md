@@ -30,6 +30,11 @@ Quantities and multipliers remain provisional. Wood/Stone/Copper stats now have 
 
 Avoid generating all 21 variants as baked character GLBs. Reuse existing character rig and animations, shared tool meshes/materials where possible; original tier silhouettes and colors must be distinguishable even when zoomed out. Limit new props to 200 triangles, target 1 material per tool, 16–64 pixel texture or shared atlas. No per-frame material allocations. No new block IDs or runtime changes in this checkpoint.
 
+## Primary tool enhancement +1–10 (implementation)
+- Deterministic +1 per transaction, no random failure. Costs 1 same-material unit for +1–3, 2 for +4–6, 3 for +7–9, 4 for +10 (22 total). Wood uses Wood; paid tools use the corresponding processed material. Main available stock excludes reserved units.
+- Each rank reduces nominal work duration by 2.5 percentage points, max 25%; fixed ticks can quantize gains. Durability and ore eligibility unchanged. Worn Wood loses bonus until repaired; rank remains on its shared Wood pool. Paid rank stays with same-material variant exchange, resets on break, material change or role reset. No refund of enhancement material.
+- Profile uses an idle-only Enhance button and actual cost/refusal feedback; optional version-1 save fields default +0. External renderer can read equipment_glint_rank(); no glint shader, models or textures produced here. Values provisional; focused progression CI pending.
+
 ## Existing asset audit
 
 Catalog lists Quaternius Cube World Tools/Axe_Wood.gltf, Pickaxe_Wood.gltf, matching Stone, Gold, Diamond pairs. No matching copper/iron/final-tier pair found in catalog tree; no matching mallet family. Cube World provenance/license unverified in repo (assets/CREDITS.md, asset-validation skill); candidates only, do not integrate or trace pending provenance verification. KayKit RPG Tools Bits axe.gltf, pickaxe.gltf, mallet.gltf exist with bundled License.txt; existing CL1 character GLBs include baked pickaxe/axe variants, runtime mallet attachment uses KayKit. Existing copper variants reuse these visual models; not material-specific. Do not replace or edit third-party meshes in the original design workflow.

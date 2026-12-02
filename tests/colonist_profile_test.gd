@@ -136,6 +136,13 @@ func _run() -> void:
 	colony.enable_equipment_progression()
 	ok = ok and colony.colonists[0].effective_tool() == Tools.WOOD_AXE
 	var worker = colony.colonists[0]
+	# The profile enhancement button debits material and uses the existing save signal.
+	profile.bind_colony(colony,0)
+	colony.logistics.inventory[Resources.WOOD] = 1
+	profile.refresh()
+	ok = ok and not profile.enhance_tool_button.disabled
+	profile.enhance_tool_button.pressed.emit()
+	ok = ok and worker.wood_rank == 1 and profile.enhancement_status.text.contains("+1 / +10") and colony.logistics.available_units(Resources.WOOD) == 0
 	worker.wood_remaining = 1
 	worker.wear_tool()
 	ok = ok and worker.wood_remaining == 0 and worker.can_work("chop") and worker.tool_duration("chop",1.0) > 1.25

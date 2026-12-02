@@ -1142,6 +1142,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		# Recover paid equipment before the existing role-starter reset.
 		_reclaim_paid_tool(c)
 		c.paid_remaining = 0
+		c.paid_rank = 0
 		c.clear_interrupted_work()
 		c.job_role = new_role
 		_maintenance_retry.erase(c.id)
@@ -1232,8 +1233,10 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 					if remaining == 0: logistics.inventory.erase(new_material)
 					else: logistics.inventory[new_material] = remaining
 				_reclaim_paid_tool(c)
+				c.paid_rank = 0
 				c.paid_remaining = Tools.max_durability(tool) if new_material != 0 else 0
 		else:
+			c.paid_rank = 0
 			c.paid_remaining = Tools.max_durability(tool) if Tools.material(tool) != 0 else 0
 		cancel_move(c.id)
 		mining.release(c.id)
@@ -1252,6 +1255,35 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		_idle_yields.erase(c.id)
 		c.tool_id = tool
 		c.activity = "Idle"
+		return true
+	return false
+
+# Instant main-stock transaction, like existing equipment selection. No job
+# cancellation, free repair, refund of enhancement materials or rank transfer.
+func tool_enhancement_issue(c: Colonist) -> String:
+	if c.health <= 0.0: return "Colonist unavailable"
+	var material := Tools.enhancement_material(c.effective_tool())
+	if material == 0: return "Equip a material tool"
+	var rank := c.enhancement_rank()
+	if rank >= Tools.MAX_ENHANCEMENT: return "Maximum enhancement"
+	if c.durability() <= 0: return "Repair or replace worn tool first"
+	if active_job_count(c.id) != 0 or manual_moves.has(c.id) or rescue_requests.has(c.id) or not c.route.is_empty() or logistics.carried.has(c.id) or c.resting:
+		return "Wait until colonist is idle"
+	if logistics.available_units(material) < Tools.enhancement_cost(rank): return "Insufficient available materials"
+	return ""
+
+func enhance_tool(worker_id: int) -> bool:
+	for c in colonists:
+		if c.id != worker_id: continue
+		if not tool_enhancement_issue(c).is_empty(): return false
+		var tool := c.effective_tool()
+		var material := Tools.enhancement_material(tool)
+		var cost := Tools.enhancement_cost(c.enhancement_rank())
+		var remaining := int(logistics.inventory.get(material,0))-cost
+		if remaining == 0: logistics.inventory.erase(material)
+		else: logistics.inventory[material] = remaining
+		if Tools.is_wood(tool): c.wood_rank += 1
+		else: c.paid_rank += 1
 		return true
 	return false
 
@@ -1378,13 +1410,18 @@ func restore_worker_settings(saved: Dictionary) -> void:
 func worker_equipment() -> Dictionary:
 	var result := {}
 	for c in colonists:
-		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank}
+		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank,"wood_rank":c.wood_rank,"paid_rank":c.paid_rank}
 	return result
 
 func restore_worker_equipment(saved: Dictionary) -> void:
 	for c in colonists:
 		var row = saved.get(str(c.id),{})
+		c.wood_rank = 0
+		c.paid_rank = 0
 		if not row is Dictionary: continue
+		c.wood_rank = c._bounded_counter(row.get("wood_rank",0),Tools.MAX_ENHANCEMENT)
+		if Tools.material(c.tool_id) != 0:
+			c.paid_rank = c._bounded_counter(row.get("paid_rank",0),Tools.MAX_ENHANCEMENT)
 		c.bag_rank = 0
 		var rank = row.get("bag_rank",0)
 		if (rank is int or rank is float) and is_finite(float(rank)) and float(rank) == floor(float(rank)):
@@ -1398,7 +1435,9 @@ func restore_worker_equipment(saved: Dictionary) -> void:
 		var paid = row.get("paid",max_paid)
 		if (paid is int or paid is float) and is_finite(float(paid)) and float(paid) == floor(float(paid)):
 			c.paid_remaining = int(clampf(float(paid),0.0,float(max_paid)))
-		if max_paid > 0 and c.paid_remaining == 0: c.tool_id = Tools.wood_for(c.tool_id)
+		if max_paid > 0 and c.paid_remaining == 0:
+			c.paid_rank = 0
+			c.tool_id = Tools.wood_for(c.tool_id)
 
 func rename_colonist(id: int, proposed: String) -> bool:
 	var clean := Names.validated(proposed)

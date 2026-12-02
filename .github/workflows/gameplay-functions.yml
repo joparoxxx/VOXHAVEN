@@ -69,7 +69,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee gameplay-test-logs/import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' gameplay-test-logs/import.log; then exit 1; fi
       # Revalidate registry constant repair and exact stable ID membership.
-      - name: Run combined colonist and equipment progression regressions
+      - name: Run combined colonist, equipment and enhancement progression regressions
         env:
           GAMEPLAY_SUITE: ${{ inputs.suite || 'progression' }}
         run: bash tests/run_gameplay.sh "$GAMEPLAY_SUITE"

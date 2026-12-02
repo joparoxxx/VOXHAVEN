@@ -32,6 +32,8 @@ var role_description: Label
 var tool_selector: OptionButton
 var tool_description: Label
 var repair_wood_button: Button
+var enhance_tool_button: Button
+var enhancement_status: Label
 var mastery_label: Label
 var attributes_label: Label
 var maintenance_toggle: CheckButton
@@ -233,6 +235,14 @@ func _ready() -> void:
 	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
 	repair_wood_button.pressed.connect(_repair_wood_tool)
 	contents.add_child(repair_wood_button)
+	enhancement_status = Label.new()
+	enhancement_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	contents.add_child(enhancement_status)
+	enhance_tool_button = Button.new()
+	enhance_tool_button.custom_minimum_size.y = 48
+	Frontier.decorate(enhance_tool_button,"build","FrontierUtility")
+	enhance_tool_button.pressed.connect(_enhance_tool)
+	contents.add_child(enhance_tool_button)
 	maintenance_toggle = CheckButton.new()
 	maintenance_toggle.text = "Auto repair / replace tools"
 	maintenance_toggle.custom_minimum_size.y = 48
@@ -364,6 +374,12 @@ func _upgrade_bag() -> void:
 		tool_changed.emit(selected_index)
 	refresh()
 
+func _enhance_tool() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.enhance_tool(colony.colonists[selected_index].id):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func _repair_wood_tool() -> void:
 	if colony == null or selected_index >= colony.colonists.size(): return
 	if colony.repair_wood_tool(colony.colonists[selected_index].id):
@@ -431,6 +447,16 @@ func refresh() -> void:
 	maintenance_toggle.disabled = not worker.progression_enabled or worker.health <= 0.0
 	var effective: int = worker.effective_tool()
 	var maximum := Tools.max_durability(effective)
+	var enhancement: int = worker.enhancement_rank()
+	var enhance_material := Tools.enhancement_material(effective)
+	var issue := colony.tool_enhancement_issue(worker)
+	enhancement_status.visible = enhance_material != 0
+	enhance_tool_button.visible = enhancement_status.visible
+	enhancement_status.text = "Enhancement +%d / +%d • %.1f%% shorter work time" % [enhancement,Tools.MAX_ENHANCEMENT,100.0*(1.0-Tools.enhancement_multiplier(enhancement))]
+	if worker.durability() <= 0: enhancement_status.text += " (inactive while worn)"
+	if not issue.is_empty(): enhancement_status.text += "\n"+issue
+	enhance_tool_button.disabled = not issue.is_empty()
+	enhance_tool_button.text = "Enhance +%d (%d %s)" % [enhancement+1,Tools.enhancement_cost(enhancement),Resources.display_name(enhance_material)] if enhancement < Tools.MAX_ENHANCEMENT else "Fully enhanced"
 	repair_wood_button.visible = Tools.is_wood(effective)
 	repair_wood_button.disabled = worker.health <= 0.0 or worker.wood_remaining >= Tools.WOOD_DURABILITY or colony.logistics.available_units(Resources.WOOD) < Tools.WOOD_REPAIR_COST
 	if worker.tool_id == Tools.AUTO:

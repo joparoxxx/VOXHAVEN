@@ -26,6 +26,9 @@ var tool_id: int = Tools.AUTO
 var tiered_equipment := false
 var wood_remaining := Tools.WOOD_DURABILITY
 var paid_remaining := 0
+# Wood shares its existing wear pool across starter variants; paid rank follows the owned material.
+var wood_rank := 0
+var paid_rank := 0
 # Backpack rank is independent of the worker's primary tool and occupation.
 const BAG_BASE_CAPACITY := 16
 const BAG_MAX_RANK := 10
@@ -195,8 +198,20 @@ func durability() -> int:
 	if Tools.material(tool) != 0: return paid_remaining
 	return 0
 
+func enhancement_rank() -> int:
+	var tool := effective_tool()
+	if Tools.is_wood(tool): return wood_rank
+	if Tools.material(tool) != 0: return paid_rank
+	return 0
+
+# Stable presentation hook; no material allocation or visual dependency.
+func equipment_glint_rank() -> int:
+	return enhancement_rank() if durability() > 0 else 0
+
+# Combined equipment timing modifier used by mining, crafting and building.
 func wear_multiplier() -> float:
-	return Tools.WORN_WOOD_MULTIPLIER if Tools.is_wood(effective_tool()) and wood_remaining == 0 else 1.0
+	if Tools.is_wood(effective_tool()) and wood_remaining == 0: return Tools.WORN_WOOD_MULTIPLIER
+	return Tools.enhancement_multiplier(enhancement_rank())
 
 func tool_duration(work: String, base: float) -> float:
 	var skill := "Timber" if work == "chop" else ("Mining" if work == "ore" else "Building")
@@ -211,6 +226,7 @@ func wear_tool() -> void:
 	elif Tools.material(tool) != 0:
 		paid_remaining = maxi(0,paid_remaining-1)
 		if paid_remaining == 0:
+			paid_rank = 0
 			if progression_enabled: preferred_tool = tool
 			tool_id = Tools.wood_for(tool)
 			activity = "Tool worn out — using Wood"

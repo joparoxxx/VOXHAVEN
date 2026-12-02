@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — Primary tool enhancement +1–10
+- Owner assigned enhancement while separate visual agent handles atmosphere. Added material-paid +0–10 ranks for Wood and current paid tier, 1/2/3/4 same-tier material cost at successive rank bands, 2.5 percentage points shorter nominal work time each rank, max 25%. No durability reset or change to ore gates. Existing Wood pool preserves its own rank on repair/role swaps; paid rank survives same-material exchange but is lost on break, role reset or material change; enhancement cost is not salvaged. Worn Wood bonus inactive until repair.
+- Idle-only atomic stock transaction, respects claims and movement/cargo; profile shows rank, next cost and refusal reason; existing save signal persists optional wood_rank/paid_rank fields (legacy +0, bounded recovery). Stable equipment_glint_rank() hook only; external visual agent owns rendering/assets. Existing bag progression untouched.
+- Expanded existing equipment and profile regression cases and triggered focused progression CI only. Runtime pending; full Godot, visual and Android NOT RUN. Next verify CI and fix failures, then enhancement balance and bag material tiers.
+
+
 ## 2026-12-02 — V9 background renderer replacement
 - Visual 46887056871 FAILED with cloud movement delta 0.0 and cloud toggle delta failure; other visual jobs passed. Do not repeat the failed GLES3 sky UV normalization. Replaced sky pass with CanvasItem shader / dedicated negative CanvasLayer and Environment.BG_CANVAS, with pointer input ignored, Low/cutaway hiding and correct foreground compositing. Existing pixel assertions unchanged, additional gameplay orthographic motion and opaque terrain checks. New Visual validation pending; no gameplay or APK changes. Device NOT RUN.
 
