@@ -52,6 +52,9 @@ func _run() -> void:
 	camera.look_at(Vector3(0,4,0))
 	camera.make_current()
 	var sky := Atmosphere.new()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	sky.set_viewport_size(root.get_texture().get_size())
 	var options := Style.preset(2)
 	var low := Style.preset(0)
 	check(not low["sky"] and not low["clouds"],"low skips sky shader")
@@ -61,15 +64,20 @@ func _run() -> void:
 	Style.lighting(env,sun,12.0,1.0,options)
 	sky.apply(env,12.0,1.0,options,true)
 	check(env.background_mode == Environment.BG_SKY and env.sky != null,"runtime sky attached")
+	check(sky.material.get_shader_parameter("viewport_size") == Vector2(root.get_texture().get_size()),"sky uses actual render-target dimensions")
 	var day := await capture("09_atmosphere_day.png")
 	var phase_before := sky.phase
 	sky.tick(1.0,options,true)
 	check(sky.phase > phase_before,"cloud phase advances")
 	var shifted := await capture("10_cloud_movement.png")
-	check(image_delta(day,shifted) > 0.0001,"cloud movement changes actual rendered pixels")
+	var movement_delta := image_delta(day,shifted)
+	print("Cloud screenshot RGB delta: ",movement_delta)
+	check(movement_delta > 0.0001,"cloud movement changes actual rendered pixels")
 	options["clouds"] = false
 	sky.apply(env,12.0,1.0,options,true)
 	check(float(sky.material.get_shader_parameter("cloud_enabled")) == 0.0,"cloud toggle")
+	var cloudless := await capture("10b_clouds_disabled.png")
+	check(image_delta(shifted,cloudless) > 0.0001,"cloud toggle changes actual rendered pixels")
 	var fixed_phase := sky.phase
 	sky.tick(1.0,options,true)
 	check(sky.phase == fixed_phase,"disabled clouds stop phase")
@@ -135,8 +143,10 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 func capture(name: String) -> Image:
-	await process_frame
-	await RenderingServer.frame_post_draw
+	# Allow render-thread uniforms and sky background to settle, without moving phase.
+	for frame in 2:
+		await process_frame
+		await RenderingServer.frame_post_draw
 	var result := root.get_texture().get_image()
 	if result == null or result.is_empty():
 		check(false,"render "+name)

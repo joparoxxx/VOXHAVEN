@@ -8,6 +8,7 @@ var storm_time := 0.0
 var flash := 0.0
 var elapsed_since_update := 0.0
 var active := false
+var viewport_size := Vector2(1280,720)
 
 static func palette(hour: float, daylight: float, mode: int) -> Dictionary:
 	var twilight := maxf(0.0,1.0-minf(absf(hour-6.5),absf(hour-17.5))/2.5)
@@ -28,10 +29,17 @@ func _ensure() -> void:
 	if sky != null: return
 	material = ShaderMaterial.new()
 	material.shader = SHADER
+	material.set_shader_parameter("viewport_size",viewport_size)
 	sky = Sky.new()
 	sky.sky_material = material
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+
+# The render-target size, not the logical Control layout, is required by GLES3.
+func set_viewport_size(value: Vector2) -> void:
+	if value.x <= 0.0 or value.y <= 0.0 or value == viewport_size: return
+	viewport_size = value
+	if material != null: material.set_shader_parameter("viewport_size",viewport_size)
 
 func apply(env: Environment, hour: float, daylight: float, options: Dictionary, full_view: bool) -> void:
 	active = full_view and bool(options.get("sky",true))

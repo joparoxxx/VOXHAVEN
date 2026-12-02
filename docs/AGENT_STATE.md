@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — V9 visual CI root cause repair
+- 46881230599 failed import because equipment registry IDS was not a constant expression; 17149dd fixed it and gameplay 46883046615 PASS. Visual retry 46884004272 passed import, material/geometry, model/animation and frozen-world, but failed actual rendered cloud movement (one atmosphere assertion). Confirmed Godot 4.5.1 GLES3 sky source supplies gl_FragCoord.xy instead of normalized SCREEN_UV (upstream issue #121522). Repair normalizes by render-target size and flips Y only on Compatibility, preserves existing movement pixel threshold, adds visible cloud-toggle check and settles two frames per capture. Visual retry pending; device NOT RUN, no APK or gameplay changes.
+
+
 ## 2026-12-02 — Gameplay registry compile repair
 - Gameplay run [46879976080](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46879976080) on 169812f FAILED at import: tool_registry.gd:50, IDS constant expression. Progression tests were skipped. Replaced all three concatenated constant arrays with equivalent literal arrays, preserving stable IDs, paid ordering and equipment behavior. Added exact membership regression and requested only focused progression CI. Runtime result pending; full Godot, visual and Android NOT RUN for this repair.
 

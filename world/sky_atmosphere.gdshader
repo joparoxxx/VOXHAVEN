@@ -9,6 +9,7 @@ uniform float cloud_phase = 0.0;
 uniform float cloud_enabled = 1.0;
 uniform float overcast = 0.0;
 uniform float flash = 0.0;
+uniform vec2 viewport_size = vec2(1280.0,720.0);
 
 float hash_cell(vec2 p) {
     return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
@@ -23,6 +24,13 @@ void sky() {
         COLOR = mix(horizon.rgb,zenith.rgb,smoothstep(0.0,1.0,EYEDIR.y));
     } else {
         vec2 uv = SCREEN_UV;
+        // Godot 4.5.1 GLES3 sky.glsl passes raw gl_FragCoord.xy here,
+        // unlike the normalized UV on RD. See upstream issue #121522.
+        #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+            uv = uv / max(viewport_size,vec2(1.0));
+            uv.y = 1.0 - uv.y;
+        #endif
+        uv = clamp(uv,vec2(0.0),vec2(1.0));
         vec3 col = mix(zenith.rgb,horizon.rgb,smoothstep(0.05,0.95,uv.y));
         float night = 1.0-smoothstep(0.06,0.50,day);
         vec2 grid = uv*vec2(96.0,54.0);

@@ -1810,6 +1810,7 @@ func _update_daylight() -> void:
 	if sun_light == null or daylight_environment == null or _last_light_tick == colony.clock.ticks: return
 	_last_light_tick = colony.clock.ticks
 	VisualStyle.lighting(daylight_environment,sun_light,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
+	sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
 	sky_atmosphere.apply(daylight_environment,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
 
 func update_info() -> void:
@@ -3031,6 +3032,7 @@ func _process(_delta: float) -> void:
 		_update_mining_cracks()
 	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
 	var full_atmosphere := layer_y == World.HEIGHT-1
+	if sky_atmosphere.active: sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
 	sky_atmosphere.tick(_delta,graphics_options,full_atmosphere)
 	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,full_atmosphere,_weather_surface)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
