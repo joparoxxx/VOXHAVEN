@@ -514,7 +514,7 @@ func _ready() -> void:
 	selection_actions.add_child(area_shape_selector)
 	area_mine_selector = OptionButton.new()
 	area_mine_selector.custom_minimum_size = Vector2(140,48)
-	for label_text in ["Excavate","Level terrain","Mine stairs","Mine ramp","Tunnel","Mine layer"]: area_mine_selector.add_item(label_text)
+	for label_text in ["Excavate","Level terrain","Mine stairs (tunnel)","Mine ramp (tunnel)","Tunnel","Mine layer"]: area_mine_selector.add_item(label_text)
 	area_mine_selector.get_popup().theme = frontier_theme
 	area_mine_selector.item_selected.connect(_on_area_mine_mode)
 	selection_actions.add_child(area_mine_selector)
@@ -1774,7 +1774,7 @@ func _mine_selected() -> void:
 			clear_selection()
 			action_mode = "Pan"
 			status.text = "Descending tunnel queued: %d columns, %d blocks • entrance first" % [queued,int(plan["blocks"])]
-		else: status.text = "Stair unavailable; check the route"
+		else: status.text = "Descending tunnel unavailable; check the route"
 		return
 	var harvest := area_mine_mode not in [TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]
 	var result := WorkOrders.shaped_area(world,colony.mining,colony.woodcut,colony.dig,_selection_columns(),plan["bounds"],harvest,true)

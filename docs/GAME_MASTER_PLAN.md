@@ -21,6 +21,10 @@ Direct worker control approved: tap visible colonist in idle Camera OFF mode, ta
 
 Maintain mining/construction acceptance and extend colonists in order: P0 movement/repath/anti-stuck → bounded role job choice → manual movement and work zones → work presentation/feedback. Then P1 stats/skill XP, equipment gameplay (models delegated), individual schedules/housing/medical and personality/relationships; P2 recruitment/population cap and measured Android optimization. Do not expand population before reliability and device profiling. Local deterministic AI only. Baseline 7eeab39: Godot 46761899183 and Android export 46763363511 PASS; physical QA NOT RUN. First P0 slice verified by focused Gameplay function tests 46773685303 (6/6 PASS on 78a2e16); Visual validation 46773543693 PASS. Next P0 slice: worker-local route-failure cooldown/retry memory and real work progress implemented, awaiting focused combined gameplay validation. Automatic scaffolding, distinct clips and later systems remain open; physical QA NOT RUN.
 
+## Owner clarification — 2026-12-02: Mine stairs
+
+Mine stairs/ramp must create a descending underground tunnel, retaining overhead terrain and a solid floor. Ordered stages advance from entrance; clear two blocks of body space plus one extra at uphill launch cells for jumping. Reject incomplete/unsafe routes and preserve existing safety rules. Implemented source and regression tests; focused terrain validation pending.
+
 ## Owner priority override — 2026-12-01: Mining and block placement (P0)
 
 The owner directs development to focus on reliable mining and terrain block placement before any unrelated gameplay or asset expansion. This is an acceptance gate, not a reset or deletion of the longer roadmap. Retain existing systems, save compatibility, 16x16 chunks and Android rendering policy.

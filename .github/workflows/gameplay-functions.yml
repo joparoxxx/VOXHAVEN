@@ -69,7 +69,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|ERROR:' gameplay-test-logs/import.log; then exit 1; fi
       - name: Run gameplay and worldgen regressions
         env:
-          GAMEPLAY_SUITE: ${{ inputs.suite || 'colonist-v2' }}
+          GAMEPLAY_SUITE: ${{ inputs.suite || 'terrain' }}
         run: bash tests/run_gameplay.sh "$GAMEPLAY_SUITE"
       - name: Retain gameplay results
         if: always()

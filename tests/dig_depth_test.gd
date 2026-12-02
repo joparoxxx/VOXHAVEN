@@ -276,7 +276,7 @@ func _check_real_stairs() -> bool:
  var last := Vector3i(9,49,0)
  var keys := Plan.columns(first,last,Plan.Shape.LINE)
  var plan := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,8)
- if not str(plan.get("issue","")).is_empty() or int(plan["blocks"]) != 26: return false
+ if not str(plan.get("issue","")).is_empty() or int(plan["blocks"]) != 25: return false
  if colony.dig.request_stairs(plan) != 10 or colony.dig.active.size() != 1: return false
  var events: Array[Vector3i] = []
  colony.mining.mined.connect(func(p: Vector3i,_block: int) -> void: events.append(p))
@@ -285,7 +285,7 @@ func _check_real_stairs() -> bool:
   colony.advance(Colony.STEP)
   safe = safe and Nav.standable(world,colony.colonists[0].position)
   if colony.dig.columns.is_empty(): break
- var ok := safe and events.size() == 26 and colony.dig.columns.is_empty()
+ var ok := safe and events.size() == 25 and colony.dig.columns.is_empty()
  for i in range(1,events.size()):
   ok = ok and events[i].x >= events[i-1].x
   if events[i].x == events[i-1].x: ok = ok and events[i].y == events[i-1].y-1
@@ -322,10 +322,10 @@ func _check_stair_guards() -> bool:
  var broken := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
  ok = ok and not str(broken["issue"]).is_empty() and colony.dig.request_stairs(broken) == 0 and colony.dig.columns.is_empty()
  world.set_block(hole,World.Block.STONE)
- world.set_block(Vector3i(2,50,0),World.Block.WATER)
+ world.set_block(Vector3i(2,48,0),World.Block.WATER)
  var flooded := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
  ok = ok and not str(flooded["issue"]).is_empty() and colony.dig.request_stairs(flooded) == 0
- world.set_block(Vector3i(2,50,0),World.Block.AIR)
+ world.set_block(Vector3i(2,48,0),World.Block.STONE)
  var plan := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
  ok = ok and colony.dig.request_stairs(plan) == 5 and colony.mining.designations.has(first)
  var copy := Colony.new()
