@@ -6,9 +6,9 @@ const SETTINGS := "user://visual_settings.cfg"
 
 static func preset(index: int) -> Dictionary:
 	match index:
-		0: return {"relief":false,"shadows":false,"wind":false,"water":false,"particles":12,"fog":false}
-		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true}
-		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false}
+		0: return {"relief":false,"shadows":false,"wind":false,"water":false,"particles":12,"fog":false,"weather":0}
+		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true,"weather":0}
+		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false,"weather":0}
 
 static func normalized(raw: Dictionary) -> Dictionary:
 	var result := preset(DEFAULT)
@@ -16,6 +16,7 @@ static func normalized(raw: Dictionary) -> Dictionary:
 		if raw.has(key) and raw[key] is bool: result[key] = raw[key]
 	if raw.has("particles") and raw["particles"] is int:
 		result["particles"] = clampi(int(raw["particles"]),0,64)
+	if raw.has("weather") and raw["weather"] is int: result["weather"] = clampi(int(raw["weather"]),0,2)
 	return result
 
 static func load_settings(path: String = SETTINGS) -> Dictionary:

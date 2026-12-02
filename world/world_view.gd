@@ -6,6 +6,7 @@ const Decor = preload("res://world/terrain_decor.gd")
 const Atlas = preload("res://world/terrain_atlas.gd")
 const VisualStyle = preload("res://world/visual_style.gd")
 const VisualFX = preload("res://world/visual_fx.gd")
+const AmbientWeather = preload("res://world/ambient_weather.gd")
 const TreeVisual = preload("res://world/tree_visual_library.gd")
 const SmallPlants = preload("res://world/small_vegetation.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
@@ -146,7 +147,9 @@ var graphics_dialog: ConfirmationDialog
 var graphics_choice: OptionButton
 var graphics_checks: Dictionary = {}
 var graphics_particles: SpinBox
+var graphics_weather: OptionButton
 var visual_fx: VisualFX
+var ambient_weather: AmbientWeather
 var yaw := 0.7
 var pitch := 0.785398
 var camera_control_enabled := false
@@ -230,6 +233,8 @@ func _ready() -> void:
 	add_child(env)
 	visual_fx = VisualFX.new()
 	add_child(visual_fx)
+	ambient_weather = AmbientWeather.new()
+	add_child(ambient_weather)
 	if not "--world-smoke" in OS.get_cmdline_user_args():
 		var settings := VisualStyle.load_settings()
 		graphics_preset = int(settings["index"])
@@ -2507,6 +2512,7 @@ func _process(_delta: float) -> void:
 		_refresh_layer_objects()
 		_update_mining_cracks()
 	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
+	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,layer_y == World.HEIGHT-1)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
@@ -2856,6 +2862,7 @@ func _apply_graphics() -> void:
 	SmallPlants.set_wind(bool(graphics_options["wind"]))
 	water_material.set_shader_parameter("detail_strength",1.0 if graphics_options["water"] else 0.0)
 	if is_instance_valid(visual_fx): visual_fx.set_limit(int(graphics_options["particles"]))
+	if is_instance_valid(ambient_weather): ambient_weather.set_mode(int(graphics_options["weather"]))
 	_last_light_tick = -1
 	_update_daylight()
 	for chunk_node in chunks.values():
@@ -2890,6 +2897,12 @@ func _open_graphics_dialog() -> void:
 		graphics_particles.max_value = 64
 		graphics_particles.step = 4
 		rows.add_child(graphics_particles)
+		var weather_label := Label.new()
+		weather_label.text = "Atmosphere preview (visual only)"
+		rows.add_child(weather_label)
+		graphics_weather = OptionButton.new()
+		for weather_name in AmbientWeather.NAMES: graphics_weather.add_item(weather_name)
+		rows.add_child(graphics_weather)
 		graphics_dialog.add_child(rows)
 		graphics_dialog.confirmed.connect(_confirm_graphics)
 		add_child(graphics_dialog)
@@ -2904,18 +2917,21 @@ func _fill_graphics_fields(options: Dictionary, editable: bool) -> void:
 		check.disabled = not editable
 	graphics_particles.value = int(options["particles"])
 	graphics_particles.editable = editable
+	graphics_weather.select(int(options["weather"]))
+	graphics_weather.disabled = not editable
 
 func _graphics_select(index: int) -> void:
 	if index == 3:
 		for key in graphics_checks: graphics_checks[key].disabled = false
 		graphics_particles.editable = true
+		graphics_weather.disabled = false
 	else:
 		_fill_graphics_fields(VisualStyle.preset(index),false)
 
 func _confirm_graphics() -> void:
 	graphics_preset = graphics_choice.selected
 	if graphics_preset == 3:
-		var raw := {"particles":int(graphics_particles.value)}
+		var raw := {"particles":int(graphics_particles.value),"weather":graphics_weather.selected}
 		for key in graphics_checks: raw[key] = graphics_checks[key].button_pressed
 		graphics_options = VisualStyle.normalized(raw)
 	else:
