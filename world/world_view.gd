@@ -2834,7 +2834,7 @@ func _try_select_worker(screen: Vector2,hit: Dictionary) -> bool:
 	if index < 0 or index >= colony.colonists.size(): return false
 	var c = colony.colonists[index]
 	var now := Time.get_ticks_msec()
-	var open_profile := last_inspected_worker == c.id and now-last_inspected_at <= 450
+	var open_profile: bool = last_inspected_worker == c.id and now-last_inspected_at <= 450
 	if not _select_worker_for_move(index): return false
 	if open_profile:
 		last_inspected_worker = -1

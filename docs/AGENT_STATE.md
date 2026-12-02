@@ -1,5 +1,7 @@
 # VOXHAVEN agent checkpoint
 
+- Direct-control runs 46805974970 and 46805975183 failed on a55e273 at import because `open_profile` in world_view.gd lacked an inferable type. Explicit bool type correction included with descending tunnel validation. No previous failed tests removed. New runtime result pending.
+
 ## 2026-12-02 — owner clarification: Mine Stairs is a descending tunnel
 - Stair and ramp modes now excavate only the tunnel body and jump headroom, NOT all material up to the surface. First corner is the entrance. Stair drops one block per cell, ramp one per two cells; selected depth caps descent and remaining line is level. Body clearance 2 voxels; ascending launch cells need 3 under existing Nav.can_step. Roof and floor outside exact bounds remain intact. Existing tree/furniture protection stays conservative; remove protected obstructions first. Depth limited to 8, max 64 columns; reject too-short line, missing floor, water and existing excavation instead of partial submission. Entrance-first stages reuse dig planner, persist optional stair sequence flag (old 4-field rows supported), cancel dependent unfinished suffix. No new assets or save version.
 - Added real 8-depth 10-column regression (25 solid voxels in flat fixture, not open trench), per-step ascent/descent, preserved roof/floors, reverse direction, invalid water/floor/length, save/restore and cancellation; updated control geometry assertions. Focused terrain suite pending. Physical Android NOT RUN. No manual APK request.
