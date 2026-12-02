@@ -1359,6 +1359,9 @@ func _open_colonist_profile() -> void:
 	colonist_profile.popup_centered(Vector2i(460,480))
 
 func _on_profile_selected(index: int) -> void:
+	# Browsing a different profile is not permission to redirect that worker.
+	if controlled_worker_id >= 0 and (index < 0 or index >= colony.colonists.size() or colony.colonists[index].id != controlled_worker_id):
+		select_action("Pan")
 	selected_index = index
 	_refresh_worker_buttons()
 
@@ -1450,6 +1453,7 @@ func _make_move_ring(color: Color) -> MeshInstance3D:
 	return node
 
 func _sync_move_markers() -> void:
+	if not is_inside_tree(): return
 	var c = _controlled_worker()
 	var active := c != null and action_mode == "Move colonist" and not camera_control_enabled
 	if not active:
