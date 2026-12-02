@@ -278,6 +278,7 @@ func _ready() -> void:
 	spawn_colony(spawn)
 	wildlife.terrain = world
 	colony.mining.terrain = world
+	colony.logistics.terrain = world
 	colony.woodcut.terrain = world
 	colony.dig.terrain = world
 	colony.builder.terrain = world
@@ -1202,6 +1203,8 @@ func _refresh_storage_dialog() -> void:
 	storage_priority.visible = not main
 	storage_export.visible = not main
 	storage_remove.visible = not main
+	for item in [ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
+		storage_filter.set_item_disabled(storage_filter.get_item_index(item),not main)
 	if main:
 		storage_summary.text = "Main: %d / %d | Incoming: %d | Free: %d\nTotal colony storage: %d units" % [logistics.stored_units(),logistics.capacity,logistics.incoming_units(),logistics.free_units(),logistics.total_stored_units()]
 		storage_expand.disabled = logistics.capacity >= logistics.MAX_CAPACITY
@@ -2973,6 +2976,7 @@ func _wildlife_exclusions() -> Dictionary:
 	for p in colony.farm.plots: result[p+Vector3i.UP] = true
 	for p in colony.water.sites: result[p] = true
 	for p in colony.builder.orders: result[p] = true
+	for row in colony.logistics.satellites.values(): result[row["position"]] = true
 	if colony.craft.station != null: result[colony.craft.station] = true
 	return result
 
@@ -3093,6 +3097,7 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, r
 	chunks[key] = node
 
 func edit_block(p: Vector3i, block: int) -> bool:
+	if colony.logistics.satellite_protection.has(p): return false
 	# The direct terrain-edit route must respect the same safety rule as mining.
 	if block == World.Block.AIR and colony.mining.is_protected(p):
 		return false

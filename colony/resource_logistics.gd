@@ -71,7 +71,7 @@ func reset(spawn: Vector3i) -> void:
 
 # Stockpile cell is always traversable; inventory stays in place on relocation.
 func set_depot(p: Vector3i) -> bool:
- if terrain == null or not Nav.standable(terrain,p) or satellite_at(p) != 0:
+ if terrain == null or not Nav.standable(terrain,p) or satellite_protection.has(p):
   return false
  depot = p
  return true
@@ -138,7 +138,9 @@ func satellite_at(p: Vector3i) -> int:
  return 0
 
 func add_satellite(p: Vector3i) -> int:
- if terrain == null or not Nav.standable(terrain,p) or p == depot or satellite_at(p) != 0 or satellites.size() >= MAX_SATELLITES or next_satellite_id > MAX_SATELLITE_ID: return 0
+ if terrain == null or not Nav.standable(terrain,p) or p == depot or satellite_protection.has(p) or satellites.size() >= MAX_SATELLITES or next_satellite_id > MAX_SATELLITE_ID: return 0
+ for cell in [p-Vector3i.UP,p,p+Vector3i.UP]:
+  if cell == depot or satellite_protection.has(cell) or (mining != null and mining.designations.has(cell)): return 0
  var id := next_satellite_id
  next_satellite_id += 1
  satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"inventory":{}}
@@ -156,7 +158,7 @@ func satellite_free(id: int) -> int:
  return maxi(0,int(satellites[id]["capacity"])-satellite_stored(id)-incoming_units(id))
 
 func configure_satellite(id: int,filter: int,priority: int,export_enabled: bool) -> bool:
- if not satellites.has(id) or (filter != 0 and not Resources.is_valid(filter)) or priority < -1 or priority > 1: return false
+ if not satellites.has(id) or filter in [Resources.FOOD,Resources.DRINKING_WATER] or (filter != 0 and not Resources.is_valid(filter)) or priority < -1 or priority > 1: return false
  satellites[id]["filter"] = filter
  satellites[id]["priority"] = priority
  satellites[id]["export"] = export_enabled
@@ -209,7 +211,7 @@ func _has_delivery_space(item: int) -> bool:
 
 func _near_site(p: Vector3i,id: int) -> bool:
  var site := _site_position(id)
- return absi(p.x-site.x)+absi(p.z-site.z) <= 1 and absi(p.y-site.y) <= 1
+ return absi(p.x-site.x)+absi(p.z-site.z) <= 1 and (p.y == site.y if id != 0 else absi(p.y-site.y) <= 1)
 
 # A bounded site search returns both a found flag and the route: an empty
 # path is a valid result when the worker is already in delivery range.
@@ -284,7 +286,7 @@ func reserve_transfer(c: Colonist) -> bool:
 func _pickup_transfer(c: Colonist) -> bool:
  var id := int(transfer_sources[c.id])
  var claim: Dictionary = delivery_claims.get(c.id,{})
- if not satellites.has(id) or claim.is_empty() or not _near_site(c.position,id):
+ if not satellites.has(id) or claim.is_empty() or not Nav.standable(terrain,_site_position(id)) or not _near_site(c.position,id):
   release(c.id,c.position)
   return false
  var stock: Dictionary = satellites[id]["inventory"]
@@ -715,7 +717,7 @@ func snapshot() -> Dictionary:
  return {"depot": [depot.x, depot.y, depot.z], "inventory": stock, "drops": remaining, "capacity":capacity, "accepted_item":accepted_item,"satellites":sites,"next_satellite_id":next_satellite_id}
 
 func _integer(value: Variant) -> bool:
- return (value is int or value is float) and float(value) == floor(float(value))
+ return (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value))
 
 func restore(data: Dictionary) -> void:
  satellites.clear()

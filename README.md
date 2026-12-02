@@ -94,6 +94,10 @@ Builders and material Haulers can use a safe stand up to four horizontal blocks 
 
 Builders now claim one stored dirt per active placement job; competing workers cannot claim the same unit. The claim is released on cancellation, role change, invalid work or reset, and consumed only at successful placement. Saved stock includes reserved units and pending orders are reassigned on load. Wood delivery and placement are a newer prototype; broader multi-material construction and device validation remain pending.
 
+## Multiple stockpiles — Storage V2
+
+Storage Settings → Add satellite stockpile → tap reachable flat ground. Up to four satellite buffers (256 units each; prototype +512 expansion) accept material drops by filter and priority, with actual route-based hauling. Main depot remains the consumption point for food, water, building and crafting. To use satellite goods, choose that site and enable Send stored goods to main depot; Haulers physically transfer stock when main has capacity and accepts the item. Exporting sites stop taking new claims; existing deliveries complete. Remove only an empty site with no incoming/source claims. Satellite inventories and settings persist with legacy saves, cargo recovered once. General multi-source crafting and direct transfers remain pending. Economy validation pending; physical Android NOT RUN.
+
 ## Stockpile capacity and filters
 
 Menu → Storage Settings shows stored, incoming and free units. The single depot starts at 1,024 units, accepts all or a selected item, and can expand by 512 units for free (provisional until storage buildings). Haulers claim available space before pickup and split oversized stacks; new filters do not delete stock or cancel existing deliveries. Capacity and filter persist in version-1 saves. Older saves and recovered carried items are not truncated. New regression and pinned CI PASS; physical testing pending. Multiple depots and broader blueprint delivery remain pending.
