@@ -86,6 +86,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 		mining.mined.connect(_on_mining_completed)
 	logistics.reset(spawn)
 	logistics.mining = mining
+	mining.storage_protection = logistics.satellite_protection
 	beacon.position = null
 	beacon.logistics = logistics
 	woodcut.reset()
@@ -684,7 +685,7 @@ func worker_status(c: Colonist) -> String:
 			if builder.orders.is_empty() and mining.designations.is_empty() and dig.columns.is_empty(): return "No construction or excavation orders"
 			return "Waiting for eligible work, access or materials"
 		"Hauler":
-			if logistics.free_units() <= 0: return "Stockpile full / claimed"
+			if logistics.free_units() <= 0 and logistics.satellites.is_empty(): return "Stockpile full / claimed"
 			return "Waiting for drops or material delivery"
 		"Farmer": return "Waiting for a reachable farm task"
 	return c.activity
@@ -926,14 +927,14 @@ func execute(c: Colonist) -> void:
 					c.activity = "Going to collect water"
 					return
 				if craft.reserve_delivery(c): return
-				if logistics.reserve_blueprint(c) or logistics.reserve(c):
+				if logistics.reserve_blueprint(c) or logistics.reserve_transfer(c) or logistics.reserve(c):
 					return
 				if water.reserve(c,logistics):
 					c.activity = "Going to collect water"
 					return
 			_:
 				# Preserve existing standalone simulation tests and old generalist AI.
-				if logistics.reserve(c) or _reserve_work(c):
+				if logistics.reserve_transfer(c) or logistics.reserve(c) or _reserve_work(c):
 					return
 	# The playable colony has specialized workers: while no task exists,
 	# they observe/rest instead of generating repeated exploratory A* routes.

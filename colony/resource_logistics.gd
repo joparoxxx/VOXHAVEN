@@ -35,6 +35,7 @@ var blueprint_scan_cursor := 0
 var depot := Vector3i.ZERO
 # Depot 0 retains the legacy main ledger. Satellite ledgers are physical
 # buffers; only hauled transfers make their goods available to consumers.
+var satellite_protection: Dictionary = {} # floor and body voxels
 var satellites: Dictionary = {} # stable ID -> position/capacity/filter/priority/export/inventory
 var next_satellite_id := 1
 var transfer_sources: Dictionary = {} # worker -> satellite ID before pickup
@@ -51,6 +52,7 @@ var scan_cursor := 0
 func reset(spawn: Vector3i) -> void:
  depot = spawn
  satellites.clear()
+ satellite_protection.clear()
  next_satellite_id = 1
  transfer_sources.clear()
  blueprint_assignments.clear()
@@ -140,6 +142,7 @@ func add_satellite(p: Vector3i) -> int:
  var id := next_satellite_id
  next_satellite_id += 1
  satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"inventory":{}}
+ _refresh_satellite_protection()
  return id
 
 func satellite_stored(id: int) -> int:
@@ -167,7 +170,17 @@ func expand_satellite(id: int) -> bool:
 func remove_satellite(id: int) -> bool:
  if not satellites.has(id) or satellite_stored(id) > 0 or incoming_units(id) > 0 or transfer_sources.values().has(id): return false
  satellites.erase(id)
+ _refresh_satellite_protection()
  return true
+
+func _refresh_satellite_protection() -> void:
+ satellite_protection.clear()
+ for row in satellites.values():
+  var p: Vector3i = row["position"]
+  for cell in [p-Vector3i.UP,p,p+Vector3i.UP]: satellite_protection[cell] = true
+
+func storage_occupies(p: Vector3i) -> bool:
+ return p == depot or satellite_protection.has(p)
 
 func total_stored_units() -> int:
  var total := stored_units()
@@ -201,7 +214,7 @@ func _near_site(p: Vector3i,id: int) -> bool:
 # A bounded site search returns both a found flag and the route: an empty
 # path is a valid result when the worker is already in delivery range.
 func _site_route(start: Vector3i,worker: int,id: int) -> Dictionary:
- if terrain == null or (id != 0 and not satellites.has(id)): return {}
+ if terrain == null or (id != 0 and (not satellites.has(id) or not Nav.standable(terrain,_site_position(id)))): return {}
  if _near_site(start,id) and Nav.standable(terrain,start): return {"route":[]}
  var site := _site_position(id)
  var best: Array[Vector3i] = []
@@ -527,6 +540,10 @@ func reserve(c: Colonist) -> bool:
   var item: Dictionary = mining.drops[p]
   if int(item.get("count", 0)) <= 0 or not _has_delivery_space(int(item.get("block",0))):
    continue
+  var pickup_length := best_length
+  var pickup_path: Array[Vector3i] = []
+  var pickup_stand := Vector3i.ZERO
+  var pickup_found := false
   for offset in PICKUP_OFFSETS:
    var target: Vector3i = p + offset
    if not Nav.standable(terrain, target) or _occupied(target,c.id):
@@ -534,18 +551,22 @@ func reserve(c: Colonist) -> bool:
    var path: Array[Vector3i] = Nav.route(terrain, c.position, target)
    if target != c.position and path.is_empty():
     continue
-   if path.size() < best_length:
-    var site := {"site":0,"count":mini(c.hauling_capacity(),mini(free_units(),int(item["count"])))} if satellites.is_empty() else _delivery_site(target,c.id,int(item["block"]),mini(c.hauling_capacity(),int(item["count"])))
-    if site.is_empty(): continue
+   if path.size() < pickup_length:
+    pickup_length = path.size()
+    pickup_path = path
+    pickup_stand = target
+    pickup_found = true
+   if pickup_length == 0: break
+  if pickup_found:
+   # Evaluate storage routes once per drop, not for every pickup stand.
+   var site := {"site":0,"count":mini(c.hauling_capacity(),mini(free_units(),int(item["count"])))} if satellites.is_empty() else _delivery_site(pickup_stand,c.id,int(item["block"]),mini(c.hauling_capacity(),int(item["count"])))
+   if not site.is_empty():
     best_site = site
-    best_length = path.size()
+    best_length = pickup_length
     best_drop = p
-    best_route = path
+    best_route = pickup_path
     found = true
-   if best_length == 0:
-    break
-  if best_length == 0:
-   break
+  if best_length == 0: break
  if not keys.is_empty():
   scan_cursor = (scan_cursor + checked) % keys.size()
  if not found:
@@ -607,7 +628,7 @@ func progress(c: Colonist) -> bool:
   if site != 0 and not satellites.has(site):
    release(c.id,c.position)
    return false
-  if _near_site(c.position,site):
+  if _near_site(c.position,site) and (site == 0 or Nav.standable(terrain,_site_position(site))):
    var item: Dictionary = carried[c.id]
    var block := int(item["block"])
    var count := int(item["count"])
@@ -698,6 +719,7 @@ func _integer(value: Variant) -> bool:
 
 func restore(data: Dictionary) -> void:
  satellites.clear()
+ satellite_protection.clear()
  transfer_sources.clear()
  next_satellite_id = 1
  blueprint_assignments.clear()
@@ -738,6 +760,7 @@ func restore(data: Dictionary) -> void:
  var saved_filter = data.get("accepted_item",0)
  if _integer(saved_filter): set_filter(int(saved_filter))
  _restore_satellites(data)
+ _refresh_satellite_protection()
  # Old saves and recovered carried goods are never truncated, even if over capacity.
  var rows = data.get("drops", [])
  if rows is Array:

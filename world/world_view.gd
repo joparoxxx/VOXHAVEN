@@ -112,6 +112,13 @@ var selection_stage := 0
 var selection_preview: MeshInstance3D
 var select_drag_active := false
 var stockpile_view: StockpileView
+var satellite_views: Dictionary = {}
+var selected_storage_id := 0
+var storage_site_selector: OptionButton
+var storage_priority: OptionButton
+var storage_export: CheckButton
+var storage_remove: Button
+var storage_feedback: Label
 var storage_dialog: AcceptDialog
 var storage_summary: Label
 var storage_filter: OptionButton
@@ -804,6 +811,9 @@ func _refresh_layer_objects() -> void:
 		body.collision_layer = 1 if body.visible else 0
 	for markers in [woodcut_markers,farm_markers,water_markers]:
 		for node in markers.values(): node.visible = full
+	for id in satellite_views:
+		var node: Node3D = satellite_views[id]
+		node.visible = chunks.has(world.chunk_of(Vector3i(node.position))) and (full or node.position.y <= layer_y+1)
 	for node in [stockpile_view,workshop_marker,beacon_marker]:
 		if is_instance_valid(node): node.visible = full or node.position.y <= layer_y+1
 	for c in colony.colonists:
@@ -1040,7 +1050,10 @@ func _refresh_management() -> void:
 				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
 			result = "\n".join(lines)
 		"Storage":
-			result = "Stored: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
+			result = "Main: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
+			for id in logistics.satellites:
+				var row: Dictionary = logistics.satellites[id]
+				result += "\nSatellite %d: %d / %d | %s" % [id,logistics.satellite_stored(id),int(row["capacity"]),"Exporting" if bool(row["export"]) else "Receiving"]
 		"Production":
 			var recipe := Recipes.recipe(colony.craft.recipe_id)
 			var input := int(recipe["input"])
@@ -1115,7 +1128,15 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	layer.add_child(storage_dialog)
 	var body := VBoxContainer.new()
 	body.custom_minimum_size.x = 320
-	storage_dialog.add_child(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(340,300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	storage_dialog.add_child(scroll)
+	scroll.add_child(body)
+	storage_site_selector = OptionButton.new()
+	storage_site_selector.custom_minimum_size.y = 48
+	body.add_child(storage_site_selector)
+	storage_site_selector.item_selected.connect(_select_storage_site)
 	storage_summary = Label.new()
 	storage_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(storage_summary)
@@ -1135,21 +1156,107 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	Frontier.decorate(storage_expand,"plus")
 	body.add_child(storage_expand)
 	storage_expand.pressed.connect(_expand_storage)
+	storage_priority = OptionButton.new()
+	storage_priority.custom_minimum_size.y = 48
+	for label in ["Priority: Low","Priority: Normal","Priority: High"]: storage_priority.add_item(label)
+	body.add_child(storage_priority)
+	storage_priority.item_selected.connect(_set_storage_priority)
+	storage_export = CheckButton.new()
+	storage_export.text = "Send stored goods to main depot"
+	storage_export.custom_minimum_size.y = 48
+	body.add_child(storage_export)
+	storage_export.toggled.connect(_set_storage_export)
+	var add := Button.new()
+	add.text = "Add satellite stockpile"
+	add.custom_minimum_size.y = 48
+	body.add_child(add)
+	add.pressed.connect(func():
+		storage_dialog.hide()
+		select_action("Add Stockpile"))
+	storage_remove = Button.new()
+	storage_remove.text = "Remove empty satellite"
+	storage_remove.custom_minimum_size.y = 48
+	body.add_child(storage_remove)
+	storage_remove.pressed.connect(_remove_storage_site)
+	storage_feedback = Label.new()
+	storage_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(storage_feedback)
 	Frontier.decorate(storage_dialog.get_ok_button(),"close")
 
 func _refresh_storage_dialog() -> void:
 	if storage_dialog == null: return
 	var logistics = colony.logistics
-	storage_summary.text = "Stored: %d / %d\nIncoming reserved: %d | Free: %d\nExisting stock and incoming claims are preserved." % [logistics.stored_units(),logistics.capacity,logistics.incoming_units(),logistics.free_units()]
-	storage_expand.disabled = logistics.capacity >= logistics.MAX_CAPACITY
-	storage_filter.select(storage_filter.get_item_index(logistics.accepted_item))
+	if selected_storage_id != 0 and not logistics.satellites.has(selected_storage_id): selected_storage_id = 0
+	var ids: Array = [0]
+	ids.append_array(logistics.satellites.keys())
+	var rebuild := storage_site_selector.item_count != ids.size()
+	if not rebuild:
+		for i in ids.size():
+			if storage_site_selector.get_item_id(i) != int(ids[i]): rebuild = true; break
+	if rebuild:
+		storage_site_selector.clear()
+		storage_site_selector.add_item("Main depot",0)
+		for id in logistics.satellites: storage_site_selector.add_item("Satellite %d" % id,int(id))
+	storage_site_selector.select(storage_site_selector.get_item_index(selected_storage_id))
+	var main := selected_storage_id == 0
+	storage_priority.visible = not main
+	storage_export.visible = not main
+	storage_remove.visible = not main
+	if main:
+		storage_summary.text = "Main: %d / %d | Incoming: %d | Free: %d\nTotal colony storage: %d units" % [logistics.stored_units(),logistics.capacity,logistics.incoming_units(),logistics.free_units(),logistics.total_stored_units()]
+		storage_expand.disabled = logistics.capacity >= logistics.MAX_CAPACITY
+		storage_filter.select(storage_filter.get_item_index(logistics.accepted_item))
+	else:
+		var row: Dictionary = logistics.satellites[selected_storage_id]
+		var stored: int = logistics.satellite_stored(selected_storage_id)
+		storage_summary.text = "Satellite %d at %s\nStored: %d / %d | Incoming: %d | Free: %d\nMaterials must be hauled to main depot before use." % [selected_storage_id,str(row["position"]),stored,int(row["capacity"]),logistics.incoming_units(selected_storage_id),logistics.satellite_free(selected_storage_id)]
+		storage_expand.disabled = int(row["capacity"]) >= logistics.MAX_CAPACITY
+		storage_filter.select(storage_filter.get_item_index(int(row["filter"])))
+		storage_priority.select(int(row["priority"])+1)
+		storage_export.set_pressed_no_signal(bool(row["export"]))
+		storage_remove.disabled = stored > 0 or logistics.incoming_units(selected_storage_id) > 0 or logistics.transfer_sources.values().has(selected_storage_id)
+
+func _select_storage_site(index: int) -> void:
+	selected_storage_id = storage_site_selector.get_item_id(index)
+	storage_feedback.text = ""
+	_refresh_storage_dialog()
 
 func _set_storage_filter(index: int) -> void:
-	if colony.logistics.set_filter(storage_filter.get_item_id(index)):
-		_refresh_storage_dialog()
+	var item := storage_filter.get_item_id(index)
+	var logistics = colony.logistics
+	if selected_storage_id == 0: logistics.set_filter(item)
+	elif logistics.satellites.has(selected_storage_id):
+		var row: Dictionary = logistics.satellites[selected_storage_id]
+		logistics.configure_satellite(selected_storage_id,item,int(row["priority"]),bool(row["export"]))
+	_refresh_storage_dialog()
+
+func _set_storage_priority(index: int) -> void:
+	var logistics = colony.logistics
+	if not logistics.satellites.has(selected_storage_id): return
+	var row: Dictionary = logistics.satellites[selected_storage_id]
+	logistics.configure_satellite(selected_storage_id,int(row["filter"]),index-1,bool(row["export"]))
+	_refresh_storage_dialog()
+
+func _set_storage_export(enabled: bool) -> void:
+	var logistics = colony.logistics
+	if not logistics.satellites.has(selected_storage_id): return
+	var row: Dictionary = logistics.satellites[selected_storage_id]
+	logistics.configure_satellite(selected_storage_id,int(row["filter"]),int(row["priority"]),enabled)
+	storage_feedback.text = "Haulers transfer stock when the main depot accepts it and has space." if enabled else "Satellite accepts new material deliveries."
+	_refresh_storage_dialog()
+
+func _remove_storage_site() -> void:
+	if colony.logistics.remove_satellite(selected_storage_id):
+		selected_storage_id = 0
+		storage_feedback.text = "Empty satellite removed."
+		refresh_stockpile()
+	else: storage_feedback.text = "Drain stock and finish deliveries first."
+	_refresh_storage_dialog()
 
 func _expand_storage() -> void:
-	if colony.logistics.expand_capacity():
+	var logistics = colony.logistics
+	var expanded: bool = logistics.expand_capacity() if selected_storage_id == 0 else logistics.expand_satellite(selected_storage_id)
+	if expanded:
 		_refresh_storage_dialog()
 		update_info()
 
@@ -2166,7 +2273,7 @@ func select_action(action: String) -> void:
 				return
 	if action != "Place": clear_build_preview()
 	if action != "Select": clear_selection()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon","Move colonist"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Add Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon","Move colonist"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -2179,7 +2286,8 @@ func select_action(action: String) -> void:
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
 		"Select": status.text = "Tap first and second corners; then choose Mine or Place"
 		"Pan": status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
-		"Stockpile": status.text = "Stockpile: tap walkable ground"
+		"Stockpile": status.text = "Move main stockpile: tap walkable ground"
+		"Add Stockpile": status.text = "Add satellite: tap clear reachable ground"
 		"Place": _show_place_status()
 		"Place Water": status.text = "Place Water: tap terrain to add a still water block"
 		"Inspect": status.text = "Inspect: tap an order, block or door. Tap a door to open or close it."
@@ -2240,7 +2348,7 @@ func pick_block(screen: Vector2) -> void:
 		if action_mode == "Mine": _remove_furniture(anchor)
 		else: _inspect_furniture(anchor)
 		return
-	var placing := action_mode == "Place" or action_mode == "Place Water" or action_mode == "Stockpile"
+	var placing := action_mode in ["Place","Place Water","Stockpile","Add Stockpile"]
 	var point: Vector3 = hit.position + hit.normal * (0.01 if placing else -0.01)
 	var p := Vector3i(point.floor())
 	match action_mode:
@@ -2391,6 +2499,25 @@ func pick_block(screen: Vector2) -> void:
 		"Place Water":
 			if edit_block(p,World.Block.WATER):
 				status.text = "Still water placed"
+		"Add Stockpile":
+			if hit.normal.y < 0.9 or not Nav.standable(world,p) or not _workers_can_reach(p) or colony.craft.station == p or colony.beacon.position == p or colony.farm.plots.has(p-Vector3i.UP) or colony.water.sites.has(p) or colony.mining.is_tree_above(p-Vector3i.UP):
+				status.text = "Choose clear reachable ground away from other sites"
+				return
+			var conflict := false
+			for cell in [p-Vector3i.UP,p,p+Vector3i.UP]:
+				if colony.builder.orders.has(cell) or colony.mining.designations.has(cell) or colony.logistics.storage_occupies(cell): conflict = true
+			if colony.dig.columns.has(Vector2i(p.x,p.z)): conflict = true
+			if conflict:
+				status.text = "Storage conflicts with an existing site or order"
+				return
+			var id: int = colony.logistics.add_satellite(p)
+			if id == 0:
+				status.text = "Cannot add satellite (maximum four)"
+				return
+			selected_storage_id = id
+			refresh_stockpile()
+			select_action("Pan")
+			status.text = "Satellite %d created — configure in Storage Settings" % id
 		"Stockpile":
 			if hit.normal.y < 0.9:
 				status.text = "Choose a flat top surface for storage"
@@ -2764,6 +2891,21 @@ func _refresh_water_marker(p: Vector3i) -> void:
 func refresh_stockpile() -> void:
 	if stockpile_view != null:
 		stockpile_view.update_stock(colony.logistics.depot,colony.logistics.stored_units(),int(colony.logistics.inventory.get(ResourceTypes.WOOD,0)))
+	for id in satellite_views.keys():
+		if not colony.logistics.satellites.has(id):
+			satellite_views[id].queue_free()
+			satellite_views.erase(id)
+	for id in colony.logistics.satellites:
+		var row: Dictionary = colony.logistics.satellites[id]
+		if not satellite_views.has(id):
+			var marker := StockpileView.new()
+			add_child(marker)
+			satellite_views[id] = marker
+		var marker: StockpileView = satellite_views[id]
+		marker.update_stock(row["position"],colony.logistics.satellite_stored(id),int(row["inventory"].get(ResourceTypes.WOOD,0)))
+		if marker.counter != null:
+			marker.counter.text = "SATELLITE %d  %d/%d" % [id,colony.logistics.satellite_stored(id),int(row["capacity"])]
+		marker.visible = chunks.has(world.chunk_of(row["position"])) and (layer_y == World.HEIGHT-1 or marker.position.y <= layer_y+1)
 
 func _on_tree_chopped(p: Vector3i, amount: int) -> void:
 	_play_block_effect(p,World.Block.OAK_PLANK,false)

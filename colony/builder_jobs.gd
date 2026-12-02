@@ -169,13 +169,13 @@ func _valid_site(p: Vector3i) -> bool:
 	if paused_orders.has(p): return false
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2:
 		return false
-	if logistics != null and p == logistics.depot: return false
+	if logistics != null and logistics.storage_occupies(p): return false
 	if not _prerequisites_met(p): return false
 	var block := int(orders.get(p,World.Block.DIRT))
 	if _mining_conflict(p,block): return false
 	if block in [DOOR_JOB,BED_JOB]:
 		for cell in job_footprint(p,block):
-			if logistics != null and cell == logistics.depot: return false
+			if logistics != null and logistics.storage_occupies(cell): return false
 			if woodcut != null and woodcut.tree_exists(cell): return false
 		return terrain.can_place_furniture(p,"door" if block == DOOR_JOB else "bed") and (woodcut == null or not woodcut.tree_exists(p))
 	if terrain.furniture_cells.has(p): return false
@@ -199,7 +199,7 @@ func placement_issue(p: Vector3i, block: int, wait_for_clearance: bool = false) 
 	if orders.has(p): return "already queued"
 	if orders.size() >= MAX_ORDERS: return "build queue is full"
 	if terrain == null or p.y <= 0 or p.y >= World.HEIGHT-2: return "outside buildable height"
-	if logistics != null and p == logistics.depot: return "stockpile occupies this cell"
+	if logistics != null and logistics.storage_occupies(p): return "stockpile occupies this cell"
 	if _mining_conflict(p,block): return "conflicts with pending excavation"
 	var desired := job_footprint(p,block)
 	for existing in orders:
@@ -207,7 +207,7 @@ func placement_issue(p: Vector3i, block: int, wait_for_clearance: bool = false) 
 			if cell in desired: return "another order occupies this space"
 	if block in [DOOR_JOB,BED_JOB]:
 		for cell in job_footprint(p,block):
-			if logistics != null and cell == logistics.depot: return "stockpile occupies this cell"
+			if logistics != null and logistics.storage_occupies(cell): return "stockpile occupies this cell"
 			if woodcut != null and woodcut.tree_exists(cell): return "tree occupies this cell"
 		if not terrain.can_place_furniture(p,"door" if block == DOOR_JOB else "bed"): return "furniture needs clear supported space"
 		if _job_occupied(p,block): return "colonist occupies this cell"
@@ -362,7 +362,7 @@ func designate_above(p: Vector3i, block: int, support: Vector3i, wait_for_cleara
 	if terrain == null or support != p + Vector3i.DOWN or not orders.has(support): return false
 	if block not in [World.Block.DIRT,World.Block.STONE,World.Block.OAK_PLANK]: return false
 	if orders.has(p) or orders.size() >= MAX_ORDERS or p.y <= 0 or p.y >= World.HEIGHT-2: return false
-	if logistics != null and p == logistics.depot: return false
+	if logistics != null and logistics.storage_occupies(p): return false
 	for other in orders:
 		if p in job_footprint(other,int(orders[other])): return false
 	if terrain.furniture_cells.has(p) or terrain.block_at(p) != World.Block.AIR: return false
@@ -635,7 +635,7 @@ func try_scaffold(c) -> bool:
 				# overhead obstruction in the whole planned stair volume.
 				for dy in range(step+3):
 					var p: Vector3i = foot+Vector3i.UP*dy
-					if p.y >= World.HEIGHT-2 or terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p) or _occupied(p) or _mining_cell_pending(p) or (logistics != null and p == logistics.depot) or (woodcut != null and woodcut.tree_exists(p)):
+					if p.y >= World.HEIGHT-2 or terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p) or _occupied(p) or _mining_cell_pending(p) or (logistics != null and logistics.storage_occupies(p)) or (woodcut != null and woodcut.tree_exists(p)):
 						valid = false
 						break
 					for other in orders:

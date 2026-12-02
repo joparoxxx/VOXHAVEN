@@ -33,6 +33,7 @@ var clearance_targets: Dictionary = {}
 var excavation_columns: Dictionary = {} # live planner bounds
 var priority_columns: Dictionary = {} # live explicit player priorities
 var manual_bottoms: Dictionary = {} # lowest authorized removable Y per column
+var storage_protection: Dictionary = {}
 var scaffold_cleanup: Dictionary = {} # explicit temporary block cleanup only
 var scaffold_builder_ref: WeakRef
 
@@ -99,6 +100,7 @@ func is_worker_above(p: Vector3i) -> bool:
  return false
 
 func is_protected(p: Vector3i) -> bool:
+ if storage_protection.has(p): return true
  if scaffold_cleanup.has(p):
   var builder = scaffold_builder_ref.get_ref() if scaffold_builder_ref != null else null
   if builder == null or not builder.scaffold_removal_safe(p): return true

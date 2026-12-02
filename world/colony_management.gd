@@ -32,13 +32,13 @@ const PAGES := {
 		["Clear preview","Clear selection only; queued jobs remain.","clear_selection","clear"],
 		["Priorities & assignments","Reorder queued work and inspect blocked reasons.","sort",""]],
 	"Inventory": [
-		["Storage settings","Configure the existing single depot.","stockpile","storage"],
+		["Storage settings","Configure the main depot and satellite storage.","stockpile","storage"],
 		["Resource targets","Desired stock, shortages and production limits.","filter",""],
 		["Transaction history","Per-item production, consumption and loss ledger.","checklist",""]],
 	"Storage": [
-		["Place stockpile","Choose walkable ground for the existing depot.","stockpile","stockpile"],
+		["Place stockpile","Move the main depot to walkable ground.","stockpile","stockpile"],
 		["Capacity & filters","Existing capacity expansion and delivery acceptance.","filter","storage"],
-		["Multiple depots","Storage zones, priorities and transfers.","inventory",""],
+		["Multiple depots","Add satellites, set priority and transfer stock.","inventory","storage"],
 		["Containers & shelves","Dedicated furniture storage.","slot_empty",""]],
 	"Construction": [
 		["Dirt block","Queue one Dirt per block; Builder required.","dirt","build_dirt"],
