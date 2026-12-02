@@ -467,7 +467,7 @@ func reserve(c) -> bool:
 	var window: Array[Vector3i] = []
 	for offset in checked:
 		var p: Vector3i = keys[(scan_cursor+offset)%keys.size()]
-		if c.allows_work_at(p): window.append(p)
+		if c.allows_work_at(p) and c.can_retry_work("build",p,terrain.edit_revision): window.append(p)
 	# Preserve wood/furniture blueprint staging order. Rank ordinary terrain
 	# jobs within the same bounded search window, not across the entire map.
 	if not window.any(func(p: Vector3i) -> bool: return is_wood_job(int(orders[p]))):
