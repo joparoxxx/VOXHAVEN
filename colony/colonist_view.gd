@@ -161,4 +161,7 @@ func sync_state(state: State, delta: float, real_delta: float = -1.0, work_targe
 			playback = actual_speed / CL1.nominal_speed(active_model_id)
 	_play_motion(clip, playback)
 	position = next_position
-	name_label.text=state.display_name+" | "+state.activity
+	var next_label := state.display_name+" | "+state.activity
+	if name_label.text != next_label:
+		name_label.text = next_label
+		name_label.modulate = Color("efb47b") if state.activity in ["Blocked","Path blocked","Traffic blocked","Yielding path","Waiting for passage"] else Color.WHITE
