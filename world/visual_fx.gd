@@ -93,3 +93,8 @@ func set_cracks(targets: Dictionary) -> void:
 		node.visible = true
 		index += 1
 	for i in range(index,cracks.size()): cracks[i].visible = false
+
+func clear_crack(cell: Vector3i) -> void:
+	var center := Vector3(cell)+Vector3.ONE*0.5
+	for node in cracks:
+		if node.visible and node.position.is_equal_approx(center): node.visible = false
