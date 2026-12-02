@@ -3,6 +3,7 @@ const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
 const Nav = preload("res://colony/navigation.gd")
+const Plan = preload("res://colony/terrain_plan.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
  func surface_at(_x: int,_z: int) -> int: return 49
@@ -138,6 +139,8 @@ func _initialize() -> void:
  var actual_deep_ok := _check_deep_area()
  var fair_ok := _check_fair_rotation()
  var sequence_ok := _check_tunnel_controls()
+ var stair_ok := _check_real_stairs()
+ var stair_guard_ok := _check_stair_guards()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
@@ -210,7 +213,7 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok and actual_deep_ok and fair_ok and sequence_ok
+ ok = ok and deep_ok and actual_deep_ok and fair_ok and sequence_ok and stair_ok and stair_guard_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
@@ -252,4 +255,88 @@ func _check_tunnel_controls() -> bool:
  copy.dig.schedule()
  ok = ok and copy.mining.designations.has(next) and copy.dig.remaining_blocks() == 4
  if not ok: printerr("FAIL: staged tunnel and persisted order controls")
+ return ok
+
+# Exercise the real job scheduler, not a fabricated finished stair mesh.
+func _check_real_stairs() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-2,11):
+  for z in range(-1,2):
+   for y in range(40,50): world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ var colony := Colony.new()
+ var entrance := Vector3i(-1,50,0)
+ colony.initialize(entrance)
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ colony.set_role(1,"Builder")
+ colony.colonists[1].health = 0.0
+ colony.colonists[2].health = 0.0
+ var first := Vector3i(0,49,0)
+ var last := Vector3i(9,49,0)
+ var keys := Plan.columns(first,last,Plan.Shape.LINE)
+ var plan := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,8)
+ if not str(plan.get("issue","")).is_empty() or int(plan["blocks"]) != 52: return false
+ if colony.dig.request_stairs(plan) != 10 or colony.dig.active.size() != 1: return false
+ var events: Array[Vector3i] = []
+ colony.mining.mined.connect(func(p: Vector3i,_block: int) -> void: events.append(p))
+ var safe := true
+ for tick in range(1800):
+  colony.advance(Colony.STEP)
+  safe = safe and Nav.standable(world,colony.colonists[0].position)
+  if colony.dig.columns.is_empty(): break
+ var ok := safe and events.size() == 52 and colony.dig.columns.is_empty()
+ for i in range(1,events.size()):
+  ok = ok and events[i].x >= events[i-1].x
+  if events[i].x == events[i-1].x: ok = ok and events[i].y == events[i-1].y-1
+ var previous := entrance
+ for i in keys.size():
+  var foot := Vector3i(i,49-mini(8,i+1)+1,0)
+  ok = ok and Nav.can_step(world,previous,foot) and Nav.can_step(world,foot,previous)
+  ok = ok and world.block_at(foot-Vector3i.UP) == World.Block.STONE
+  ok = ok and not colony.mining.respects_excavation_floor(foot-Vector3i.UP)
+  previous = foot
+ ok = ok and not Nav.route(world,entrance,previous).is_empty() and not Nav.route(world,previous,entrance).is_empty()
+ if not ok: printerr("FAIL: actual stair excavation: blocks=",events.size()," pending=",colony.dig.columns," safe=",safe)
+ return ok
+
+func _check_stair_guards() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(-2,8):
+  for z in range(-2,3):
+   for y in range(40,50): world.set_block(Vector3i(x,y,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ var first := Vector3i(4,49,0)
+ var last := Vector3i(0,49,0)
+ var keys := Plan.columns(first,last,Plan.Shape.LINE)
+ var short := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,6)
+ var ok := not str(short["issue"]).is_empty() and colony.dig.request_stairs(short) == 0
+ var hole := Vector3i(2,46,0)
+ world.set_block(hole,World.Block.AIR)
+ var broken := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
+ ok = ok and not str(broken["issue"]).is_empty() and colony.dig.request_stairs(broken) == 0 and colony.dig.columns.is_empty()
+ world.set_block(hole,World.Block.STONE)
+ world.set_block(Vector3i(2,50,0),World.Block.WATER)
+ var flooded := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
+ ok = ok and not str(flooded["issue"]).is_empty() and colony.dig.request_stairs(flooded) == 0
+ world.set_block(Vector3i(2,50,0),World.Block.AIR)
+ var plan := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
+ ok = ok and colony.dig.request_stairs(plan) == 5 and colony.mining.designations.has(first)
+ var copy := Colony.new()
+ copy.initialize(Vector3i(-1,50,0))
+ copy.terrain = world
+ copy.mining.terrain = world
+ copy.dig.terrain = world
+ copy.dig.restore(colony.dig.snapshot())
+ ok = ok and bool(copy.dig.sequences.get(keys[0],{}).get("stair",false)) and copy.dig.active.size() == 1
+ ok = ok and copy.dig.cancel_columns([keys[2]]) == 3 and copy.dig.columns.size() == 2
+ ok = ok and copy.dig.columns.has(keys[0]) and not copy.dig.columns.has(keys[-1])
+ # Two-cell ramp treads are ordered too, with the last cell at depth 3.
+ var ramp := Plan.excavation(world,keys,first,Plan.MineMode.RAMP,3)
+ ok = ok and str(ramp["issue"]).is_empty() and int(ramp["treads"][keys[0]]) == 49 and int(ramp["treads"][keys[1]]) == 49 and int(ramp["treads"][keys[-1]]) == 47
+ if not ok: printerr("FAIL: stair preflight, reverse direction, persistence or dependent cancellation")
  return ok
