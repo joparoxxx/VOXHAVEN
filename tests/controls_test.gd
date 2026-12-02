@@ -458,6 +458,23 @@ func _check_direct_worker_control() -> void:
 	release.position = drag.position
 	view._unhandled_input(release)
 	_check(view.pan_count == 1 and view.colony.manual_moves.get(2) == target,"Drag pans without redirecting worker")
+	# A two-finger gesture cannot become a ground tap when fingers lift.
+	press.position = Vector2(0,0)
+	view._unhandled_input(press)
+	var second_press := InputEventScreenTouch.new()
+	second_press.index = 1
+	second_press.pressed = true
+	second_press.position = Vector2(40,0)
+	view._unhandled_input(second_press)
+	drag.position = Vector2(20,0)
+	view._unhandled_input(drag)
+	var second_release := InputEventScreenTouch.new()
+	second_release.index = 1
+	second_release.position = second_press.position
+	view._unhandled_input(second_release)
+	release.position = drag.position
+	view._unhandled_input(release)
+	_check(view.orbit_count > 0 and view.colony.manual_moves.get(2) == target,"Pinch/rotation never redirects selected worker")
 	view._tap_world(Vector2(6,1))
 	_check(view.colony.manual_moves.get(2) == Vector3i(6,50,1),"Repeated ground tap redirects selected worker")
 	view.tapped_index = 0
