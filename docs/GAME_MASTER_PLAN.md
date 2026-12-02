@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Colonist Development V3 — 2026-12-02
+
+Implemented first role-mastery progression: five skills, bounded level 1–20 XP and completed jobs, five deterministic derived attributes and trait, conservative timing/energy/carry modifiers, profile feedback, optional v1 save fields. Idle auto-maintenance (per-worker toggle) uses main depot stock to repair worn Wood tools or replace a previously selected paid tool after break; preserves claims/cargo/manual routes. No new equipment tiers, paid-tool pre-break repair, combat or population changes in this slice. Storage e2cb428 economy gameplay PASS; new progression validation pending. Android acceptance NOT RUN. Next: verify, then material/production and equipment progression.
+
 ## Storage V2 — 2026-12-02
 
 4L-02/4L-03 first slice: main depot and up to four independent satellite material buffers; per-site capacity/filter/priority, nearest feasible delivery within equal priority, reserved incoming stock, real Hauler export trips to main, safe empty removal, optional v1 persistence. Main depot remains the consumption source; no satellite food/water delivery or direct inter-satellite transfers in this slice. Existing stock and in-flight claims preserved. Prior rescue 1fa8ca9 gameplay PASS; new economy gameplay validation pending, full Godot NOT RUN. Follow with verification, generalized storage consumers and colonist progression.

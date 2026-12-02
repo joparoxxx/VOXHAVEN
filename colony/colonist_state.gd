@@ -45,7 +45,7 @@ var progression_enabled := false
 var skill_xp: Dictionary = {}
 var completed_jobs: Dictionary = {}
 var auto_maintain := true
-var preferred_tool := Tools.AUTO
+var preferred_tool: int = Tools.AUTO
 var move_credit := 0.0
 
 func trait_index() -> int:
@@ -57,7 +57,7 @@ func skill_level(skill: String) -> int:
 func attribute(name: String) -> int:
 	var index := ATTRIBUTES.find(name)
 	if index < 0: return 50
-	var trait := trait_index()
+	var trait: int = trait_index()
 	# Stable ID-derived personality; no random reroll on load or rename.
 	var value := 50+(5 if index == trait else (-5 if index == (trait+2)%ATTRIBUTES.size() else 0))
 	match name:

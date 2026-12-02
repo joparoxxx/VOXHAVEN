@@ -24,6 +24,12 @@ func _run() -> void:
 	colony.set_role(3,"Hauler")
 	profile.bind_colony(colony,0)
 	var ok: bool = profile.selected_index == 0 and profile.name_label.text == colony.colonists[0].display_name
+	colony.enable_colonist_progression()
+	colony.colonists[0].award_work("Mining",10)
+	profile.refresh()
+	ok = ok and profile.mastery_label.text.contains("Mining  Lv 1") and profile.mastery_label.text.contains("10/50 XP") and profile.attributes_label.text.contains("Strength")
+	profile.maintenance_toggle.button_pressed = false
+	ok = ok and not colony.colonists[0].auto_maintain
 	var located := []
 	profile.locate_requested.connect(func(index: int): located.append(index))
 	profile.locate_button.pressed.emit()

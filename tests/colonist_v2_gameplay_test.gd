@@ -4,6 +4,9 @@ const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Nav = preload("res://colony/navigation.gd")
 const Save = preload("res://world/world_save.gd")
+const Tools = preload("res://colony/tool_registry.gd")
+const Resources = preload("res://colony/resource_types.gd")
+const Colonist = preload("res://colony/colonist_state.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
@@ -27,7 +30,11 @@ func _initialize() -> void:
 	print("Underground return and blocked route safety: ", "PASS" if return_ok else "FAIL")
 	var rescue_ok := _short_rescue()
 	print("Natural-wall rescue, conservation and safe return: ", "PASS" if rescue_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok and rescue_ok else 1)
+	var mastery_ok := _mastery_progression()
+	print("Successful job XP, attributes and saved mastery: ", "PASS" if mastery_ok else "FAIL")
+	var maintenance_ok := _automatic_maintenance()
+	print("Material-paid automatic tool maintenance and claim safety: ", "PASS" if maintenance_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok and rescue_ok and mastery_ok and maintenance_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -300,3 +307,108 @@ func _short_rescue() -> bool:
 	ok = ok and cancelled.rescue_requests.is_empty() and cancelled.manual_moves.is_empty() and cancelled.terrain.block_at(opening) == World.Block.STONE
 	if not ok: printerr("FAIL: rescue events=",events," safe=",safe," drops=",units," position=",c.position)
 	return ok
+
+func _progression_fixture() -> Colony:
+	var world := FlatWorld.new()
+	for x in range(-2,9):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.logistics.terrain = world
+	colony.builder.terrain = world
+	colony.dig.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	colony.enable_equipment_progression()
+	colony.enable_colonist_progression()
+	return colony
+
+func _mastery_progression() -> bool:
+	var colony := _progression_fixture()
+	var c: Colonist = colony.colonists[0]
+	var target := Vector3i(3,50,0)
+	colony.terrain.set_block(target,World.Block.DIRT)
+	if not colony.mining.designate(target): return false
+	for tick in range(100):
+		colony.advance(Colony.STEP)
+		if colony.terrain.block_at(target) == World.Block.AIR: break
+	if colony.terrain.block_at(target) != World.Block.AIR or int(c.completed_jobs.get("Building",0)) != 1 or int(c.skill_xp.get("Building",0)) <= 0: return false
+	var old_xp := int(c.skill_xp["Building"])
+	# Failed designations and idle ticks do not earn XP.
+	if colony.mining.designate(target): return false
+	for tick in range(16): colony.advance(Colony.STEP)
+	if int(c.skill_xp["Building"]) != old_xp: return false
+	# Hauling awards once at committed delivery, not reservation or pickup.
+	colony.set_role(1,"Hauler")
+	var drop := Vector3i(2,50,1)
+	if not colony.mining.add_drop(drop,World.Block.STONE,3): return false
+	c.position = drop
+	if not colony.logistics.reserve(c) or int(c.completed_jobs.get("Hauling",0)) != 0: return false
+	if not colony.logistics.progress(c) or int(c.completed_jobs.get("Hauling",0)) != 0: return false
+	for tick in range(60):
+		colony.advance(Colony.STEP)
+		if not colony.logistics.has_job(c.id): break
+	if int(c.completed_jobs.get("Hauling",0)) != 1 or colony.logistics.available_units(World.Block.STONE) != 3: return false
+	var base := c.work_multiplier("Building")
+	for i in range(200): c.award_work("Building",30)
+	if c.skill_level("Building") != Colonist.MAX_LEVEL or int(c.skill_xp["Building"]) != Colonist.MAX_XP: return false
+	if c.work_multiplier("Building") >= base or c.work_multiplier("Building") < 0.78: return false
+	if c.attribute("Strength") == colony.colonists[1].attribute("Strength"): return false
+	if c.hauling_capacity() > Colonist.BAG_BASE_CAPACITY+4: return false
+	if c.movement_rate() > 1.0 or c.movement_rate() < 0.88 or c.energy_multiplier() < 0.84: return false
+	# JSON round trip through the actual worker-settings save field.
+	c.auto_maintain = false
+	var path := "user://voxhaven-mastery-test.json"
+	var ok := Save.save(colony.terrain,path,[],{},{},{},[],{},{},{},false,[],[],{},800,{},{},{},colony.worker_settings())
+	var copy := _progression_fixture()
+	copy.restore_worker_settings(Save.restore_worker_settings(path))
+	DirAccess.remove_absolute(path)
+	var restored: Colonist = copy.colonists[0]
+	ok = ok and restored.skill_level("Building") == Colonist.MAX_LEVEL and int(restored.completed_jobs.get("Hauling",0)) == 1 and not restored.auto_maintain
+	ok = ok and restored.attribute("Dexterity") == c.attribute("Dexterity")
+	restored.restore_progression({"xp":{"Building":999999999999.0,"Mining":"bad","Timber":-1},"jobs":{"Hauling":-7},"auto_maintain":"bad"})
+	ok = ok and restored.skill_level("Building") == Colonist.MAX_LEVEL and restored.skill_level("Mining") == 1 and restored.skill_level("Timber") == 1 and int(restored.completed_jobs.get("Hauling",0)) == 0 and restored.auto_maintain
+	restored.restore_work_settings({"zone":[0,0,0]})
+	ok = ok and restored.skill_level("Building") == 1 and restored.auto_maintain
+	if not ok: printerr("FAIL: mastery migration, bounds or persisted stats")
+	return ok
+
+func _automatic_maintenance() -> bool:
+	var colony := _progression_fixture()
+	var c: Colonist = colony.colonists[0]
+	var stock = colony.logistics
+	c.position = stock.depot
+	c.wood_remaining = 0
+	stock.inventory[Resources.WOOD] = 2
+	if not stock.reserve_stock(2,Resources.WOOD,2): return false
+	if colony._try_maintain_tool(c) or c.wood_remaining != 0: return false
+	stock.release_stock(2)
+	colony.elapsed += 4.0
+	if not colony._try_maintain_tool(c) or c.wood_remaining != Tools.WOOD_DURABILITY or stock.available_units(Resources.WOOD) != 0: return false
+	stock.inventory[Resources.COPPER_INGOT] = 4
+	if not colony.set_tool(c.id,Tools.COPPER_MALLET): return false
+	c.paid_remaining = 1
+	c.wear_tool()
+	if c.effective_tool() != Tools.WOOD_MALLET or c.preferred_tool != Tools.COPPER_MALLET: return false
+	c.auto_maintain = false
+	colony.elapsed += 4.0
+	if colony._try_maintain_tool(c) or stock.available_units(Resources.COPPER_INGOT) != 2: return false
+	c.auto_maintain = true
+	if not stock.reserve_stock(2,Resources.COPPER_INGOT,2): return false
+	if colony._try_maintain_tool(c) or c.effective_tool() != Tools.WOOD_MALLET: return false
+	stock.release_stock(2)
+	colony.elapsed += 4.0
+	if not colony._try_maintain_tool(c) or c.effective_tool() != Tools.COPPER_MALLET or c.paid_remaining != Tools.COPPER_DURABILITY or stock.available_units(Resources.COPPER_INGOT) != 0: return false
+	c.paid_remaining = 1
+	c.wear_tool()
+	stock.inventory[Resources.COPPER_INGOT] = 2
+	colony.elapsed += 4.0
+	# Existing manual movement and cargo are never interrupted.
+	if not colony.request_move(c.id,Vector3i(2,50,0)).is_empty(): return false
+	if colony._try_maintain_tool(c) or not colony.manual_moves.has(c.id) or stock.available_units(Resources.COPPER_INGOT) != 2: return false
+	colony.cancel_move(c.id)
+	colony.set_role(c.id,"Miner")
+	return c.preferred_tool == Tools.AUTO and c.effective_tool() == Tools.WOOD_PICKAXE

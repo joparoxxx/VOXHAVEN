@@ -1144,6 +1144,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		c.paid_remaining = 0
 		c.clear_interrupted_work()
 		c.job_role = new_role
+		_maintenance_retry.erase(c.id)
 		c.preferred_tool = Tools.AUTO
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
@@ -1188,7 +1189,7 @@ func enable_colonist_progression() -> void:
 # Maintenance is a normal idle task, not an interruption. Resources are
 # rechecked at the main depot before any debit; worn wood stays usable.
 func _try_maintain_tool(c: Colonist) -> bool:
-	if not c.progression_enabled or not c.auto_maintain or terrain == null or active_job_count(c.id) != 0 or manual_moves.has(c.id) or rescue_requests.has(c.id) or not c.route.is_empty(): return false
+	if c.health <= 0.0 or not c.progression_enabled or not c.auto_maintain or terrain == null or active_job_count(c.id) != 0 or manual_moves.has(c.id) or rescue_requests.has(c.id) or not c.route.is_empty(): return false
 	if not Tools.is_wood(c.effective_tool()): return false
 	if elapsed < float(_maintenance_retry.get(c.id,0.0)): return false
 	_maintenance_retry[c.id] = elapsed+3.0

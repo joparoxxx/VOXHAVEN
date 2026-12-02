@@ -1359,6 +1359,7 @@ func _debug_add_colonist() -> void:
 					if cell == colony.logistics.depot: break
 					var worker := Developer.add_colonist(colony,cell,Developer.ROLES[debug_role.selected])
 					if worker != null:
+						worker.progression_enabled = true
 						var view := ColonistView.new()
 						add_child(view)
 						view.setup(worker)
