@@ -68,6 +68,7 @@ var _idle_yields: Dictionary = {}
 var recovery_enabled := false
 var _needs_retry: Dictionary = {}
 var _rest_retry: Dictionary = {}
+var _maintenance_retry: Dictionary = {}
 const MAX_MOVE_GROUP := 6
 var manual_moves: Dictionary = {} # worker ID -> transient destination
 # At most one explicitly requested rescue opening; the excavation itself
@@ -120,6 +121,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_idle_yields.clear()
 	_needs_retry.clear()
 	_rest_retry.clear()
+	_maintenance_retry.clear()
 	manual_moves.clear()
 	rescue_requests.clear()
 	_route_revisions.clear()
@@ -650,7 +652,7 @@ func current_work_duration(c: Colonist) -> float:
 	var bonus := beacon.work_multiplier(c.position)
 	if mining.has_assignment(c.id):
 		var target: Vector3i = mining.assignments[c.id]
-		return Tools.mining_duration(c.effective_tool(),terrain.block_at(target),BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()*bonus
+		return Tools.mining_duration(c.effective_tool(),terrain.block_at(target),BUILDER_BREAK_DURATION if c.job_role == "Builder" else MINING_DURATION)*c.wear_multiplier()*bonus*c.work_multiplier("Mining" if Tools.is_ore(terrain.block_at(target)) else "Building")
 	if woodcut.has_assignment(c.id): return c.tool_duration("chop",WOODCUT_DURATION)*bonus
 	if builder.has_assignment(c.id):
 		var p: Vector3i = builder.assignments[c.id]
@@ -772,11 +774,14 @@ func execute(c: Colonist) -> void:
 					_abort_route(c,"Traffic blocked")
 				return
 		c.path_wait = 0.0
+		c.move_credit += c.movement_rate()
+		if c.move_credit < 1.0: return
+		c.move_credit -= 1.0
 		c.work_progress = 0.0
 		var rising := p.y > c.position.y
 		c.position=c.route.pop_front()
 		_route_revisions.erase(c.id)
-		c.stamina=maxf(0.0,c.stamina-2.0*STEP)
+		c.stamina=maxf(0.0,c.stamina-2.0*STEP*c.energy_multiplier())
 		if logistics.carried.has(c.id):
 			c.activity="Carrying resources"
 		elif manual_moves.has(c.id):
@@ -798,6 +803,7 @@ func execute(c: Colonist) -> void:
 		if rising and not logistics.carried.has(c.id): c.activity = "Jumping"
 		c.remember(c.position)
 		return
+	c.move_credit = 0.0
 	if manual_moves.has(c.id):
 		var destination: Vector3i = manual_moves[c.id]
 		manual_moves.erase(c.id)
@@ -813,12 +819,14 @@ func execute(c: Colonist) -> void:
 		c.activity = "Mining"
 		c.work_progress += STEP
 		var target: Vector3i = mining.assignments[c.id]
+		var skill := "Mining" if Tools.is_ore(terrain.block_at(target)) else "Building"
 		var break_duration := current_work_duration(c)
 		if c.work_progress < break_duration:
 			return
 		c.work_progress = 0.0
 		if mining.complete(c):
 			c.completed_work("mine",target)
+			c.award_work(skill,5)
 			c.wear_tool()
 			# The one-second idle retry limit is for failed searches, not completed work.
 			_next_job_search.erase(c.id)
@@ -832,6 +840,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if woodcut.complete(c):
 			c.completed_work("chop",tree_target)
+			c.award_work("Timber",10)
 			c.wear_tool()
 			_next_job_search.erase(c.id)
 			return
@@ -848,6 +857,7 @@ func execute(c: Colonist) -> void:
 		c.work_progress = 0.0
 		if builder.complete(c):
 			c.completed_work("build",build_pos)
+			c.award_work("Building",6)
 			c.wear_tool()
 			_next_job_search.erase(c.id)
 			return
@@ -863,6 +873,7 @@ func execute(c: Colonist) -> void:
 	if _finish_rescue(c): return
 	if _try_recover(c): return
 	if _try_rest(c): return
+	if _try_maintain_tool(c): return
 	if c.stamina >= 15.0 and active_job_count(c.id) == 0 and elapsed >= float(_next_job_search.get(c.id,0.0)):
 		# Unreachable orders previously triggered A* route attempts 4 times/s
 		# per idle worker, even while the camera and world were stationary.
@@ -1133,6 +1144,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		c.paid_remaining = 0
 		c.clear_interrupted_work()
 		c.job_role = new_role
+		c.preferred_tool = Tools.AUTO
 		c.tool_id = Tools.AUTO
 		c.activity = "Idle"
 		return true
@@ -1163,7 +1175,42 @@ func repair_wood_tool(worker_id: int) -> bool:
 	return false
 
 func set_tool(worker_id: int, tool: int) -> bool:
-	return _change_tool(worker_id,tool,false)
+	if not _change_tool(worker_id,tool,false): return false
+	for c in colonists:
+		if c.id == worker_id:
+			c.preferred_tool = tool if Tools.material(tool) != 0 else Tools.AUTO
+			break
+	return true
+
+func enable_colonist_progression() -> void:
+	for c in colonists: c.progression_enabled = true
+
+# Maintenance is a normal idle task, not an interruption. Resources are
+# rechecked at the main depot before any debit; worn wood stays usable.
+func _try_maintain_tool(c: Colonist) -> bool:
+	if not c.progression_enabled or not c.auto_maintain or terrain == null or active_job_count(c.id) != 0 or manual_moves.has(c.id) or rescue_requests.has(c.id) or not c.route.is_empty(): return false
+	if not Tools.is_wood(c.effective_tool()): return false
+	if elapsed < float(_maintenance_retry.get(c.id,0.0)): return false
+	_maintenance_retry[c.id] = elapsed+3.0
+	var preferred := c.preferred_tool
+	var material := Tools.material(preferred)
+	var replace := material != 0 and Tools.base_tool(preferred) == Tools.base_tool(c.effective_tool()) and logistics.available_units(material) >= Tools.cost(preferred)
+	var repair := c.wood_remaining == 0 and logistics.available_units(Resources.WOOD) >= Tools.WOOD_REPAIR_COST
+	if not replace and not repair: return false
+	if not logistics._near_depot(c.position):
+		var route := logistics._depot_route(c.position,c.id)
+		if route.is_empty(): return false
+		c.route = route
+		c.actions.clear()
+		c.activity = "Going for tool maintenance"
+		return true
+	if replace and set_tool(c.id,preferred):
+		c.activity = "Replaced worn tool"
+		return true
+	if repair and repair_wood_tool(c.id):
+		c.activity = "Repaired wood tool"
+		return true
+	return false
 
 # Restore only applies the persisted equipment ID; its cost was already paid.
 func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:

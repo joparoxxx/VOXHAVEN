@@ -357,7 +357,7 @@ func complete(c: Colonist) -> bool:
    return false
   add_drop(p,Resources.WOOD,2)
   cancel(p)
-  c.stamina = maxf(0.0,c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
+  c.stamina = maxf(0.0,c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST)*c.energy_multiplier())
   c.activity = "Mining"
   furniture_removed.emit(p)
   return true
@@ -384,7 +384,7 @@ func complete(c: Colonist) -> bool:
   return false
  add_drop(drop_origin,item_id,amount)
  cancel(p)
- c.stamina = maxf(0.0, c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST))
+ c.stamina = maxf(0.0, c.stamina - (BUILDER_BREAK_STAMINA_COST if c.job_role == "Builder" else MINER_BREAK_STAMINA_COST)*c.energy_multiplier())
  c.activity = "Mining"
  mined.emit(p, block)
  return true

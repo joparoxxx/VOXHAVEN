@@ -114,7 +114,7 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 			release(c.id)
 			return false
 	c.work_progress += seconds
-	if c.work_progress < WORK_SECONDS: return true
+	if c.work_progress < WORK_SECONDS*c.work_multiplier("Farming"): return true
 	if stage == RIPE:
 		if not harvest_allowed(logistics):
 			release(c.id)
@@ -132,7 +132,8 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 		row["stage"] = GROWING
 		row["remaining"] = GROW_SECONDS
 	release(c.id)
-	c.stamina = maxf(0.0,c.stamina-1.0)
+	c.stamina = maxf(0.0,c.stamina-1.0*c.energy_multiplier())
+	c.award_work("Farming",6)
 	changed.emit(p)
 	return true
 

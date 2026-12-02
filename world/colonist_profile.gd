@@ -32,6 +32,9 @@ var role_description: Label
 var tool_selector: OptionButton
 var tool_description: Label
 var repair_wood_button: Button
+var mastery_label: Label
+var attributes_label: Label
+var maintenance_toggle: CheckButton
 var bag_upgrade_button: Button
 var bag_status: Label
 var needs_bars: Dictionary = {}
@@ -230,6 +233,24 @@ func _ready() -> void:
 	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
 	repair_wood_button.pressed.connect(_repair_wood_tool)
 	contents.add_child(repair_wood_button)
+	maintenance_toggle = CheckButton.new()
+	maintenance_toggle.text = "Auto repair / replace tools"
+	maintenance_toggle.custom_minimum_size.y = 48
+	maintenance_toggle.toggled.connect(func(enabled: bool):
+		if colony == null or selected_index >= colony.colonists.size(): return
+		colony.colonists[selected_index].auto_maintain = enabled
+		settings_changed.emit(selected_index))
+	contents.add_child(maintenance_toggle)
+	var progression_title := Label.new()
+	progression_title.text = "Skills & attributes"
+	progression_title.add_theme_font_size_override("font_size",20)
+	contents.add_child(progression_title)
+	mastery_label = Label.new()
+	mastery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	contents.add_child(mastery_label)
+	attributes_label = Label.new()
+	attributes_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	contents.add_child(attributes_label)
 	bag_status = Label.new()
 	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(bag_status)
@@ -397,6 +418,17 @@ func refresh() -> void:
 	bag_status.text = "Hauling bag +%d / +%d • %d units per drop trip" % [worker.bag_rank,Colonist.BAG_MAX_RANK,worker.hauling_capacity()]
 	bag_upgrade_button.text = "Upgrade bag (2 Wood)" if worker.bag_rank < Colonist.BAG_MAX_RANK else "Bag fully upgraded"
 	bag_upgrade_button.disabled = worker.health <= 0.0 or worker.bag_rank >= Colonist.BAG_MAX_RANK or colony.logistics.available_units(Resources.WOOD) < Colonist.BAG_RANK_COST_WOOD
+	var skills := PackedStringArray()
+	for skill in Colonist.SKILLS:
+		var level: int = worker.skill_level(skill)
+		var xp: int = int(worker.skill_xp.get(skill,0))
+		skills.append("%s  Lv %d · %s · %d jobs" % [skill,level,"MAX" if level >= Colonist.MAX_LEVEL else "%d/%d XP" % [xp%Colonist.XP_PER_LEVEL,Colonist.XP_PER_LEVEL],int(worker.completed_jobs.get(skill,0))])
+	mastery_label.text = "\n".join(skills)
+	var stats := PackedStringArray(["Trait: "+Colonist.TRAITS[worker.trait_index()]])
+	for key in Colonist.ATTRIBUTES: stats.append("%s %d" % [key,worker.attribute(key)])
+	attributes_label.text = " | ".join(stats)+"\nMaintenance uses available materials at main depot."
+	maintenance_toggle.set_pressed_no_signal(worker.auto_maintain)
+	maintenance_toggle.disabled = not worker.progression_enabled or worker.health <= 0.0
 	var effective: int = worker.effective_tool()
 	var maximum := Tools.max_durability(effective)
 	repair_wood_button.visible = Tools.is_wood(effective)

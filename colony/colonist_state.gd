@@ -32,6 +32,89 @@ const BAG_MAX_RANK := 10
 const BAG_RANK_COST_WOOD := 2
 var bag_rank := 0
 
+# Progression is enabled in playable worlds. Standalone legacy fixtures
+# retain their original timing until they explicitly opt in.
+const SKILLS := ["Mining","Timber","Building","Hauling","Farming"]
+const ATTRIBUTES := ["Strength","Agility","Endurance","Dexterity","Intelligence"]
+const TRAITS := ["Strong","Nimble","Resilient","Precise","Quick learner"]
+const XP_PER_LEVEL := 50
+const MAX_LEVEL := 20
+const MAX_XP := (MAX_LEVEL-1)*XP_PER_LEVEL
+const MAX_COMPLETED := 1000000
+var progression_enabled := false
+var skill_xp: Dictionary = {}
+var completed_jobs: Dictionary = {}
+var auto_maintain := true
+var preferred_tool := Tools.AUTO
+var move_credit := 0.0
+
+func trait_index() -> int:
+	return posmod(id-1,TRAITS.size())
+
+func skill_level(skill: String) -> int:
+	return mini(MAX_LEVEL,1+floori(float(skill_xp.get(skill,0))/XP_PER_LEVEL))
+
+func attribute(name: String) -> int:
+	var index := ATTRIBUTES.find(name)
+	if index < 0: return 50
+	var trait := trait_index()
+	# Stable ID-derived personality; no random reroll on load or rename.
+	var value := 50+(5 if index == trait else (-5 if index == (trait+2)%ATTRIBUTES.size() else 0))
+	match name:
+		"Strength": value += floori(float(skill_level("Mining")+skill_level("Hauling")-2)/4.0)
+		"Agility": value += floori(float(skill_level("Hauling")-1)/2.0)
+		"Endurance": value += floori(float(skill_level("Timber")+skill_level("Mining")-2)/4.0)
+		"Dexterity": value += floori(float(skill_level("Building")-1)/2.0)
+		"Intelligence": value += floori(float(skill_level("Farming")-1)/2.0)
+	return clampi(value,40,70)
+
+func award_work(skill: String, base_xp: int) -> void:
+	if not progression_enabled or health <= 0.0 or not skill in SKILLS or base_xp <= 0: return
+	var gain := maxi(1,roundi(float(mini(base_xp,30))*(1.0+float(attribute("Intelligence")-50)*0.02)))
+	skill_xp[skill] = mini(MAX_XP,int(skill_xp.get(skill,0))+gain)
+	completed_jobs[skill] = mini(MAX_COMPLETED,int(completed_jobs.get(skill,0))+1)
+
+func work_multiplier(skill: String) -> float:
+	if not progression_enabled: return 1.0
+	var strength := float(attribute("Strength")-50)*0.003
+	var dexterity := float(attribute("Dexterity")-50)*0.004
+	var mastery := float(skill_level(skill)-1)*0.008
+	return clampf(1.0-strength-dexterity-mastery,0.78,1.05)
+
+func energy_multiplier() -> float:
+	return clampf(1.0-float(attribute("Endurance")-50)*0.008,0.84,1.05) if progression_enabled else 1.0
+
+# One cell per fixed tick remains the hard maximum; never bypass the
+# existing collision/route checks by taking multiple steps per tick.
+func movement_rate() -> float:
+	return clampf(0.95+float(attribute("Agility")-50)*0.008,0.88,1.0) if progression_enabled else 1.0
+
+func progression_snapshot() -> Dictionary:
+	return {"xp":skill_xp.duplicate(),"jobs":completed_jobs.duplicate(),"auto_maintain":auto_maintain,"preferred_tool":preferred_tool}
+
+func _bounded_counter(value: Variant, maximum: int) -> int:
+	if not (value is int or value is float) or not is_finite(float(value)) or floor(float(value)) != float(value): return 0
+	return int(clampf(float(value),0.0,float(maximum)))
+
+func restore_progression(data: Variant) -> void:
+	skill_xp.clear()
+	completed_jobs.clear()
+	move_credit = 0.0
+	auto_maintain = true
+	preferred_tool = tool_id if Tools.material(tool_id) != 0 else Tools.AUTO
+	if not data is Dictionary: return
+	var xp = data.get("xp",{})
+	var jobs = data.get("jobs",{})
+	for skill in SKILLS:
+		if xp is Dictionary: skill_xp[skill] = _bounded_counter(xp.get(skill,0),MAX_XP)
+		if jobs is Dictionary: completed_jobs[skill] = _bounded_counter(jobs.get(skill,0),MAX_COMPLETED)
+	var maintain = data.get("auto_maintain",true)
+	if maintain is bool: auto_maintain = maintain
+	var preferred = data.get("preferred_tool",preferred_tool)
+	if (preferred is int or preferred is float) and is_finite(float(preferred)) and floor(float(preferred)) == float(preferred) and float(preferred) >= Tools.AUTO and float(preferred) <= Tools.STONE_MALLET and Tools.valid(int(preferred)):
+		preferred_tool = int(preferred)
+	if Tools.material(preferred_tool) != 0 and Tools.base_tool(preferred_tool) != Tools.base_tool(effective_tool()): preferred_tool = Tools.AUTO
+
 var activity := "Idle"
 var resting := false
 var next_decision := 0.0
@@ -81,9 +164,10 @@ func set_work_zone(center: Vector2i, radius: int) -> void:
 	work_zone_radius = clampi(radius,0,MAX_WORK_RADIUS)
 
 func work_settings() -> Dictionary:
-	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius]}
+	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius],"progression":progression_snapshot()}
 
 func restore_work_settings(data: Dictionary) -> void:
+	restore_progression(data.get("progression",{}))
 	set_work_zone(Vector2i.ZERO,0)
 	var row = data.get("zone",[])
 	if not row is Array or row.size() != 3: return
@@ -94,7 +178,7 @@ func restore_work_settings(data: Dictionary) -> void:
 
 
 func hauling_capacity() -> int:
-	return BAG_BASE_CAPACITY + 2 * bag_rank
+	return BAG_BASE_CAPACITY + 2 * bag_rank + (clampi(floori(float(attribute("Strength")-45)/5.0),0,4) if progression_enabled else 0)
 
 func effective_tool() -> int:
 	if tiered_equipment:
@@ -115,7 +199,8 @@ func wear_multiplier() -> float:
 	return Tools.WORN_WOOD_MULTIPLIER if Tools.is_wood(effective_tool()) and wood_remaining == 0 else 1.0
 
 func tool_duration(work: String, base: float) -> float:
-	return base*Tools.duration_multiplier(effective_tool(),work)*wear_multiplier()
+	var skill := "Timber" if work == "chop" else ("Mining" if work == "ore" else "Building")
+	return base*Tools.duration_multiplier(effective_tool(),work)*wear_multiplier()*work_multiplier(skill)
 
 # Only successful completed work calls this. Worn wood remains a slower
 # emergency tool; paid equipment breaks into the worker's wood fallback.
@@ -126,6 +211,7 @@ func wear_tool() -> void:
 	elif Tools.material(tool) != 0:
 		paid_remaining = maxi(0,paid_remaining-1)
 		if paid_remaining == 0:
+			if progression_enabled: preferred_tool = tool
 			tool_id = Tools.wood_for(tool)
 			activity = "Tool worn out — using Wood"
 

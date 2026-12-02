@@ -330,6 +330,7 @@ func _ready() -> void:
 	# Playable worlds use Wood as the emergency/automatic starter tier;
 	# legacy tool IDs and paid equipment remain intact.
 	colony.enable_equipment_progression()
+	colony.enable_colonist_progression()
 	colony.enable_recovery(restored_ok and Save.restore_recovery_started(SAVE_PATH))
 	_update_daylight()
 	for p in world.furniture: show_furniture(p)

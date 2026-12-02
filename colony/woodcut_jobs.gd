@@ -131,7 +131,7 @@ func complete(c: Colonist) -> bool:
 		return false
 	harvested[p] = true
 	cancel(p)
-	c.stamina = maxf(0.0,c.stamina - 5.0)
+	c.stamina = maxf(0.0,c.stamina - 5.0*c.energy_multiplier())
 	c.activity = "Chopping"
 	chopped.emit(p, WOOD_YIELD)
 	return true

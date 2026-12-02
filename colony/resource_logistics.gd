@@ -499,6 +499,7 @@ func _progress_blueprint(c: Colonist) -> bool:
   c.activity = "Carrying wood to build"
   return true
  if builder.accept_wood_delivery(c,p):
+  c.award_work("Hauling",4)
   blueprint_reservations.erase(p)
   var pending: Array = blueprint_queues.get(c.id,[])
   if not pending.is_empty() and pending[0] == p: pending.pop_front()
@@ -646,6 +647,7 @@ func progress(c: Colonist) -> bool:
    carried.erase(c.id)
    delivery_claims.erase(c.id)
    c.activity = "Delivered resources"
+   c.award_work("Hauling",mini(10,maxi(2,count)))
    delivered.emit(block, count)
    return true
   if site == 0:

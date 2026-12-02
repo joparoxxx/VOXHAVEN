@@ -158,6 +158,7 @@ func _finish_delivery(c) -> bool:
 	release(c.id)
 	c.route = logistics._depot_route(c.position,c.id)
 	c.activity = "Delivered workshop " + input_name()
+	c.award_work("Hauling",4)
 	return true
 
 func reserve(c) -> bool:
@@ -221,7 +222,8 @@ func progress(c, seconds: float) -> bool:
 	if queued > 0: queued -= 1
 	release(c.id)
 	if station != null: c.route = logistics._depot_route(c.position,c.id)
-	c.stamina = maxf(0.0,c.stamina-2.0)
+	c.stamina = maxf(0.0,c.stamina-2.0*c.energy_multiplier())
+	c.award_work("Building",6)
 	c.activity = output_name() + " ready for hauling"
 	c.wear_tool()
 	return true

@@ -103,7 +103,7 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 	if not logistics.collect_at_source(c,Resources.DRINKING_WATER,amount):
 		c.activity = "Water delivery blocked"
 		return false
-	c.stamina = maxf(0.0,c.stamina-1.0)
+	c.stamina = maxf(0.0,c.stamina-1.0*c.energy_multiplier())
 	return true
 
 func snapshot() -> Array:
