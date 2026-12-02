@@ -13,6 +13,7 @@ signal job_changed(index: int)
 signal name_changed(index: int)
 signal tool_changed(index: int)
 signal move_requested(index: int)
+signal locate_requested(index: int)
 signal settings_changed(index: int)
 
 var colony: Colony
@@ -21,6 +22,7 @@ var name_label: Label
 var status_label: Label
 var work_bar: ProgressBar
 var interruption_label: Label
+var locate_button: Button
 var move_button: Button
 var cancel_move_button: Button
 var zone_selector: OptionButton
@@ -139,6 +141,12 @@ func _ready() -> void:
 			colony.cancel_move(colony.colonists[selected_index].id)
 			refresh())
 	move_row.add_child(cancel_move_button)
+	locate_button = Button.new()
+	locate_button.text = "Locate colonist"
+	locate_button.custom_minimum_size.y = 48
+	Frontier.decorate(locate_button,"colonist","FrontierUtility")
+	locate_button.pressed.connect(func(): locate_requested.emit(selected_index))
+	contents.add_child(locate_button)
 	var needs_panel := PanelContainer.new()
 	needs_panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
 	contents.add_child(needs_panel)
@@ -352,7 +360,8 @@ func refresh() -> void:
 		return
 	var worker = colony.colonists[selected_index]
 	name_label.text = worker.display_name
-	status_label.text = "%s  •  %d / %d" % [colony.worker_status(worker), selected_index+1, colony.colonists.size()]
+	status_label.text = "%s  •  %d / %d\nPosition: %s" % [colony.worker_status(worker), selected_index+1, colony.colonists.size(),str(worker.position)]
+	locate_button.disabled = worker.health <= 0.0
 	var progress: float = colony.worker_progress(worker)
 	work_bar.visible = progress >= 0.0
 	work_bar.value = maxf(0.0,progress)*100.0

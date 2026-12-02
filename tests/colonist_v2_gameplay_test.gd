@@ -23,7 +23,9 @@ func _initialize() -> void:
 	print("Live progress and completed job memory: ", "PASS" if progress_ok else "FAIL")
 	var group_ok := _group_movement()
 	print("Group move safety and unique destinations: ", "PASS" if group_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok else 1)
+	var return_ok := _return_access()
+	print("Underground return and blocked route safety: ", "PASS" if return_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -205,3 +207,34 @@ func _group_movement() -> bool:
 		colony.advance(Colony.STEP)
 		if colony.manual_moves.is_empty(): break
 	return colony.manual_moves.is_empty() and colony.colonists[0].position == old[1] and colony.colonists[1].position == old[2]
+
+func _return_access() -> bool:
+	var world := FlatWorld.new()
+	# Three step tunnel, two cells of headroom plus jump launch clearance.
+	for x in range(7):
+		var y := 49-mini(x,3)
+		world.set_block(Vector3i(x,y,0),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.builder.terrain = world
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var c = colony.colonists[0]
+	c.position = Vector3i(6,47,0)
+	if not colony.request_return_to_depot(1).is_empty(): return false
+	var goal: Vector3i = colony.manual_moves[1]
+	var edits := world.edits.duplicate()
+	for tick in range(80):
+		colony.advance(Colony.STEP)
+		if not colony.manual_moves.has(1): break
+	if c.position != goal or not colony.logistics._near_depot(c.position) or world.edits != edits: return false
+	c.position = Vector3i(6,47,0)
+	# Sever the only route without changing the worker or its accepted order.
+	world.set_block(Vector3i(3,46,0),World.Block.AIR)
+	if not colony.request_move(1,Vector3i(5,47,0)).is_empty(): return false
+	var previous := colony.manual_moves.duplicate()
+	if colony.request_return_to_depot(1).is_empty() or colony.manual_moves != previous: return false
+	colony.logistics.carried[1] = {"block":World.Block.DIRT,"count":1}
+	return colony.request_return_to_depot(1) == "Finish current delivery first" and colony.manual_moves == previous

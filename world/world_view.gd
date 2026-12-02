@@ -68,6 +68,10 @@ var layer_full_focus_y := 0.0
 var layer_dialog: AcceptDialog
 var layer_slider: HSlider
 var layer_label: Label
+var layer_quick_bar: HFlowContainer
+var layer_quick_label: Label
+var layer_down_button: Button
+var layer_up_button: Button
 var area_intent := ""
 var area_shape: int = TerrainPlan.Shape.AREA
 var area_mine_mode: int = TerrainPlan.MineMode.EXCAVATE
@@ -344,6 +348,7 @@ func _ready() -> void:
 	colonist_profile.name_changed.connect(_on_profile_name_changed)
 	colonist_profile.tool_changed.connect(_on_profile_tool_changed)
 	colonist_profile.move_requested.connect(_on_profile_move_requested)
+	colonist_profile.locate_requested.connect(_on_profile_locate_requested)
 	colonist_profile.settings_changed.connect(_on_profile_settings_changed)
 	_make_storage_dialog(layer,frontier_theme)
 	colony_management = ColonyManagement.new()
@@ -559,10 +564,22 @@ func _ready() -> void:
 	controls.add_child(move_controls)
 	_add_hud_button(move_controls,"Profile","colonist",_open_colonist_profile)
 	move_group_button = _add_hud_button(move_controls,"Group OFF","select",_toggle_move_group)
+	_add_hud_button(move_controls,"Locate","colonist",_locate_selected_worker)
+	_add_hud_button(move_controls,"Return","stockpile",_return_selected_workers)
 	stop_move_button = _add_hud_button(move_controls,"Stop move","cancel_order",_stop_selected_move)
 	_add_hud_button(move_controls,"Deselect","close",select_action.bind("Pan"))
 	move_label.hide()
 	move_controls.hide()
+	layer_quick_bar = HFlowContainer.new()
+	controls.add_child(layer_quick_bar)
+	layer_quick_label = Label.new()
+	layer_quick_label.custom_minimum_size.y = 44
+	layer_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	layer_quick_bar.add_child(layer_quick_label)
+	layer_down_button = _add_hud_button(layer_quick_bar,"Y −1","chevron_left",_step_layer.bind(-1))
+	layer_up_button = _add_hud_button(layer_quick_bar,"Y +1","chevron_right",_step_layer.bind(1))
+	_add_hud_button(layer_quick_bar,"Full view","close",_restore_full_view)
+	layer_quick_bar.hide()
 	quick_bar = HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
@@ -732,7 +749,22 @@ func _layer_slider_changed(value: float) -> void:
 	if layer_label != null:
 		layer_label.text = "Full terrain" if int(value) == World.HEIGHT-1 else "Visible through Y %d" % int(value)
 
-func set_layer_view(value: int) -> void:
+func _step_layer(delta: int) -> void:
+	set_layer_view(layer_y+delta,true)
+
+func _restore_full_view() -> void:
+	set_layer_view(World.HEIGHT-1,true)
+
+func _refresh_layer_controls() -> void:
+	if layer_quick_bar == null: return
+	layer_quick_bar.visible = layer_y < World.HEIGHT-1
+	layer_quick_label.text = "Cutaway Y %d" % layer_y
+	layer_down_button.disabled = layer_y <= 0
+	layer_up_button.disabled = layer_y >= World.HEIGHT-1
+
+# Preserve an explicitly selected worker/group while changing the view.
+# Terrain previews remain transient and are still cleared on layer change.
+func set_layer_view(value: int,preserve_move: bool = false) -> void:
 	var next := clampi(value,0,World.HEIGHT-1)
 	if next == layer_y: return
 	if layer_y == World.HEIGHT-1: layer_full_focus_y = focus.y
@@ -741,7 +773,11 @@ func set_layer_view(value: int) -> void:
 	_update_daylight()
 	focus.y = layer_full_focus_y if layer_y == World.HEIGHT-1 else float(layer_y+1)
 	_reset_touch_gesture()
-	select_action("Pan")
+	if not preserve_move or action_mode != "Move colonist" or _controlled_worker() == null:
+		select_action("Pan")
+	else:
+		clear_selection()
+		clear_build_preview()
 	revision += 1
 	pending.clear()
 	for node in chunks.values():
@@ -753,7 +789,8 @@ func set_layer_view(value: int) -> void:
 	chunk_check_dirty = true
 	_sync_build_markers()
 	_refresh_layer_objects()
-	if status != null: status.text = "Full terrain view restored" if layer_y == World.HEIGHT-1 else "Layer Y %d — Select, then Mine Layer" % layer_y
+	_update_action_buttons()
+	if status != null: status.text = "Full terrain view restored" if layer_y == World.HEIGHT-1 else "Layer Y %d — tap workers or choose Mine Layer" % layer_y
 
 func _refresh_layer_objects() -> void:
 	var full := layer_y == World.HEIGHT-1
@@ -767,7 +804,12 @@ func _refresh_layer_objects() -> void:
 	for markers in [woodcut_markers,farm_markers,water_markers]:
 		for node in markers.values(): node.visible = full
 	for node in [stockpile_view,workshop_marker,beacon_marker]:
-		if is_instance_valid(node): node.visible = full
+		if is_instance_valid(node): node.visible = full or node.position.y <= layer_y+1
+	for c in colony.colonists:
+		if colonist_views.has(c.id):
+			var view: Node3D = colonist_views[c.id]
+			view.visible = chunks.has(world.chunk_of(c.position)) and c.health > 0.0 and (full or c.position.y <= layer_y+1)
+	_sync_move_markers()
 
 func _on_area_work_command(id: int) -> void:
 	if selection_stage != 2 or camera_control_enabled or selection_count() < 1 or selection_count() > colony.dig.MAX_COLUMNS: return
@@ -1395,7 +1437,43 @@ func _on_profile_settings_changed(index: int) -> void:
 func _on_profile_move_requested(index: int) -> void:
 	if index < 0 or index >= colony.colonists.size(): return
 	if not _select_worker_for_move(index): return
+	# A worker below the terrain surface needs a cutaway before the player
+	# can select a destination in the same tunnel.
+	_locate_selected_worker()
 	colonist_profile.hide()
+
+func _on_profile_locate_requested(index: int) -> void:
+	if not _select_worker_for_move(index): return
+	_locate_selected_worker()
+	if colonist_profile != null: colonist_profile.hide()
+
+func _locate_selected_worker() -> void:
+	var c = _controlled_worker()
+	if c == null or world == null: return
+	var p: Vector3i = c.position
+	var surface := world.surface_at(p.x,p.z)
+	var cut := World.HEIGHT-1
+	# The generated surface can be higher than edited terrain. Check actual
+	# roof blocks as well, so an exposed excavation need not be clipped.
+	if p.y <= surface or layer_y < World.HEIGHT-1:
+		cut = clampi(p.y+1,0,World.HEIGHT-1)
+	set_layer_view(cut,true)
+	focus = Vector3(p)+Vector3(0.5,0.9,0.5)
+	camera_dirty = true
+	chunk_check_dirty = true
+	status.text = "%s at %s • %s" % [c.display_name,str(p),"Full view" if cut == World.HEIGHT-1 else "Cutaway Y %d" % cut]
+
+func _return_selected_workers() -> void:
+	var ids := _move_ids()
+	if ids.is_empty(): return
+	var accepted := 0
+	var issue := ""
+	for id in ids:
+		var result := colony.request_return_to_depot(id)
+		if result.is_empty(): accepted += 1
+		else: issue = result
+	status.text = "Return: %d moving, %d unchanged%s" % [accepted,ids.size()-accepted,(" • "+issue) if not issue.is_empty() else ""]
+	_refresh_move_controls()
 
 func _on_profile_job_changed(index: int) -> void:
 	_on_profile_selected(index)
@@ -2002,6 +2080,7 @@ func _update_action_buttons() -> void:
 	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
 	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or (action_mode != "Pan" and action_mode != "Move colonist")
 	_refresh_move_controls()
+	_refresh_layer_controls()
 	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready
 	if area_work_menu != null: area_work_menu.visible = area_ready
 	if selection_clear_button != null:
@@ -2929,7 +3008,7 @@ func _worker_index_at(screen: Vector2, hit: Dictionary) -> int:
 		var c = colony.colonists[i]
 		if c.health <= 0.0 or not colonist_views.has(c.id): continue
 		var view: Node3D = colonist_views[c.id]
-		if not view.visible: continue
+		if not view.visible or not chunks.has(world.chunk_of(c.position)) or (layer_y < World.HEIGHT-1 and c.position.y > layer_y+1): continue
 		var center := view.global_position + Vector3(0,0.9,0)
 		var distance := (center-origin).dot(direction)
 		if distance > 0.0 and distance < best and (origin+direction*distance).distance_to(center) <= 0.65:

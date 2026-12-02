@@ -451,6 +451,28 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 # Group orders are best-effort, not teleportation. Use only the tapped
 # elevation and nine nearby cells; no hidden destination on another level.
 # A failed worker keeps its previous order, including any carried resources.
+# An explicit return command uses the same movement contract as a world
+# tap. No terrain edits, free blocks, teleportation or delivery interruption.
+func request_return_to_depot(worker_id: int) -> String:
+	if terrain == null: return "World unavailable"
+	var member: Colonist = null
+	for c in colonists:
+		if c.id == worker_id:
+			member = c
+			break
+	if member == null or member.health <= 0.0: return "Colonist unavailable"
+	if logistics.has_job(worker_id) or logistics.carried.has(worker_id): return "Finish current delivery first"
+	if recovery_enabled and member.stamina <= Needs.REST_CRITICAL: return "Colonist needs rest"
+	var candidates: Array[Vector3i] = []
+	for offset in [Vector3i.ZERO,Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+		candidates.append(logistics.depot+offset)
+	# Prefer nearby depot stands; at most five bounded route searches.
+	candidates.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+		return Nav.heuristic(member.position,a)+absi(member.position.y-a.y) < Nav.heuristic(member.position,b)+absi(member.position.y-b.y))
+	for p in candidates:
+		if request_move(worker_id,p).is_empty(): return ""
+	return "No safe return route found. Inspect the tunnel and designate access stairs."
+
 func request_group_move(worker_ids: Array, destination: Vector3i) -> Dictionary:
 	var accepted := {}
 	var refused := {}
