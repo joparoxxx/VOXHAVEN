@@ -132,7 +132,8 @@ var _mesh_snapshot_world: World
 var _mesh_snapshot_source: World
 var _mesh_snapshot_revision := -1
 var _save_load_invalid := false
-var _new_world_dialog: ConfirmationDialog
+const WorldSetup = preload("res://world/world_setup_dialog.gd")
+var _new_world_dialog: WorldSetup
 var chunks: Dictionary = {}
 var wildlife := Wildlife.new()
 var wildlife_views: Dictionary = {}
@@ -217,6 +218,8 @@ func _ready() -> void:
 			# Never overwrite an unreadable old save during automatic saving.
 			_save_load_invalid = true
 			push_warning("VOXHAVEN: world save could not be loaded; New World (Backup) preserves it.")
+	if not restored_ok and not "--world-smoke" in OS.get_cmdline_user_args():
+		world = World.new(123,World.GENERATOR_V2)
 	var spawn := world.find_spawn()
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
 	home_focus = focus
@@ -331,10 +334,7 @@ func _ready() -> void:
 	layer.add_child(colony_management)
 	colony_management.command_requested.connect(_management_command)
 	colony_management.section_changed.connect(_refresh_management)
-	_new_world_dialog = ConfirmationDialog.new()
-	_new_world_dialog.title = "Start a new world?"
-	_new_world_dialog.dialog_text = "Your current world will be archived in app storage first. This does not clear other app data. Start a clean world?"
-	_new_world_dialog.ok_button_text = "Back up & start"
+	_new_world_dialog = WorldSetup.new()
 	layer.add_child(_new_world_dialog)
 	_new_world_dialog.theme = frontier_theme
 	Frontier.decorate(_new_world_dialog.get_ok_button(), "new_world", "FrontierDanger")
@@ -1245,7 +1245,7 @@ func _on_tool_selected(index: int) -> void:
 		if debug_active:
 			status.text = "Exit the debug sandbox before starting a new world."
 		else:
-			_new_world_dialog.popup_centered()
+			_new_world_dialog.popup_centered(Vector2i(430,510))
 	else:
 		select_action(TOOL_OPTIONS[index])
 
@@ -1439,14 +1439,37 @@ func save_colony() -> bool:
 	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
 
 func _new_world_with_backup() -> void:
-	if debug_active: return
-	# Archiving is an atomic rename; don't reset unless the old save is safe.
+	if debug_active or _new_world_dialog == null: return
+	var config := _new_world_dialog.configuration()
+	if config.is_empty():
+		status.text = "Invalid seed; original world unchanged"
+		return
+	var fresh := World.new(int(config["seed"]),World.GENERATOR_V2,config["settings"])
+	# Stage the replacement before archiving. Never drop the previous world
+	# if staging fails, and keep the archive if activation fails.
+	var staged := SAVE_PATH+".new"
+	if not Save.save(fresh,staged):
+		status.text = "Could not stage new world; original world unchanged"
+		return
+	if not _save_load_invalid and not save_colony():
+		DirAccess.remove_absolute(staged)
+		status.text = "Could not save current world; reset cancelled"
+		return
+	var backup := ""
 	if FileAccess.file_exists(SAVE_PATH):
-		var backup := Save.archive(SAVE_PATH)
+		backup = Save.archive(SAVE_PATH)
 		if backup.is_empty():
+			DirAccess.remove_absolute(staged)
 			status.text = "World backup failed: original save unchanged"
 			return
-	_save_load_invalid = false
+	if DirAccess.rename_absolute(staged,SAVE_PATH) != OK:
+		if not backup.is_empty() and DirAccess.rename_absolute(backup,SAVE_PATH) != OK:
+			_save_load_invalid = true
+			status.text = "Activation failed; recover original from "+backup
+		else: status.text = "Activation failed; original world unchanged"
+		return
+	# Do not autosave the old in-memory world over the staged replacement.
+	_save_load_invalid = true
 	get_tree().reload_current_scene()
 
 ## Read-only, revision-pinned snapshots for background mesh generation.
@@ -1454,7 +1477,8 @@ func _new_world_with_backup() -> void:
 ## caches one immutable copy across all chunks until terrain changes.
 func _mesh_world_snapshot() -> World:
 	if _mesh_snapshot_world == null or _mesh_snapshot_source != world or _mesh_snapshot_revision != world.edit_revision:
-		var snapshot := World.new(world.world_seed)
+		var snapshot := World.new(world.world_seed,world.generator_version,world.generation_settings)
+		snapshot.cache_columns = false
 		snapshot.edits = world.edits.duplicate()
 		_mesh_snapshot_world = snapshot
 		_mesh_snapshot_source = world
