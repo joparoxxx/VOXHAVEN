@@ -52,6 +52,7 @@ func _run() -> void:
 	camera.look_at(Vector3(0,4,0))
 	camera.make_current()
 	var sky := Atmosphere.new()
+	sky.attach(scene)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	sky.set_viewport_size(root.get_texture().get_size())
@@ -63,7 +64,7 @@ func _run() -> void:
 	check(env.background_mode == Environment.BG_COLOR,"low uses solid background")
 	Style.lighting(env,sun,12.0,1.0,options)
 	sky.apply(env,12.0,1.0,options,true)
-	check(env.background_mode == Environment.BG_SKY and env.sky != null,"runtime sky attached")
+	check(env.background_mode == Environment.BG_CANVAS and sky.backdrop.visible and env.background_canvas_max_layer == Atmosphere.BACKGROUND_LAYER,"runtime background canvas attached behind 3D")
 	check(sky.material.get_shader_parameter("viewport_size") == Vector2(root.get_texture().get_size()),"sky uses actual render-target dimensions")
 	var day := await capture("09_atmosphere_day.png")
 	var phase_before := sky.phase
@@ -78,10 +79,23 @@ func _run() -> void:
 	check(float(sky.material.get_shader_parameter("cloud_enabled")) == 0.0,"cloud toggle")
 	var cloudless := await capture("10b_clouds_disabled.png")
 	check(image_delta(shifted,cloudless) > 0.0001,"cloud toggle changes actual rendered pixels")
+	# Changing the backdrop must not paint over the opaque world platform.
+	var ground_pixel := camera.unproject_position(Vector3.ZERO)
+	var ratio := Vector2(day.get_size())/root.get_visible_rect().size
+	var sample := Vector2i(ground_pixel*ratio)
+	check(pixel_delta(day,cloudless,sample) <= 0.025,"sky canvas does not cover opaque terrain")
 	var fixed_phase := sky.phase
 	sky.tick(1.0,options,true)
 	check(sky.phase == fixed_phase,"disabled clouds stop phase")
 	options["clouds"] = true
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 20.0
+	sky.apply(env,12.0,1.0,options,true)
+	var ortho_day := await capture("10c_orthographic_clouds.png")
+	sky.tick(1.0,options,true)
+	var ortho_shift := await capture("10d_orthographic_cloud_movement.png")
+	check(image_delta(ortho_day,ortho_shift) > 0.0001,"clouds render and move with gameplay orthographic camera")
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	Style.lighting(env,sun,6.0,0.35,options)
 	sky.apply(env,6.0,0.35,options,true)
 	var morning := await capture("11_dawn_mist.png")
@@ -136,7 +150,7 @@ func _run() -> void:
 	sky.apply(env,12.0,1.0,options,false)
 	Style.lighting(env,sun,12.0,1.0,options,false)
 	weather.tick(0.0,Vector3.ZERO,false,_surface)
-	check(env.background_mode == Environment.BG_COLOR and not env.fog_enabled and not weather.visible,"cutaway suppresses atmosphere")
+	check(env.background_mode == Environment.BG_COLOR and not sky.backdrop.visible and not env.fog_enabled and not weather.visible,"cutaway suppresses atmosphere")
 	weather.set_mode(0)
 	check(not weather.batch.visible and not weather.ground_batch.visible,"clear removes weather layers")
 	print("Atmosphere failures: ",failures)
@@ -165,3 +179,10 @@ func image_delta(a: Image,b: Image) -> float:
 			sum += (absf(p.r-q.r)+absf(p.g-q.g)+absf(p.b-q.b))/3.0
 			n += 1
 	return sum/maxi(1,n)
+
+func pixel_delta(a: Image,b: Image,p: Vector2i) -> float:
+	if a == null or b == null or a.get_size() != b.get_size(): return 1.0
+	if p.x < 0 or p.y < 0 or p.x >= a.get_width() or p.y >= a.get_height(): return 1.0
+	var c := a.get_pixelv(p)
+	var d := b.get_pixelv(p)
+	return (absf(c.r-d.r)+absf(c.g-d.g)+absf(c.b-d.b))/3.0

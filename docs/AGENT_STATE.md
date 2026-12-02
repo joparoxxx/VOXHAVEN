@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — V9 background renderer replacement
+- Visual 46887056871 FAILED with cloud movement delta 0.0 and cloud toggle delta failure; other visual jobs passed. Do not repeat the failed GLES3 sky UV normalization. Replaced sky pass with CanvasItem shader / dedicated negative CanvasLayer and Environment.BG_CANVAS, with pointer input ignored, Low/cutaway hiding and correct foreground compositing. Existing pixel assertions unchanged, additional gameplay orthographic motion and opaque terrain checks. New Visual validation pending; no gameplay or APK changes. Device NOT RUN.
+
+
 ## 2026-12-02 — V9 visual CI root cause repair
 - 46881230599 failed import because equipment registry IDS was not a constant expression; 17149dd fixed it and gameplay 46883046615 PASS. Visual retry 46884004272 passed import, material/geometry, model/animation and frozen-world, but failed actual rendered cloud movement (one atmosphere assertion). Confirmed Godot 4.5.1 GLES3 sky source supplies gl_FragCoord.xy instead of normalized SCREEN_UV (upstream issue #121522). Repair normalizes by render-target size and flips Y only on Compatibility, preserves existing movement pixel threshold, adds visible cloud-toggle check and settles two frames per capture. Visual retry pending; device NOT RUN, no APK or gameplay changes.
 

@@ -1,7 +1,9 @@
 extends RefCounted
 ## Original stylized backdrop. No world geometry, save state or gameplay.
 const SHADER = preload("res://world/sky_atmosphere.gdshader")
-var sky: Sky
+const BACKGROUND_LAYER := -100
+var backdrop: CanvasLayer
+var panel: ColorRect
 var material: ShaderMaterial
 var phase := 0.0
 var storm_time := 0.0
@@ -25,32 +27,42 @@ static func palette(hour: float, daylight: float, mode: int) -> Dictionary:
 	bottom = bottom.lerp(Color("8796a1"),cover)
 	return {"top":top,"horizon":bottom,"cover":cover}
 
-func _ensure() -> void:
-	if sky != null: return
+# A dedicated background canvas is composited behind 3D by BG_CANVAS.
+# Avoid the Godot 4.5 GLES3 sky pass and its viewport/cubemap UV ambiguity.
+func attach(parent: Node) -> void:
+	if is_instance_valid(backdrop): return
+	backdrop = CanvasLayer.new()
+	backdrop.name = "AtmosphereBackdrop"
+	backdrop.layer = BACKGROUND_LAYER
+	parent.add_child(backdrop)
+	panel = ColorRect.new()
+	panel.name = "SkyGradient"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.focus_mode = Control.FOCUS_NONE
+	panel.color = Color.WHITE
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("viewport_size",viewport_size)
-	sky = Sky.new()
-	sky.sky_material = material
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	panel.material = material
+	backdrop.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.hide()
 
-# The render-target size, not the logical Control layout, is required by GLES3.
 func set_viewport_size(value: Vector2) -> void:
 	if value.x <= 0.0 or value.y <= 0.0 or value == viewport_size: return
 	viewport_size = value
 	if material != null: material.set_shader_parameter("viewport_size",viewport_size)
 
 func apply(env: Environment, hour: float, daylight: float, options: Dictionary, full_view: bool) -> void:
-	active = full_view and bool(options.get("sky",true))
+	active = full_view and bool(options.get("sky",true)) and is_instance_valid(backdrop)
+	if is_instance_valid(backdrop): backdrop.visible = active
 	if not active:
 		env.background_mode = Environment.BG_COLOR
 		return
-	_ensure()
 	var mode := int(options.get("weather",0))
 	var colors := palette(hour,daylight,mode)
-	env.sky = sky
-	env.background_mode = Environment.BG_SKY
+	env.background_canvas_max_layer = BACKGROUND_LAYER
+	env.background_mode = Environment.BG_CANVAS
 	material.set_shader_parameter("zenith",colors["top"])
 	material.set_shader_parameter("horizon",colors["horizon"])
 	material.set_shader_parameter("day",daylight)

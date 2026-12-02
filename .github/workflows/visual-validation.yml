@@ -59,7 +59,7 @@ jobs:
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/visual_only_test.gd 2>&1 | tee visual-only.log
           if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-only.log; then exit 1; fi
           grep -Fx 'Visual suite failures: 0' visual-only.log
-      - name: World atmosphere rendering and regression suite (Compatibility UV)
+      - name: World atmosphere rendering and regression suite (canvas backdrop)
         if: steps.import.outcome == 'success' && (success() || failure())
         run: |
           set -o pipefail

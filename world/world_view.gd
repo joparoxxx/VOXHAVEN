@@ -262,6 +262,7 @@ func _ready() -> void:
 	daylight_environment.background_mode = Environment.BG_COLOR
 	daylight_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	add_child(env)
+	sky_atmosphere.attach(self)
 	visual_fx = VisualFX.new()
 	add_child(visual_fx)
 	ambient_weather = AmbientWeather.new()
