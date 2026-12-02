@@ -16,6 +16,19 @@ const MAX_REACH_SEARCH := 256
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 signal built(position: Vector3i,block: int)
 signal cancelled(position: Vector3i)
+signal scaffold_queued(positions: Array)
+signal scaffold_cleanup_queued(position: Vector3i)
+const MAX_SCAFFOLD_STEPS := 3
+const MAX_SCAFFOLD_CELLS := 6
+const SCAFFOLD_CLEAR_RADIUS := 8
+# One temporary access staircase at a time. Ordinary dirt orders consume
+# real stock and are completed by normal builders. No teleport or free blocks.
+var scaffold_target: Variant = null
+var scaffold_entry := Vector3i.ZERO
+var scaffold_cells: Dictionary = {} # cell -> placed by this scaffold
+var scaffold_abandoned := false
+var scaffold_suppressed: Dictionary = {} # targets whose scaffold was cancelled
+var scaffold_scan_cursor := 0
 
 var terrain: World
 var logistics
@@ -45,6 +58,12 @@ func reset(refund_delivered: bool = true) -> void:
 	delivered_wood.clear()
 	delivered_material.clear()
 	wood_progress.clear()
+	scaffold_target = null
+	scaffold_cells.clear()
+	scaffold_abandoned = false
+	scaffold_suppressed.clear()
+	scaffold_scan_cursor = 0
+	if mining != null: mining.scaffold_cleanup.clear()
 	prerequisites.clear()
 	area_groups.clear()
 	paused_orders.clear()
@@ -319,6 +338,8 @@ func order_status(p: Vector3i) -> String:
 	if _job_occupied(p,int(orders[p])): return "Waiting for colonist to clear site"
 	if escape_requests.values().has(p): return "Waiting for safe exit clearance"
 	if reservations.has(p): return "Builder assigned"
+	if scaffold_cells.has(p): return "Temporary access step • waiting for Builder"
+	if scaffold_target == p and not scaffold_abandoned: return "Preparing temporary access staircase"
 	if logistics == null: return "Waiting for logistics"
 	if is_wood_job(int(orders[p])):
 		if delivered_wood.has(p): return "%s delivered; waiting for Builder or accessible route" % Resources.display_name(int(delivered_material.get(p,Resources.WOOD)))
@@ -400,7 +421,11 @@ func cancel(p: Vector3i) -> bool:
 				removal.append(child)
 	for target in removal:
 		if delivered_wood.has(target) and logistics == null: return false
-	for target in removal: _remove_order(target)
+	for target in removal:
+		if scaffold_cells.has(target):
+			scaffold_abandoned = true
+			if scaffold_target != null: scaffold_suppressed[scaffold_target] = true
+		_remove_order(target)
 	return true
 
 func _remove_order(p: Vector3i) -> void:
@@ -570,9 +595,164 @@ func complete(c) -> bool:
 			release(c.id)
 			return false
 	logistics.apply_build_drop_clearance(drop_moves)
+	if scaffold_cells.has(p): scaffold_cells[p] = true
 	_remove_order(p)
 	built.emit(p,block)
 	return true
+
+# Only after ordinary job selection fails. Candidate geometry uses a
+# reachable flat approach, at most three rises and six real Dirt blocks.
+# All cells and their headroom are checked before enqueueing any order.
+func try_scaffold(c) -> bool:
+	if terrain == null or logistics == null or mining == null or scaffold_target != null or not c.can_work("build") or not Nav.standable(terrain,c.position): return false
+	if logistics.available_units(World.Block.DIRT) < 1: return false
+	var keys := ordered_sites()
+	if keys.is_empty(): return false
+	for offset in mini(keys.size(),MAX_SCAN):
+		var index := (scaffold_scan_cursor+offset)%keys.size()
+		var target: Vector3i = keys[index]
+		var block := int(orders[target])
+		if scaffold_suppressed.has(target) or not c.allows_work_at(target) or reservations.has(target) or not _valid_site(target) or _job_occupied(target,block): continue
+		if block in [DOOR_JOB,BED_JOB] or target.y-c.position.y <= BUILD_REACH_VERTICAL or target.y-c.position.y > BUILD_REACH_VERTICAL+MAX_SCAFFOLD_STEPS: continue
+		if not work_route(c.position,target,block,c.id).is_empty(): continue
+		var rises := target.y-c.position.y-BUILD_REACH_VERTICAL
+		# Use the first reachable, conflict-free approach; no speculative
+		# terrain edits or allocations while evaluating candidates.
+		for direction in OFFSETS:
+			var entry := Vector3i(target.x,c.position.y,target.z)+direction*(rises+1)
+			if not Nav.standable(terrain,entry) or _stand_occupied(entry,c.id): continue
+			if c.position != entry and Nav.route(terrain,c.position,entry).is_empty(): continue
+			var cells: Array[Vector3i] = []
+			var valid := true
+			for step in range(1,rises+1):
+				var foot := entry-direction*step
+				if not Nav.standable(terrain,foot): valid = false; break
+				var key := Vector2i(foot.x,foot.z)
+				if mining.manual_bottoms.has(key) or mining.excavation_columns.has(key): valid = false; break
+				# No occupied cells, future building footprint, tree or
+				# overhead obstruction in the whole planned stair volume.
+				for dy in range(step+3):
+					var p := foot+Vector3i.UP*dy
+					if p.y >= World.HEIGHT-2 or terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p) or _occupied(p) or _mining_cell_pending(p) or (logistics != null and p == logistics.depot) or (woodcut != null and woodcut.tree_exists(p)):
+						valid = false
+						break
+					for other in orders:
+						if p in job_footprint(other,int(orders[other])): valid = false; break
+					if not valid: break
+					if dy < step: cells.append(p)
+				if not valid: break
+			if not valid or cells.is_empty() or cells.size() > MAX_SCAFFOLD_CELLS or orders.size()+cells.size() > MAX_ORDERS or logistics.available_units(World.Block.DIRT) < cells.size(): continue
+			# At the top, the target must be within the existing reach
+			# envelope. Verify the current corridor is unobstructed.
+			var stand := entry-direction*rises+Vector3i.UP*rises
+			if not can_reach_site(stand,target,block): continue
+			scaffold_target = target
+			scaffold_entry = entry
+			scaffold_abandoned = false
+			for p in cells:
+				orders[p] = World.Block.DIRT
+				scaffold_cells[p] = false
+				priority_orders[p] = true
+				if scaffold_cells.has(p+Vector3i.DOWN): prerequisites[p] = [p+Vector3i.DOWN]
+			scaffold_scan_cursor = (index+1)%keys.size()
+			scaffold_queued.emit(cells)
+			return true
+	scaffold_scan_cursor = (scaffold_scan_cursor+mini(keys.size(),MAX_SCAN))%keys.size()
+	return false
+
+func scaffold_finished() -> bool:
+	return scaffold_target != null and (scaffold_abandoned or not orders.has(scaffold_target))
+
+# Do not auto-demolish while a nearby worker is elevated, while another
+# order can use the support, or when a solid/furniture block sits above.
+# Uncertain cases keep the paid-for access steps rather than risk trapping.
+func scaffold_removal_safe(p: Vector3i) -> bool:
+	if not scaffold_finished() or not bool(scaffold_cells.get(p,false)) or terrain == null: return false
+	if terrain.block_at(p) != World.Block.DIRT or terrain.block_at(p+Vector3i.UP) != World.Block.AIR or terrain.furniture_support(p): return false
+	for direction in OFFSETS:
+		if terrain.block_at(p+direction) == World.Block.OAK_PLANK: return false
+	for site in orders:
+		for cell in job_footprint(site,int(orders[site])):
+			if cell == p+Vector3i.UP or cell in [p+Vector3i.LEFT,p+Vector3i.RIGHT,p+Vector3i.FORWARD,p+Vector3i.BACK]: return false
+	for worker in workers:
+		if worker.health <= 0.0: continue
+		var cell: Vector3i = worker.position
+		if cell.y > scaffold_entry.y and Nav.heuristic(cell,p) <= SCAFFOLD_CLEAR_RADIUS: return false
+	return true
+
+func tick_scaffold() -> void:
+	if scaffold_target == null or terrain == null or mining == null: return
+	for p in scaffold_suppressed.keys():
+		if not orders.has(p): scaffold_suppressed.erase(p)
+	for p in scaffold_cells.keys():
+		if bool(scaffold_cells[p]):
+			if terrain.block_at(p) != World.Block.DIRT:
+				scaffold_cells.erase(p)
+				mining.scaffold_cleanup.erase(p)
+				if not scaffold_finished(): scaffold_abandoned = true
+		elif not orders.has(p):
+			scaffold_cells.erase(p)
+			scaffold_abandoned = true
+	if not scaffold_finished(): return
+	# Cancel only generated unbuilt orders; never cancel the player's target.
+	for p in scaffold_cells.keys():
+		if not bool(scaffold_cells[p]):
+			if orders.has(p): _remove_order(p)
+			scaffold_cells.erase(p)
+	if scaffold_cells.is_empty():
+		scaffold_target = null
+		scaffold_abandoned = false
+		return
+	# A single top-down cleanup job; regular mining yields exactly one dirt.
+	var top_cells := scaffold_cells.keys()
+	top_cells.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return a.y > b.y)
+	for p in top_cells:
+		if mining.scaffold_cleanup.has(p):
+			if mining.designations.has(p): return
+			mining.scaffold_cleanup.erase(p)
+		if not scaffold_removal_safe(p): continue
+		mining.scaffold_cleanup[p] = true
+		if mining.designate(p):
+			scaffold_cleanup_queued.emit(p)
+			return
+		mining.scaffold_cleanup.erase(p)
+
+func scaffold_snapshot() -> Dictionary:
+	if scaffold_target == null: return {}
+	var target: Vector3i = scaffold_target
+	var rows: Array = []
+	for p in scaffold_cells: rows.append([p.x,p.y,p.z,bool(scaffold_cells[p]),mining != null and mining.scaffold_cleanup.has(p)])
+	return {"target":[target.x,target.y,target.z],"entry":[scaffold_entry.x,scaffold_entry.y,scaffold_entry.z],"cells":rows,"abandoned":scaffold_abandoned}
+
+static func _saved_cell(row: Variant) -> Variant:
+	if not row is Array or row.size() != 3: return null
+	for v in row:
+		if not (v is int or v is float) or not is_finite(float(v)) or floor(float(v)) != float(v) or absf(float(v)) > 1000000.0: return null
+	if int(row[1]) <= 0 or int(row[1]) >= World.HEIGHT-2: return null
+	return Vector3i(int(row[0]),int(row[1]),int(row[2]))
+
+func restore_scaffold(data: Variant) -> void:
+	if not data is Dictionary or terrain == null or mining == null: return
+	var target = _saved_cell(data.get("target"))
+	var entry = _saved_cell(data.get("entry"))
+	var rows = data.get("cells",[])
+	if target == null or entry == null or not rows is Array or rows.is_empty() or rows.size() > MAX_SCAFFOLD_CELLS: return
+	var cells := {}
+	var cleanup := {}
+	for row in rows:
+		if not row is Array or row.size() != 5 or not row[3] is bool or not row[4] is bool: return
+		var p = _saved_cell(row.slice(0,3))
+		if p == null or p == target or cells.has(p) or Nav.heuristic(p,entry) > MAX_SCAFFOLD_STEPS or p.y < entry.y or p.y >= entry.y+MAX_SCAFFOLD_STEPS: return
+		if row[3]:
+			if terrain.block_at(p) != World.Block.DIRT or not terrain.edits.has(p): return
+		elif orders.get(p) != World.Block.DIRT: return
+		cells[p] = row[3]
+		if row[4] and row[3]: cleanup[p] = true
+	scaffold_target = target
+	scaffold_entry = entry
+	scaffold_cells = cells
+	scaffold_abandoned = bool(data.get("abandoned",false))
+	for p in cleanup: mining.scaffold_cleanup[p] = true
 
 func snapshot() -> Dictionary:
 	var rows: Array = []
@@ -596,7 +776,7 @@ func snapshot() -> Dictionary:
 	var controls: Array = []
 	for p in orders:
 		if paused_orders.has(p) or priority_orders.has(p): controls.append([p.x,p.y,p.z,paused_orders.has(p),priority_orders.has(p)])
-	return {"orders":rows,"prerequisites":gates,"area_groups":groups,"controls":controls}
+	return {"orders":rows,"prerequisites":gates,"area_groups":groups,"controls":controls,"scaffold":scaffold_snapshot()}
 
 func restore(data: Dictionary) -> void:
 	reset(false)
@@ -679,3 +859,5 @@ func restore(data: Dictionary) -> void:
 			if not orders.has(p): continue
 			if row[3]: paused_orders[p] = true
 			if row[4]: priority_orders[p] = true
+
+	restore_scaffold(data.get("scaffold",{}))
