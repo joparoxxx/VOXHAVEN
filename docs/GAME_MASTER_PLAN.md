@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Equipment progression V2 — 2026-12-02
+
+Implemented advanced material tools, recipes, mining requirements and versioned V3 ore generation. Gold remains fastest but fragile; Iron → Diamond → Heavensteel is durable progression. Stable IDs append only, existing V1/V2 terrain unchanged. Existing workshop processes single material recipes; dedicated furnace/fuel, enhancement +1–10, armor, combat equipment and bag material tiers pending. Temporary atlas mappings and existing character models retained. Prior colonist progression run failed reserved keyword trait; source fix included. Combined gameplay validation pending, physical Android NOT RUN.
+
 ## Colonist Development V3 — 2026-12-02
 
 Implemented first role-mastery progression: five skills, bounded level 1–20 XP and completed jobs, five deterministic derived attributes and trait, conservative timing/energy/carry modifiers, profile feedback, optional v1 save fields. Idle auto-maintenance (per-worker toggle) uses main depot stock to repair worn Wood tools or replace a previously selected paid tool after break; preserves claims/cargo/manual routes. No new equipment tiers, paid-tool pre-break repair, combat or population changes in this slice. Storage e2cb428 economy gameplay PASS; new progression validation pending. Android acceptance NOT RUN. Next: verify, then material/production and equipment progression.

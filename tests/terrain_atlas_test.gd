@@ -6,7 +6,7 @@ const Mesher = preload("res://world/chunk_mesh.gd")
 func _initialize() -> void:
 	var lookup := Atlas.build_lookup()
 	var texture := load(Atlas.TEXTURE_PATH) as Texture2D
-	var ok := lookup.size() == 174 and texture != null
+	var ok := lookup.size() == 192 and texture != null
 	ok = ok and World.Block.GRASS == 1 and World.Block.GOLD == 9 and World.Block.WATER == 10
 	if texture != null:
 		ok = ok and texture.get_width() == 512 and texture.get_height() == 512
@@ -28,6 +28,8 @@ func _initialize() -> void:
 				else:
 					expected = PackedVector2Array([Vector2(x,y+step),Vector2(x,y),Vector2(x+step,y),Vector2(x+step,y+step)])
 				ok = ok and uv == expected
+	for block in [World.Block.IRON_ORE,World.Block.DIAMOND_ORE,World.Block.HEAVENSTEEL_ORE]:
+		for face in range(6): ok = ok and lookup.has(Vector2i(block,face))
 	var counts := [0,0,0,0]
 	for z in range(-64,64):
 		for x in range(-64,64):
