@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Owner CI routing and P0 rescue — 2026-12-02
+
+Gameplay-only changes run Gameplay function tests only; full Godot is manual-only for explicitly authorized integrated checks. Visual-only batches use Visual validation. Previous group/cutaway/access e29cd00 passed both automated workflows before the CI policy changed. Short rescue source now implements an explicit one-worker command, natural-wall clearance of at most two blocks, existing safe far-side route and eligible dig worker checks, normal staged mining and return. Arbitrary shafts, deeper tunnel planning and physical Android acceptance remain pending. New focused gameplay validation pending; next milestone multiple stockpiles after P0 acceptance.
+
 ## Underground visibility and access — 2026-12-02
 
 Implemented Locate from profile/selected controls, depth-aware cutaway and one-layer shortcuts, selection retention while adjusting the view, and explicit safe Return to depot. No auto-digging or teleportation; fully isolated workers still require player-designated access. Existing terrain, save schema, cargo and movement protection retained. Source regression coverage added; current combined runtime and Android acceptance pending. Next: validate this batch, then general rescue and stockpile expansion.

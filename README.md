@@ -22,6 +22,10 @@ Builders can plan one bounded temporary Dirt staircase when an otherwise support
 
 Select the entrance first and a farther end point second, choose Mine Area → Mine stairs (tunnel) or Mine ramp (tunnel), set depth and confirm. Stairs descend one block per cell; ramps one per two cells. Extra cells form a level passage. The excavation preserves the roof and floor and clears two-block body space plus jump headroom where required. Too-short lines, water, missing floors, protected trees/furniture and existing plans are rejected. Work progresses entrance-first; cancelling an unfinished tread also cancels its dependent suffix. Focused terrain regression pending.
 
+## Short rescue access
+
+Select one idle trapped colonist and tap Rescue. If a safe return path already exists, the worker returns normally. Otherwise, the planner may queue one natural wall opening (up to two blocks) if the far side has a reachable depot path, a qualified dig worker can access the wall, and all floor, protection, construction and resource checks pass. Normal mining produces drops and preserves roof/floor. When the opening is clear, the worker attempts an ordinary return; cancellation and manual orders are respected. This is a limited rescue, not a general shaft excavator. Current rescue regression pending; previous group/cutaway/return batch [46856589421](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46856589421) PASS.
+
 ## Underground colonist access
 
 Profile → Locate colonist or selected controls → Locate centers the camera on that worker. If a roof hides the worker, the view clips at feet Y+1. Use Y −1 / Y +1, the layer slider or Full view without losing the selected movement group. Return asks selected workers to walk to distinct safe positions near the current depot. Failed return orders keep the previous work/cargo and explain when an access tunnel is required. No automatic excavation or teleportation. The new batch awaits combined runtime verification; Android device NOT RUN.
