@@ -6,7 +6,7 @@ group="${1:-all}"
 logdir="${GAMEPLAY_LOG_DIR:-gameplay-test-logs}"
 mkdir -p "$logdir"
 case "$group" in
-  colonist-v2) tests=(colonist_v2_gameplay_test colonist_movement_test colonist_path_avoidance_test colonist_profile_test colony_ai_test worker_jobs_test) ;;
+  colonist-v2) tests=(colonist_v2_gameplay_test colonist_movement_test colonist_path_avoidance_test colonist_profile_test colony_ai_test worker_jobs_test controls_test) ;;
   terrain) tests=(dig_depth_test mining_refinement_test mining_support_camera_test mining_jobs_test builder_jobs_test selection_concurrency_test controls_test) ;;
   economy) tests=(resource_conservation_test resource_logistics_test hauling_queue_test woodcut_stockpile_test wood_delivery_test wood_blueprint_test house_shell_test) ;;
   worldgen) tests=(world_generation_v2_test voxel_world_test world_save_test saved_world_cache_test water_blocks_test chunk_mesh_test terrain_decor_test tree_batching_test terrain_atlas_test) ;;

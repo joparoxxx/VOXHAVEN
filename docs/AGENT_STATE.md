@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-02 — direct colonist movement controls
+- Baseline 670104a: gameplay 46802414520, full Godot 46802414521 and Android export 46804042467 PASS. Device NOT RUN.
+- Tap a visible living worker in Pan/Camera OFF to select and arm movement; tap ground to route, redirect with another tap, tap another worker to switch without cancelling accepted movement. Green selected ring, gold destination ring, contextual Profile/Stop move/Deselect. Double tap retains profile. Deselect and work tools disarm without cancelling existing routes; Camera ON reserves taps for pivot. Profile navigation does not implicitly arm another worker. Existing request_move safety, cargo/rest protections and autonomous resumption preserved; one worker selected at a time. No new asset/model or save schema.
+- Added tap dispatcher regression to controls_test.gd including movement, redirection, occupied/side face rejection, two-finger isolation, stopping selected worker only, deselection, profile and tool transitions. Registered in focused colonist-v2 (7 tests), full/all already include controls. Source committed; runtime/device validation pending.
+
 ## 2026-12-02 — Worldgen test runner repair
 - Integrated run 46779644417 on b667892: 31/32 PASS. World Generation V2 itself passed all assertions, as did all colonist/mining/building/legacy-save cases. The sole failure was tree_batching_test: it requires actual MultiMesh storage and rejects headless dummy rendering before testing. Route that test through xvfb and software OpenGL, matching existing full Godot CI. Keep assertions unchanged and rerun the complete suite. New validation pending; Android NOT RUN.
 
