@@ -9,6 +9,9 @@ const Resources = preload("res://colony/resource_types.gd")
 
 const MAX_DROPS_SCAN := 8
 const MAX_BLUEPRINT_BATCH := 2
+const MAX_SATELLITES := 4
+const SATELLITE_CAPACITY := 256
+const MAX_SATELLITE_ID := 1000000
 const DEFAULT_CAPACITY := 1024
 const CAPACITY_STEP := 512
 const MAX_CAPACITY := 1048576
@@ -30,6 +33,11 @@ var blueprint_queues: Dictionary = {} # worker ID -> nearby reserved targets
 var blueprint_reservations: Dictionary = {} # target -> worker ID
 var blueprint_scan_cursor := 0
 var depot := Vector3i.ZERO
+# Depot 0 retains the legacy main ledger. Satellite ledgers are physical
+# buffers; only hauled transfers make their goods available to consumers.
+var satellites: Dictionary = {} # stable ID -> position/capacity/filter/priority/export/inventory
+var next_satellite_id := 1
+var transfer_sources: Dictionary = {} # worker -> satellite ID before pickup
 var capacity := DEFAULT_CAPACITY
 var accepted_item := 0 # 0 = all; changes affect new claims, not stored/in-flight items
 var delivery_claims: Dictionary = {} # worker ID -> {block, count}
@@ -42,6 +50,9 @@ var scan_cursor := 0
 
 func reset(spawn: Vector3i) -> void:
  depot = spawn
+ satellites.clear()
+ next_satellite_id = 1
+ transfer_sources.clear()
  blueprint_assignments.clear()
  blueprint_queues.clear()
  blueprint_reservations.clear()
@@ -58,7 +69,7 @@ func reset(spawn: Vector3i) -> void:
 
 # Stockpile cell is always traversable; inventory stays in place on relocation.
 func set_depot(p: Vector3i) -> bool:
- if terrain == null or not Nav.standable(terrain,p):
+ if terrain == null or not Nav.standable(terrain,p) or satellite_at(p) != 0:
   return false
  depot = p
  return true
@@ -113,11 +124,169 @@ func consume_stock(worker: int, block: int, count: int) -> bool:
  release_stock(worker)
  return true
 
-func incoming_units() -> int:
+func incoming_units(site: int = 0) -> int:
  var total := 0
  for claim in delivery_claims.values():
-  total += int(claim["count"])
+  if int(claim.get("site",0)) == site: total += int(claim["count"])
  return total
+
+func satellite_at(p: Vector3i) -> int:
+ for id in satellites:
+  if satellites[id]["position"] == p: return int(id)
+ return 0
+
+func add_satellite(p: Vector3i) -> int:
+ if terrain == null or not Nav.standable(terrain,p) or p == depot or satellite_at(p) != 0 or satellites.size() >= MAX_SATELLITES or next_satellite_id > MAX_SATELLITE_ID: return 0
+ var id := next_satellite_id
+ next_satellite_id += 1
+ satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"inventory":{}}
+ return id
+
+func satellite_stored(id: int) -> int:
+ var total := 0
+ if satellites.has(id):
+  for count in satellites[id]["inventory"].values(): total += int(count)
+ return total
+
+func satellite_free(id: int) -> int:
+ if not satellites.has(id): return 0
+ return maxi(0,int(satellites[id]["capacity"])-satellite_stored(id)-incoming_units(id))
+
+func configure_satellite(id: int,filter: int,priority: int,export_enabled: bool) -> bool:
+ if not satellites.has(id) or (filter != 0 and not Resources.is_valid(filter)) or priority < -1 or priority > 1: return false
+ satellites[id]["filter"] = filter
+ satellites[id]["priority"] = priority
+ satellites[id]["export"] = export_enabled
+ return true
+
+func expand_satellite(id: int) -> bool:
+ if not satellites.has(id) or int(satellites[id]["capacity"]) >= MAX_CAPACITY: return false
+ satellites[id]["capacity"] = mini(MAX_CAPACITY,maxi(int(satellites[id]["capacity"]),satellite_stored(id)+incoming_units(id))+CAPACITY_STEP)
+ return true
+
+func remove_satellite(id: int) -> bool:
+ if not satellites.has(id) or satellite_stored(id) > 0 or incoming_units(id) > 0 or transfer_sources.values().has(id): return false
+ satellites.erase(id)
+ return true
+
+func total_stored_units() -> int:
+ var total := stored_units()
+ for id in satellites: total += satellite_stored(int(id))
+ return total
+
+func _site_position(id: int) -> Vector3i:
+ return satellites[id]["position"] if satellites.has(id) else depot
+
+func _site_accepts(id: int,item: int) -> bool:
+ if id == 0: return accepts(item)
+ if not satellites.has(id) or not Resources.is_valid(item): return false
+ # Exporting buffers drain instead of accepting more drops; avoid loops.
+ # Food and drinking water always use the main consumption depot.
+ if bool(satellites[id]["export"]) or item in [Resources.FOOD,Resources.DRINKING_WATER]: return false
+ return int(satellites[id]["filter"]) in [0,item]
+
+func _site_free(id: int) -> int:
+ return free_units() if id == 0 else satellite_free(id)
+
+func _has_delivery_space(item: int) -> bool:
+ if accepts(item) and free_units() > 0: return true
+ for id in satellites:
+  if _site_accepts(int(id),item) and satellite_free(int(id)) > 0: return true
+ return false
+
+func _near_site(p: Vector3i,id: int) -> bool:
+ var site := _site_position(id)
+ return absi(p.x-site.x)+absi(p.z-site.z) <= 1 and absi(p.y-site.y) <= 1
+
+# A bounded site search returns both a found flag and the route: an empty
+# path is a valid result when the worker is already in delivery range.
+func _site_route(start: Vector3i,worker: int,id: int) -> Dictionary:
+ if terrain == null or (id != 0 and not satellites.has(id)): return {}
+ if _near_site(start,id) and Nav.standable(terrain,start): return {"route":[]}
+ var site := _site_position(id)
+ var best: Array[Vector3i] = []
+ var length := 1000000
+ for offset in [Vector3i.ZERO,Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+  var p: Vector3i = site+offset
+  if not Nav.standable(terrain,p) or _occupied(p,worker): continue
+  var path := Nav.route(terrain,start,p)
+  if p != start and path.is_empty(): continue
+  if path.size() < length:
+   length = path.size()
+   best = path
+ return {} if length == 1000000 else {"route":best}
+
+func _delivery_site(start: Vector3i,worker: int,item: int,count: int) -> Dictionary:
+ var selected := {}
+ var best_priority := -2
+ var best_length := 1000000
+ var ids := [0]
+ ids.append_array(satellites.keys())
+ for raw_id in ids:
+  var id := int(raw_id)
+  if not _site_accepts(id,item) or _site_free(id) <= 0: continue
+  var priority := 0 if id == 0 else int(satellites[id]["priority"])
+  if priority < best_priority: continue
+  var result := _site_route(start,worker,id)
+  if result.is_empty(): continue
+  var length: int = result["route"].size()
+  if priority > best_priority or length < best_length:
+   best_priority = priority
+   best_length = length
+   selected = {"site":id,"count":mini(count,_site_free(id))}
+ return selected
+
+# Exports reserve source goods and main capacity, then physically fetch.
+# A buffer remains independently stored until the actual pickup.
+func _transfer_reserved(id: int,item: int) -> int:
+ var total := 0
+ for worker in transfer_sources:
+  if int(transfer_sources[worker]) != id: continue
+  var claim: Dictionary = delivery_claims.get(worker,{})
+  if int(claim.get("block",0)) == item: total += int(claim.get("count",0))
+ return total
+
+func reserve_transfer(c: Colonist) -> bool:
+ if terrain == null or has_job(c.id) or free_units() <= 0 or not Nav.standable(terrain,c.position): return false
+ for id in satellites:
+  var row: Dictionary = satellites[id]
+  if not bool(row["export"]) or not c.allows_work_at(row["position"]): continue
+  for item in row["inventory"]:
+   if not accepts(int(item)): continue
+   var count := mini(c.hauling_capacity(),mini(free_units(),int(row["inventory"][item])-_transfer_reserved(int(id),int(item))))
+   if count <= 0: continue
+   var pickup := _site_route(c.position,c.id,int(id))
+   if pickup.is_empty(): continue
+   var path: Array = pickup["route"]
+   var stand: Vector3i = c.position if path.is_empty() else path[-1]
+   if _site_route(stand,c.id,0).is_empty(): continue
+   delivery_claims[c.id] = {"block":int(item),"count":count,"site":0}
+   transfer_sources[c.id] = int(id)
+   c.route.assign(path)
+   c.actions.clear()
+   c.activity = "Collecting satellite stock"
+   return true
+ return false
+
+func _pickup_transfer(c: Colonist) -> bool:
+ var id := int(transfer_sources[c.id])
+ var claim: Dictionary = delivery_claims.get(c.id,{})
+ if not satellites.has(id) or claim.is_empty() or not _near_site(c.position,id):
+  release(c.id,c.position)
+  return false
+ var stock: Dictionary = satellites[id]["inventory"]
+ var item := int(claim["block"])
+ var count := int(claim["count"])
+ if int(stock.get(item,0)) < count:
+  release(c.id,c.position)
+  return false
+ var remaining := int(stock[item])-count
+ if remaining == 0: stock.erase(item)
+ else: stock[item] = remaining
+ carried[c.id] = {"block":item,"count":count}
+ transfer_sources.erase(c.id)
+ c.activity = "Carrying satellite stock"
+ return true
 
 func free_units() -> int:
  return maxi(0,capacity-stored_units()-incoming_units())
@@ -148,6 +317,7 @@ func unhauled_units() -> int:
 # are not another item; carried stacks have already left the drop registry.
 func supply_units(item: int) -> int:
  var total := int(inventory.get(item,0))
+ for row in satellites.values(): total += int(row["inventory"].get(item,0))
  for entry in carried.values():
   if int(entry["block"]) == item: total += int(entry["count"])
  if mining != null:
@@ -156,7 +326,7 @@ func supply_units(item: int) -> int:
  return total
 
 func has_job(worker: int) -> bool:
- return assignments.has(worker) or carried.has(worker) or blueprint_assignments.has(worker)
+ return assignments.has(worker) or carried.has(worker) or blueprint_assignments.has(worker) or transfer_sources.has(worker)
 
 func _occupied(p: Vector3i, worker_id: int) -> bool:
  if mining == null: return false
@@ -166,6 +336,7 @@ func _occupied(p: Vector3i, worker_id: int) -> bool:
  return false
 
 func release(worker: int, position: Vector3i) -> void:
+ transfer_sources.erase(worker)
  if blueprint_assignments.has(worker):
   for site in blueprint_queues.get(worker,[]):
    if int(blueprint_reservations.get(site,0)) == worker: blueprint_reservations.erase(site)
@@ -337,12 +508,13 @@ func _progress_blueprint(c: Colonist) -> bool:
  c.activity = "Carrying wood to build"
  return true
 func reserve(c: Colonist) -> bool:
- if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or free_units() <= 0:
+ if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or (free_units() <= 0 and satellites.is_empty()):
   return false
  var checked := 0
  var best_length := 1000000
  var best_drop := Vector3i.ZERO
  var best_route: Array[Vector3i] = []
+ var best_site := {}
  var found := false
  var keys := mining.drops.keys()
  for index_offset in mini(keys.size(),MAX_DROPS_SCAN):
@@ -353,7 +525,7 @@ func reserve(c: Colonist) -> bool:
   if reservations.has(p):
    continue
   var item: Dictionary = mining.drops[p]
-  if int(item.get("count", 0)) <= 0 or not accepts(int(item.get("block",0))):
+  if int(item.get("count", 0)) <= 0 or not _has_delivery_space(int(item.get("block",0))):
    continue
   for offset in PICKUP_OFFSETS:
    var target: Vector3i = p + offset
@@ -363,6 +535,9 @@ func reserve(c: Colonist) -> bool:
    if target != c.position and path.is_empty():
     continue
    if path.size() < best_length:
+    var site := {"site":0,"count":mini(c.hauling_capacity(),mini(free_units(),int(item["count"])))} if satellites.is_empty() else _delivery_site(target,c.id,int(item["block"]),mini(c.hauling_capacity(),int(item["count"])))
+    if site.is_empty(): continue
+    best_site = site
     best_length = path.size()
     best_drop = p
     best_route = path
@@ -376,7 +551,7 @@ func reserve(c: Colonist) -> bool:
  if not found:
   return false
  var chosen: Dictionary = mining.drops[best_drop]
- delivery_claims[c.id] = {"block":int(chosen["block"]),"count":mini(c.hauling_capacity(),mini(free_units(),int(chosen["count"])))}
+ delivery_claims[c.id] = {"block":int(chosen["block"]),"count":int(best_site["count"]),"site":int(best_site["site"])}
  reservations[best_drop] = c.id
  assignments[c.id] = best_drop
  c.actions.clear()
@@ -426,25 +601,43 @@ func progress(c: Colonist) -> bool:
   return false
  if blueprint_assignments.has(c.id):
   return _progress_blueprint(c)
+ if transfer_sources.has(c.id): return _pickup_transfer(c)
  if carried.has(c.id):
-  if _near_depot(c.position):
+  var site := int(delivery_claims.get(c.id,{}).get("site",0))
+  if site != 0 and not satellites.has(site):
+   release(c.id,c.position)
+   return false
+  if _near_site(c.position,site):
    var item: Dictionary = carried[c.id]
    var block := int(item["block"])
    var count := int(item["count"])
    # Existing incoming claims are honored even if the filter changed.
    var claim: Dictionary = delivery_claims.get(c.id,{})
    var promised := int(claim.get("block",0)) == block and int(claim.get("count",0)) == count
-   if not promised and (not accepts(block) or free_units() < count):
+   if not promised and (not _site_accepts(site,block) or _site_free(site) < count):
     release(c.id,c.position)
     c.activity = "Storage full or filtered"
     return false
-   inventory[block] = int(inventory.get(block, 0)) + count
+   var ledger: Dictionary = inventory if site == 0 else satellites[site]["inventory"]
+   ledger[block] = int(ledger.get(block,0))+count
    carried.erase(c.id)
    delivery_claims.erase(c.id)
    c.activity = "Delivered resources"
    delivered.emit(block, count)
    return true
-  c.route = _depot_route(c.position,c.id)
+  if site == 0:
+   c.route = _depot_route(c.position,c.id)
+   if c.route.is_empty():
+    release(c.id,c.position)
+    c.activity = "Delivery route blocked"
+    return false
+  else:
+   var result := _site_route(c.position,c.id,site)
+   if result.is_empty():
+    release(c.id,c.position)
+    c.activity = "Delivery route blocked"
+    return false
+   c.route.assign(result["route"])
   c.activity = "Carrying resources"
   return true
  var p: Vector3i = assignments[c.id]
@@ -462,6 +655,7 @@ func progress(c: Colonist) -> bool:
   return false
  carried[c.id] = {"block":int(entry["block"]),"count":amount}
  delivery_claims[c.id] = carried[c.id].duplicate()
+ delivery_claims[c.id]["site"] = int(claim.get("site",0))
  if amount == int(entry["count"]):
   mining.drops.erase(p)
  else:
@@ -481,16 +675,31 @@ func snapshot() -> Dictionary:
   for p in mining.drops:
    var entry: Dictionary = mining.drops[p]
    remaining.append([p.x, p.y, p.z, int(entry["block"]), int(entry["count"])])
- # Carried resources have no restored colonist positions; recover into depot stock.
- for item in carried.values():
-  var entry: Dictionary = item
-  stock.append([int(entry["block"]), int(entry["count"])])
- return {"depot": [depot.x, depot.y, depot.z], "inventory": stock, "drops": remaining, "capacity":capacity, "accepted_item":accepted_item}
+ # Recover in-flight cargo exactly once at its promised destination.
+ # Source reservations are transient; unpicked exports stay in the buffer.
+ var sites: Array = []
+ var saved_stocks := {}
+ for id in satellites:
+  var row: Dictionary = satellites[id]
+  var p: Vector3i = row["position"]
+  var items: Array = []
+  for item in row["inventory"]: items.append([int(item),int(row["inventory"][item])])
+  saved_stocks[id] = items
+  sites.append({"id":int(id),"position":[p.x,p.y,p.z],"capacity":int(row["capacity"]),"filter":int(row["filter"]),"priority":int(row["priority"]),"export":bool(row["export"]),"inventory":items})
+ for worker in carried:
+  var entry: Dictionary = carried[worker]
+  var id := int(delivery_claims.get(worker,{}).get("site",0))
+  var items: Array = saved_stocks.get(id,stock)
+  items.append([int(entry["block"]),int(entry["count"])])
+ return {"depot": [depot.x, depot.y, depot.z], "inventory": stock, "drops": remaining, "capacity":capacity, "accepted_item":accepted_item,"satellites":sites,"next_satellite_id":next_satellite_id}
 
 func _integer(value: Variant) -> bool:
  return (value is int or value is float) and float(value) == floor(float(value))
 
 func restore(data: Dictionary) -> void:
+ satellites.clear()
+ transfer_sources.clear()
+ next_satellite_id = 1
  blueprint_assignments.clear()
  blueprint_queues.clear()
  blueprint_reservations.clear()
@@ -528,6 +737,7 @@ func restore(data: Dictionary) -> void:
  if _integer(saved_capacity): capacity = clampi(int(saved_capacity),DEFAULT_CAPACITY,MAX_CAPACITY)
  var saved_filter = data.get("accepted_item",0)
  if _integer(saved_filter): set_filter(int(saved_filter))
+ _restore_satellites(data)
  # Old saves and recovered carried goods are never truncated, even if over capacity.
  var rows = data.get("drops", [])
  if rows is Array:
@@ -548,3 +758,41 @@ func restore(data: Dictionary) -> void:
    if p.y < 0 or p.y >= World.HEIGHT or not Resources.is_valid(block) or count <= 0:
     continue
    _add_drop(p, block, count)
+
+# Optional version-1 extension. Invalid satellite geometry recovers its
+# valid item rows into the main ledger rather than deleting stock.
+func _restore_satellites(data: Dictionary) -> void:
+ var rows = data.get("satellites",[])
+ if not rows is Array: return
+ for row in rows:
+  if not row is Dictionary: continue
+  var items := {}
+  var saved = row.get("inventory",[])
+  if saved is Array:
+   for entry in saved:
+    if not entry is Array or entry.size() != 2 or not _integer(entry[0]) or not _integer(entry[1]): continue
+    var item := int(entry[0])
+    var amount := int(entry[1])
+    if Resources.is_valid(item) and amount > 0: items[item] = int(items.get(item,0))+amount
+  var coord = row.get("position",[])
+  var id_value = row.get("id",0)
+  var valid: bool = _integer(id_value) and int(id_value) > 0 and int(id_value) <= MAX_SATELLITE_ID and not satellites.has(int(id_value)) and satellites.size() < MAX_SATELLITES
+  valid = valid and coord is Array and coord.size() == 3
+  if valid:
+   for value in coord:
+    if not _integer(value) or absf(float(value)) > 1000000.0: valid = false; break
+  var p := Vector3i.ZERO
+  if valid:
+   p = Vector3i(int(coord[0]),int(coord[1]),int(coord[2]))
+   valid = p.y > 0 and p.y < World.HEIGHT-1 and p != depot and satellite_at(p) == 0 and (terrain == null or Nav.standable(terrain,p))
+  if not valid:
+   for item in items: inventory[item] = int(inventory.get(item,0))+int(items[item])
+   continue
+  var id := int(id_value)
+  var cap = row.get("capacity",SATELLITE_CAPACITY)
+  var filter = row.get("filter",0)
+  var priority = row.get("priority",0)
+  satellites[id] = {"position":p,"capacity":clampi(int(cap),SATELLITE_CAPACITY,MAX_CAPACITY) if _integer(cap) else SATELLITE_CAPACITY,"filter":int(filter) if _integer(filter) and Resources.is_valid(int(filter)) else 0,"priority":clampi(int(priority),-1,1) if _integer(priority) else 0,"export":row.get("export",false) == true,"inventory":items}
+  next_satellite_id = maxi(next_satellite_id,id+1)
+ var next_id = data.get("next_satellite_id",1)
+ if _integer(next_id): next_satellite_id = maxi(next_satellite_id,clampi(int(next_id),1,MAX_SATELLITE_ID+1))
