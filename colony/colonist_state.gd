@@ -57,9 +57,9 @@ func skill_level(skill: String) -> int:
 func attribute(name: String) -> int:
 	var index := ATTRIBUTES.find(name)
 	if index < 0: return 50
-	var trait: int = trait_index()
+	var trait_slot: int = trait_index()
 	# Stable ID-derived personality; no random reroll on load or rename.
-	var value := 50+(5 if index == trait else (-5 if index == (trait+2)%ATTRIBUTES.size() else 0))
+	var value := 50+(5 if index == trait_slot else (-5 if index == (trait_slot+2)%ATTRIBUTES.size() else 0))
 	match name:
 		"Strength": value += floori(float(skill_level("Mining")+skill_level("Hauling")-2)/4.0)
 		"Agility": value += floori(float(skill_level("Hauling")-1)/2.0)
