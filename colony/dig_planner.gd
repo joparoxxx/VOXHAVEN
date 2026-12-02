@@ -313,6 +313,25 @@ func set_column_state(keys: Array,mode: String) -> int:
  if changed > 0: schedule(true)
  return changed
 
+# Read-only diagnosis for the HUD. No path search, reservation, or terrain
+# mutation: derive the reason from the same live planner state.
+func column_status(key: Vector2i) -> String:
+ if not columns.has(key): return ""
+ if paused_columns.has(key): return "Paused"
+ if terrain == null or mining == null: return "Excavation unavailable"
+ var p := _next_solid(key)
+ if p.y < 0: return "Complete"
+ if sequences.has(key):
+  var seq: Dictionary = sequences[key]
+  for other in sequences:
+   if other != key and columns.has(other) and int(sequences[other]["group"]) == int(seq["group"]) and int(sequences[other]["stage"]) < int(seq["stage"]):
+    return "Waiting for earlier tunnel stage"
+ if active.has(key) and int(mining.designations.get(active[key],0)) > 0: return "Worker assigned"
+ if mining.is_protected(p): return "Waiting for safe clearance or protected block"
+ if not clearance_targets.has(key): return "Waiting for upper excavation layer"
+ if active.has(key): return "Ready: waiting for eligible worker or route"
+ return "Waiting for excavation slot"
+
 func remaining_blocks() -> int:
  if terrain == null: return 0
  var count := 0

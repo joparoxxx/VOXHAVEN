@@ -502,5 +502,19 @@ func _check_direct_worker_control() -> void:
 	view._tap_world(Vector2(0,2))
 	view.select_action("Select")
 	_check(view.controlled_worker_id == -1 and view.action_mode == "Select","Terrain selection disarms worker input")
+	view.select_action("Pan")
+	view.tapped_index = 0
+	view._tap_world(Vector2(0,0))
+	view._toggle_move_group()
+	view.tapped_index = 1
+	view._tap_world(Vector2(0,1))
+	_check(view.move_group_enabled and view._move_ids().size() == 2,"Group mode adds worker without opening profile")
+	view.tapped_index = -1
+	view._tap_world(Vector2(5,2))
+	_check(view.colony.manual_moves.has(1) and view.colony.manual_moves.has(2) and view.colony.manual_moves[1] != view.colony.manual_moves[2],"Group tap assigns distinct destinations")
+	view._stop_selected_move()
+	_check(not view.colony.manual_moves.has(1) and not view.colony.manual_moves.has(2),"Group stop cancels selected routes")
+	view._on_camera_control_toggled(true)
+	_check(not view.move_group_enabled and view.move_group_ids.is_empty(),"Camera clears group authorization")
 	view.status.free()
 	view.free()

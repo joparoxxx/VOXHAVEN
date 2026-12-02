@@ -166,6 +166,11 @@ var session_mined := 0
 var session_built := 0
 var selected_index := 0
 var controlled_worker_id := -1 # explicit selection, independent of profile index
+var move_group_enabled := false
+var move_group_ids: Array[int] = []
+var move_group_button: Button
+var group_selection_rings: Array[MeshInstance3D] = []
+var group_destination_rings: Array[MeshInstance3D] = []
 var move_controls: HFlowContainer
 var move_label: Label
 var stop_move_button: Button
@@ -553,6 +558,7 @@ func _ready() -> void:
 	move_controls = HFlowContainer.new()
 	controls.add_child(move_controls)
 	_add_hud_button(move_controls,"Profile","colonist",_open_colonist_profile)
+	move_group_button = _add_hud_button(move_controls,"Group OFF","select",_toggle_move_group)
 	stop_move_button = _add_hud_button(move_controls,"Stop move","cancel_order",_stop_selected_move)
 	_add_hud_button(move_controls,"Deselect","close",select_action.bind("Pan"))
 	move_label.hide()
@@ -974,7 +980,13 @@ func _refresh_management() -> void:
 			for p in colony.builder.orders:
 				var reason: String = colony.builder.order_status(p)
 				counts[reason] = int(counts.get(reason,0))+1
-			for reason in counts: waiting.append("%d × %s" % [int(counts[reason]),reason])
+			for reason in counts: waiting.append("Build: %d × %s" % [int(counts[reason]),reason])
+			counts.clear()
+			for key in colony.dig.columns:
+				var reason: String = colony.dig.column_status(key)
+				counts[reason] = int(counts.get(reason,0))+1
+			for reason in counts: waiting.append("Dig: %d × %s" % [int(counts[reason]),reason])
+			waiting.append("High priority: %d excavation columns / %d build orders" % [colony.dig.priority_columns.size(),colony.builder.priority_orders.size()])
 			result = "Completed this session: %d mined, %d built\n" % [session_mined,session_built]
 			result += "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
@@ -1336,6 +1348,7 @@ func _on_camera_control_toggled(enabled: bool) -> void:
 		clear_build_preview()
 		clear_selection()
 		if action_mode == "Move colonist":
+			_clear_move_group()
 			controlled_worker_id = -1
 			action_mode = "Pan"
 	# Camera ON reserves taps for setting the pivot; gestures work in both modes.
@@ -1418,6 +1431,7 @@ func _controlled_worker():
 	return null
 
 func _select_worker_for_move(index: int) -> bool:
+	_clear_move_group()
 	if index < 0 or index >= colony.colonists.size(): return false
 	var c = colony.colonists[index]
 	if c.health <= 0.0: return false
@@ -1426,11 +1440,60 @@ func _select_worker_for_move(index: int) -> bool:
 	select_action("Move colonist")
 	return true
 
+func _clear_move_group() -> void:
+	move_group_enabled = false
+	move_group_ids.clear()
+
+func _move_ids() -> Array[int]:
+	if not move_group_enabled:
+		return [controlled_worker_id] if _controlled_worker() != null else []
+	var live: Array[int] = []
+	for c in colony.colonists:
+		if c.health > 0.0 and c.id in move_group_ids: live.append(c.id)
+	return live
+
+func _toggle_move_group() -> void:
+	if _controlled_worker() == null or action_mode != "Move colonist" or camera_control_enabled: return
+	if move_group_enabled:
+		_clear_move_group()
+		status.text = "Single colonist control"
+	else:
+		move_group_enabled = true
+		move_group_ids = [controlled_worker_id]
+		last_inspected_worker = -1
+		status.text = "Group ON: tap colonists to add/remove, then tap ground"
+	_refresh_move_controls()
+
+func _toggle_group_member(index: int) -> bool:
+	if index < 0 or index >= colony.colonists.size(): return false
+	var c = colony.colonists[index]
+	if c.health <= 0.0: return false
+	move_group_ids = _move_ids()
+	if c.id in move_group_ids:
+		if move_group_ids.size() == 1:
+			select_action("Pan")
+			return true
+		move_group_ids.erase(c.id)
+		if controlled_worker_id == c.id:
+			controlled_worker_id = move_group_ids[0]
+			for i in colony.colonists.size():
+				if colony.colonists[i].id == controlled_worker_id: selected_index = i; break
+	elif move_group_ids.size() < colony.MAX_MOVE_GROUP: move_group_ids.append(c.id)
+	else:
+		status.text = "Group limit: %d colonists" % colony.MAX_MOVE_GROUP
+		return true
+	status.text = "%d selected • Tap ground to move group" % move_group_ids.size()
+	_refresh_worker_buttons()
+	_refresh_move_controls()
+	return true
+
 func _stop_selected_move() -> void:
 	var c = _controlled_worker()
 	if c == null: return
-	if colony.cancel_move(c.id):
-		status.text = "%s stopped; autonomous jobs resume. Tap another destination." % c.display_name
+	var stopped := 0
+	for worker_id in _move_ids():
+		if colony.cancel_move(worker_id): stopped += 1
+	if stopped > 0: status.text = "%d manual moves stopped; autonomous jobs resume." % stopped
 	_refresh_move_controls()
 	_sync_move_markers()
 
@@ -1441,8 +1504,9 @@ func _refresh_move_controls() -> void:
 	if move_label != null:
 		move_label.visible = active
 		if active:
-			move_label.text = "%s • %s" % [c.display_name,colony.worker_status(c)]
-	if stop_move_button != null: stop_move_button.disabled = not active or not colony.manual_moves.has(controlled_worker_id)
+			move_label.text = ("%d selected • tap worker to toggle, ground to move" % _move_ids().size()) if move_group_enabled else "%s • %s" % [c.display_name,colony.worker_status(c)]
+	if move_group_button != null: move_group_button.text = "Group ON" if move_group_enabled else "Group OFF"
+	if stop_move_button != null: stop_move_button.disabled = not active or not _move_ids().any(func(id: int) -> bool: return colony.manual_moves.has(id))
 
 func _make_move_ring(color: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -1463,6 +1527,8 @@ func _make_move_ring(color: Color) -> MeshInstance3D:
 
 func _sync_move_markers() -> void:
 	if not is_inside_tree(): return
+	for ring in group_selection_rings: ring.hide()
+	for ring in group_destination_rings: ring.hide()
 	var c = _controlled_worker()
 	var active := c != null and action_mode == "Move colonist" and not camera_control_enabled
 	if not active:
@@ -1483,6 +1549,24 @@ func _sync_move_markers() -> void:
 		if chunks.has(world.chunk_of(destination)) and (layer_y == World.HEIGHT-1 or destination.y <= layer_y+1):
 			move_destination_ring.position = Vector3(destination)+Vector3(0.5,0.08,0.5)
 			move_destination_ring.show()
+	if move_group_enabled:
+		var slot := 0
+		for id in _move_ids():
+			if id == controlled_worker_id: continue
+			if slot >= group_selection_rings.size():
+				group_selection_rings.append(_make_move_ring(Color("92d987")))
+				group_destination_rings.append(_make_move_ring(Color("f4c56d")))
+			var member_view: Node3D = colonist_views.get(id)
+			var ring := group_selection_rings[slot]
+			if is_instance_valid(member_view) and member_view.visible:
+				ring.global_position = member_view.global_position+Vector3(0,0.08,0)
+				ring.show()
+			if colony.manual_moves.has(id):
+				var goal: Vector3i = colony.manual_moves[id]
+				if chunks.has(world.chunk_of(goal)) and (layer_y == World.HEIGHT-1 or goal.y <= layer_y+1):
+					group_destination_rings[slot].position = Vector3(goal)+Vector3(0.5,0.08,0.5)
+					group_destination_rings[slot].show()
+			slot += 1
 
 func _refresh_worker_buttons() -> void:
 	if colony.colonists.is_empty() or selected_index < 0:
@@ -1922,7 +2006,9 @@ func _update_action_buttons() -> void:
 func select_action(action: String) -> void:
 	last_inspected_worker = -1
 	if action == "Move colonist" and _controlled_worker() == null: return
-	if action not in ["Move colonist","Save"]: controlled_worker_id = -1
+	if action not in ["Move colonist","Save"]:
+		_clear_move_group()
+		controlled_worker_id = -1
 	# Mine/Select can return early while an area selection is pending.
 	if action not in ["Place","Cancel","Save"]: clear_build_preview()
 	if action == "Select" and action_mode == "Select" and not camera_control_enabled:
@@ -2059,6 +2145,13 @@ func pick_block(screen: Vector2) -> void:
 				return
 			if hit.normal.y < 0.9 or (collider is StaticBody3D and collider.has_meta("furniture_anchor")):
 				status.text = "Choose a walkable terrain top face"
+				return
+			if move_group_enabled:
+				var report: Dictionary = colony.request_group_move(_move_ids(),p+Vector3i.UP)
+				var refused: Dictionary = report["refused"]
+				var issue_text: String = report["issue"]
+				status.text = issue_text if not issue_text.is_empty() else "Group: %d moving, %d unchanged%s" % [report["accepted"].size(),refused.size(),(" • "+str(refused.values()[0])) if not refused.is_empty() else ""]
+				_refresh_move_controls()
 				return
 			var issue: String = colony.request_move(selected.id,p+Vector3i.UP)
 			if issue.is_empty():
@@ -2840,6 +2933,7 @@ func _try_select_worker(screen: Vector2,hit: Dictionary) -> bool:
 	if index < 0 or index >= colony.colonists.size(): return false
 	var c = colony.colonists[index]
 	var now := Time.get_ticks_msec()
+	if move_group_enabled and action_mode == "Move colonist": return _toggle_group_member(index)
 	var open_profile: bool = last_inspected_worker == c.id and now-last_inspected_at <= 450
 	if not _select_worker_for_move(index): return false
 	if open_profile:

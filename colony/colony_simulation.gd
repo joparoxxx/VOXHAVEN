@@ -68,6 +68,7 @@ var _idle_yields: Dictionary = {}
 var recovery_enabled := false
 var _needs_retry: Dictionary = {}
 var _rest_retry: Dictionary = {}
+const MAX_MOVE_GROUP := 6
 var manual_moves: Dictionary = {} # worker ID -> transient destination
 var _route_revisions: Dictionary = {} # worker ID -> last attempted terrain revision
 
@@ -420,6 +421,8 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		if logistics.has_job(c.id) or logistics.carried.has(c.id): return "Finish current delivery first"
 		if recovery_enabled and c.stamina <= Needs.REST_CRITICAL: return "Colonist needs rest"
 		if _occupied_cells(c).has(destination): return "Destination occupied"
+		for other_id in manual_moves:
+			if other_id != worker_id and manual_moves[other_id] == destination: return "Destination reserved by another colonist"
 		if Nav.threatened(destination,_mining_clearance_targets()): return "Destination is marked for excavation"
 		for p in builder.orders:
 			if builder.paused_orders.has(p): continue
@@ -444,6 +447,44 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		c.activity = "Moving to marker"
 		return ""
 	return "Colonist unavailable"
+
+# Group orders are best-effort, not teleportation. Use only the tapped
+# elevation and nine nearby cells; no hidden destination on another level.
+# A failed worker keeps its previous order, including any carried resources.
+func request_group_move(worker_ids: Array, destination: Vector3i) -> Dictionary:
+	var accepted := {}
+	var refused := {}
+	if terrain == null or not Nav.standable(terrain,destination):
+		return {"accepted":accepted,"refused":refused,"issue":"Choose walkable ground"}
+	var candidates: Array[Vector3i] = [destination]
+	for radius in range(1,2):
+		for z in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				if maxi(absi(x),absi(z)) == radius: candidates.append(destination+Vector3i(x,0,z))
+	var seen := {}
+	for raw_id in worker_ids:
+		if not raw_id is int or seen.has(raw_id): continue
+		if seen.size() >= MAX_MOVE_GROUP: break
+		var worker_id: int = raw_id
+		seen[worker_id] = true
+		var issue := "No free reachable group slot"
+		# Do not repeat a route search for workers who cannot accept orders.
+		var member: Colonist = null
+		for c in colonists:
+			if c.id == worker_id: member = c; break
+		if member == null or member.health <= 0.0: issue = "Colonist unavailable"
+		elif logistics.has_job(worker_id) or logistics.carried.has(worker_id): issue = "Finish current delivery first"
+		elif recovery_enabled and member.stamina <= Needs.REST_CRITICAL: issue = "Colonist needs rest"
+		else:
+			for p in candidates:
+				if accepted.values().has(p): continue
+				var result := request_move(worker_id,p)
+				if result.is_empty():
+					accepted[worker_id] = p
+					break
+				issue = result
+		if not accepted.has(worker_id): refused[worker_id] = issue
+	return {"accepted":accepted,"refused":refused,"issue":""}
 
 func cancel_move(worker_id: int) -> bool:
 	if not manual_moves.has(worker_id): return false

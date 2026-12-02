@@ -21,7 +21,9 @@ func _initialize() -> void:
 	print("Blocked job memory, claim release and retry: ", "PASS" if retry_ok else "FAIL")
 	var progress_ok := _work_progress()
 	print("Live progress and completed job memory: ", "PASS" if progress_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok else 1)
+	var group_ok := _group_movement()
+	print("Group move safety and unique destinations: ", "PASS" if group_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -175,3 +177,31 @@ func _work_progress() -> bool:
 	c.work_progress = duration
 	colony.advance(Colony.STEP)
 	return world.block_at(target) == World.Block.AIR and c.last_interrupted.is_empty() and colony.worker_progress(c) < 0.0
+
+func _group_movement() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-3,10):
+		for z in range(-3,4): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.mining.terrain = world
+	colony.colonists[1].position = Vector3i(0,50,1)
+	colony.colonists[2].position = Vector3i(0,50,2)
+	var center := Vector3i(5,50,0)
+	colony.logistics.carried[3] = {"block":World.Block.DIRT,"count":2}
+	var report := colony.request_group_move([1,2,2,3],center)
+	if report["accepted"].size() != 2 or not report["refused"].has(3): return false
+	if colony.manual_moves[1] == colony.manual_moves[2] or colony.manual_moves.has(3): return false
+	if int(colony.logistics.carried[3]["count"]) != 2: return false
+	var old := colony.manual_moves.duplicate()
+	if colony.request_move(1,colony.manual_moves[2]).is_empty(): return false
+	if colony.request_group_move([1,2],Vector3i(9,55,0))["issue"].is_empty(): return false
+	if colony.manual_moves != old: return false
+	colony.logistics.carried.clear()
+	colony.colonists[2].health = 0.0
+	for tick in range(80):
+		colony.advance(Colony.STEP)
+		if colony.manual_moves.is_empty(): break
+	return colony.manual_moves.is_empty() and colony.colonists[0].position == old[1] and colony.colonists[1].position == old[2]
