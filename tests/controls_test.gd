@@ -522,7 +522,10 @@ func _check_direct_worker_control() -> void:
 	view._toggle_move_group()
 	view.tapped_index = 1
 	view._tap_world(Vector2(0,1))
+	terrain.set_block(Vector3i(0,53,0),World.Block.STONE)
 	var before_edits := terrain.edits.duplicate()
+	view._locate_selected_worker()
+	_check(view.layer_y == 51 and view._move_ids().size() == 2,"Locate reveals worker below a constructed roof")
 	view.set_layer_view(51,true)
 	_check(view.layer_y == 51 and view.action_mode == "Move colonist" and view._move_ids().size() == 2,"Layer changes preserve explicitly selected group")
 	view._step_layer(-1)

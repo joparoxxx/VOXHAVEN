@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## Underground visibility and access — 2026-12-02
+
+Implemented Locate from profile/selected controls, depth-aware cutaway and one-layer shortcuts, selection retention while adjusting the view, and explicit safe Return to depot. No auto-digging or teleportation; fully isolated workers still require player-designated access. Existing terrain, save schema, cargo and movement protection retained. Source regression coverage added; current combined runtime and Android acceptance pending. Next: validate this batch, then general rescue and stockpile expansion.
+
 ## P0 continuation — 2026-12-02
 
 Verified 0dc0fce via [gameplay 46852956396](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956396) and [Godot 46852956364](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46852956364): temporary access scaffold, moving-blocker detour and worker position persistence regressions PASS. Group movement and excavation work-state diagnostics implemented in subsequent source; runtime validation pending. Group scope max six workers, nine same-level destination candidates per worker, existing safety/cargo checks and partial success feedback. No strict priority preemption or general rescue. Next: validate group controls, improve cutaway and underground access reliability, then storage/progression according to owner sequence. Device acceptance NOT RUN.

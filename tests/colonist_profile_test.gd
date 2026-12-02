@@ -24,6 +24,10 @@ func _run() -> void:
 	colony.set_role(3,"Hauler")
 	profile.bind_colony(colony,0)
 	var ok: bool = profile.selected_index == 0 and profile.name_label.text == colony.colonists[0].display_name
+	var located := []
+	profile.locate_requested.connect(func(index: int): located.append(index))
+	profile.locate_button.pressed.emit()
+	ok = ok and located == [0] and profile.status_label.text.contains("Position:")
 	var defaults := Names.initial_names(0,3)
 	ok = ok and Names.POOL.size() == 120 and defaults == Names.initial_names(0,3)
 	ok = ok and defaults[0] != defaults[1] and defaults[1] != defaults[2] and defaults[0] != defaults[2]

@@ -739,7 +739,7 @@ func _open_layer_dialog() -> void:
 		rows.add_child(all)
 		layer_dialog.add_child(rows)
 		layer_slider.value_changed.connect(_layer_slider_changed)
-		layer_dialog.confirmed.connect(func(): set_layer_view(int(layer_slider.value)))
+		layer_dialog.confirmed.connect(func(): set_layer_view(int(layer_slider.value),true))
 		add_child(layer_dialog)
 	layer_slider.value = layer_y
 	_layer_slider_changed(float(layer_y))
@@ -808,7 +808,9 @@ func _refresh_layer_objects() -> void:
 	for c in colony.colonists:
 		if colonist_views.has(c.id):
 			var view: Node3D = colonist_views[c.id]
-			view.visible = chunks.has(world.chunk_of(c.position)) and c.health > 0.0 and (full or c.position.y <= layer_y+1)
+			# Hide stale views immediately; the frame sync owns reappearance
+			# and snaps position before rendering a newly loaded worker.
+			if not chunks.has(world.chunk_of(c.position)) or c.health <= 0.0 or (not full and c.position.y > layer_y+1): view.hide()
 	_sync_move_markers()
 
 func _on_area_work_command(id: int) -> void:
@@ -1451,11 +1453,16 @@ func _locate_selected_worker() -> void:
 	var c = _controlled_worker()
 	if c == null or world == null: return
 	var p: Vector3i = c.position
-	var surface := world.surface_at(p.x,p.z)
 	var cut := World.HEIGHT-1
-	# The generated surface can be higher than edited terrain. Check actual
-	# roof blocks as well, so an exposed excavation need not be clipped.
-	if p.y <= surface or layer_y < World.HEIGHT-1:
+	# Inspect the actual edited column, not just the generated surface:
+	# construction roofs also hide workers and excavated shafts can be open.
+	var roof := false
+	for y in range(p.y+2,World.HEIGHT):
+		var cell := Vector3i(p.x,y,p.z)
+		if world.block_at(cell) != World.Block.AIR or world.furniture_blocks(cell):
+			roof = true
+			break
+	if roof or layer_y < World.HEIGHT-1:
 		cut = clampi(p.y+1,0,World.HEIGHT-1)
 	set_layer_view(cut,true)
 	focus = Vector3(p)+Vector3(0.5,0.9,0.5)
