@@ -9,6 +9,7 @@ on:
           - colonist-v2
           - terrain
           - economy
+          - worldgen
           - all
         default: colonist-v2
   push:
