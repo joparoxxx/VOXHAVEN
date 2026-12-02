@@ -17,7 +17,9 @@ func _initialize() -> void:
 	print("Zone-filtered building and stock claims: ", "PASS" if build_ok else "FAIL")
 	var delivery_ok := _delivery_guard()
 	print("Movement preserves carried resources: ", "PASS" if delivery_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok else 1)
+	var retry_ok := _blocked_route_retry()
+	print("Blocked job memory, claim release and retry: ", "PASS" if retry_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -106,3 +108,43 @@ func _delivery_guard() -> bool:
 	colony.logistics.carried[1] = {"block":World.Block.DIRT,"count":2}
 	var issue := colony.request_move(1,Vector3i(2,50,0))
 	return not issue.is_empty() and int(colony.logistics.carried[1]["count"]) == 2 and not colony.manual_moves.has(1)
+
+func _blocked_route_retry() -> bool:
+	var world := FlatWorld.new()
+	for x in range(10): world.set_block(Vector3i(x,49,0),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var first = colony.colonists[0]
+	var second = colony.colonists[1]
+	var target := Vector3i(8,50,0)
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	if not colony.builder.designate(target,World.Block.DIRT) or not colony.builder.reserve(first) or first.route.is_empty(): return false
+	var wall: Vector3i = first.route[0]
+	world.set_block(wall,World.Block.STONE)
+	world.set_block(wall+Vector3i.UP,World.Block.STONE)
+	colony.advance(Colony.STEP)
+	if colony.builder.has_assignment(1) or not colony.builder.orders.has(target) or colony.logistics.available_units(World.Block.DIRT) != 1: return false
+	if first.last_interrupted.get("target") != target or first.can_retry_work("build",target,world.edit_revision): return false
+	if colony.builder.reserve(first): return false
+	# The second worker can reach the same target from the opposite side.
+	second.position = Vector3i(7,50,0)
+	second.health = 100.0
+	if not colony.builder.reserve(second) or colony.builder.assignments.get(2) != target: return false
+	colony.builder.release(2)
+	second.health = 0.0
+	# A changed terrain revision immediately permits a new attempt.
+	world.set_block(wall,World.Block.AIR)
+	world.set_block(wall+Vector3i.UP,World.Block.AIR)
+	if not first.can_retry_work("build",target,world.edit_revision) or not colony.builder.reserve(first): return false
+	colony.builder.release(1)
+	first.defer_work("build",target,world.edit_revision,"Traffic blocked")
+	for tick in range(16): first.tick(Colony.STEP)
+	if not first.can_retry_work("build",target,world.edit_revision): return false
+	for x in range(20): first.defer_work("mine",Vector3i(x,49,0),world.edit_revision,"Path blocked")
+	return first.deferred_work.size() == first.MAX_DEFERRED_JOBS and colony.logistics.available_units(World.Block.DIRT) == 1
