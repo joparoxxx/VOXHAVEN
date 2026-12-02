@@ -96,7 +96,7 @@ func is_worker_above(p: Vector3i) -> bool:
  return false
 
 func is_protected(p: Vector3i) -> bool:
- return is_worker_above(p) or is_tree_above(p) or (terrain != null and terrain.furniture_support(p))
+ return is_worker_above(p) or is_tree_above(p) or (terrain != null and (terrain.is_foundation(p) or terrain.furniture_support(p)))
 
 func respects_excavation_floor(p: Vector3i) -> bool:
  var key := Vector2i(p.x,p.z)
@@ -156,7 +156,7 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
   if designate(p):
    continue
   # Occupancy is temporary; keep valid jobs pending until the worker moves.
-  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and respects_excavation_floor(p) and is_worker_above(p) and not is_tree_above(p) and (terrain.furniture.has(p) or terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]):
+  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and respects_excavation_floor(p) and is_worker_above(p) and not terrain.is_foundation(p) and not is_tree_above(p) and (terrain.furniture.has(p) or terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]):
    designations[p] = 0
 
 func has_assignment(worker: int) -> bool:
