@@ -13,12 +13,31 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 		for x in range(2,16,4):
 			var gx := key.x*16+x
 			var gz := key.y*16+z
-			if world.biome_at(gx,gz) != World.Biome.FOREST: continue
+			var biome := world.biome_at(gx,gz)
+			var density := 0.45
+			var starter := false
+			if world.generator_version == World.GENERATOR_V2:
+				# Preserve the same 4x4 resource grid so tree-protection and
+				# harvesting continue using identical world-space coordinates.
+				if maxi(absi(gx),absi(gz)) <= 8: continue
+				starter = gx == -10 and absi(gz) <= 6
+				match biome:
+					World.Biome.FOREST: density = 0.58
+					World.Biome.JUNGLE: density = 0.78
+					World.Biome.SWAMP,World.Biome.AUTUMN: density = 0.45
+					World.Biome.FROZEN: density = 0.30
+					World.Biome.GRASSLAND: density = 0.09
+					World.Biome.DESERT: density = 0.04
+					_: density = 0.0
+				density *= [0.55,1.0,1.35][int(world.generation_settings["trees"])]
+			elif biome != World.Biome.FOREST: continue
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(Vector3i(gx,world.world_seed,gz))
-			if rng.randf()>0.45: continue
+			if not starter and rng.randf() >= density: continue
 			var p := Vector3i(gx,world.surface_at(gx,gz),gz)
-			if world.block_at(p)==World.Block.GRASS and world.block_at(p+Vector3i.UP)==World.Block.AIR and not harvested.has(p+Vector3i.UP):
+			var ground := world.block_at(p)
+			var allowed := ground == World.Block.GRASS or (world.generator_version == World.GENERATOR_V2 and ((biome == World.Biome.FROZEN and ground == World.Block.SNOW) or (biome == World.Biome.DESERT and ground == World.Block.SAND)))
+			if allowed and world.block_at(p+Vector3i.UP)==World.Block.AIR and not harvested.has(p+Vector3i.UP):
 				result.append(p+Vector3i.UP)
 	return result
 
@@ -26,15 +45,24 @@ static func tree_positions(world: World, key: Vector2i, harvested: Dictionary = 
 # species remain in the library for future biomes. Position/harvest keys unchanged.
 const FOREST_SPECIES = [0,1,2,3,6,8]
 
-static func tree_visual_index(p: Vector3i) -> int:
-	return int(FOREST_SPECIES[posmod(hash(p),FOREST_SPECIES.size())])
+static func tree_visual_index(p: Vector3i,world: World = null) -> int:
+	var pool: Array = FOREST_SPECIES
+	if world != null and world.generator_version == World.GENERATOR_V2:
+		match world.biome_at(p.x,p.z):
+			World.Biome.FROZEN: pool = [2]
+			World.Biome.JUNGLE: pool = [4,9]
+			World.Biome.SWAMP: pool = [7,8]
+			World.Biome.DESERT: pool = [5,9]
+			World.Biome.AUTUMN: pool = [0,1,6]
+			World.Biome.GRASSLAND: pool = [0,1,5]
+	return int(pool[posmod(hash(p),pool.size())])
 
 # Reuse the existing mesh and exact tree positions. Batch only repeated species
 # within one chunk so no cross-chunk culling or lifetime dependencies arise.
-static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_instancing: bool = true) -> void:
+static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_instancing: bool = true, world: World = null) -> void:
 	var groups: Dictionary = {}
 	for p in positions:
-		var index: int = tree_visual_index(p)
+		var index: int = tree_visual_index(p,world)
 		if not groups.has(index):
 			groups[index] = []
 		groups[index].append(p)
@@ -79,5 +107,5 @@ static func populate_trees(positions: Array[Vector3i], parent: Node3D, use_insta
 			tree.position = Vector3(p)-parent.position+Vector3(0.5,0,0.5)
 
 static func populate(world: World, key: Vector2i, parent: Node3D, harvested: Dictionary = {}) -> void:
-	populate_trees(tree_positions(world,key,harvested),parent,not OS.get_cmdline_user_args().has("--individual-trees"))
+	populate_trees(tree_positions(world,key,harvested),parent,not OS.get_cmdline_user_args().has("--individual-trees"),world)
 	SmallVegetation.populate(world,key,parent)
