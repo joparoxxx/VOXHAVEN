@@ -13,7 +13,7 @@ permissions:
 jobs:
   visual-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       GODOT_VERSION: '4.5.1'
       LIBGL_ALWAYS_SOFTWARE: '1'
@@ -48,6 +48,7 @@ jobs:
           test -f "$icd"
           echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
       - name: Import project resources
+        id: import
         run: |
           set -o pipefail
           timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
@@ -57,6 +58,23 @@ jobs:
           set -o pipefail
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/visual_only_test.gd 2>&1 | tee visual-only.log
           if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-only.log; then exit 1; fi
+      - name: Existing model, texture and animation regressions
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -uo pipefail
+          failed=0
+          for test in terrain_decor_test tree_batching_test asset_cache_test cl1_models_test colonist_models_test; do
+            if ! timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$test.gd" 2>&1 | tee "visual-$test.log"; then failed=1; fi
+            if grep -E 'SCRIPT ERROR:|ERROR:|FAIL' "visual-$test.log"; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Render actual world with simulation frozen
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . -- --world-smoke --terrain-preview --visual-static 2>&1 | tee visual-world.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' visual-world.log; then exit 1; fi
+          test -s terrain_preview.png
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -65,6 +83,7 @@ jobs:
           path: |
             visual_test_output/*.png
             visual-import.log
-            visual-only.log
+            visual-*.log
+            terrain_preview.png
           if-no-files-found: warn
           retention-days: 14
