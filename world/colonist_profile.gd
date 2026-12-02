@@ -19,6 +19,8 @@ var colony: Colony
 var selected_index := 0
 var name_label: Label
 var status_label: Label
+var work_bar: ProgressBar
+var interruption_label: Label
 var move_button: Button
 var cancel_move_button: Button
 var zone_selector: OptionButton
@@ -108,6 +110,17 @@ func _ready() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(status_label)
+	work_bar = ProgressBar.new()
+	work_bar.max_value = 100.0
+	work_bar.custom_minimum_size.y = 22
+	work_bar.show_percentage = true
+	work_bar.hide()
+	contents.add_child(work_bar)
+	interruption_label = Label.new()
+	interruption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	interruption_label.add_theme_color_override("font_color",Color("efb47b"))
+	interruption_label.hide()
+	contents.add_child(interruption_label)
 	var move_row := HBoxContainer.new()
 	contents.add_child(move_row)
 	move_button = Button.new()
@@ -340,6 +353,12 @@ func refresh() -> void:
 	var worker = colony.colonists[selected_index]
 	name_label.text = worker.display_name
 	status_label.text = "%s  •  %d / %d" % [colony.worker_status(worker), selected_index+1, colony.colonists.size()]
+	var progress: float = colony.worker_progress(worker)
+	work_bar.visible = progress >= 0.0
+	work_bar.value = maxf(0.0,progress)*100.0
+	interruption_label.visible = not worker.last_interrupted.is_empty()
+	if interruption_label.visible:
+		interruption_label.text = "Last interrupted: %s %s — %s. Pending jobs can be retried." % [str(worker.last_interrupted.get("kind","")),str(worker.last_interrupted.get("target","")),str(worker.last_interrupted.get("reason",""))]
 	move_button.disabled = worker.health <= 0.0 or colony.logistics.has_job(worker.id) or colony.logistics.carried.has(worker.id)
 	cancel_move_button.visible = colony.manual_moves.has(worker.id)
 	zone_label.text = "Work zone: unrestricted" if worker.work_zone_radius == 0 else "Work zone: %s ±%d blocks (next jobs)" % [str(worker.work_zone_center),worker.work_zone_radius]
