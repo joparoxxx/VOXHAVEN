@@ -74,6 +74,8 @@ jobs:
       - name: Voxel data test
         run: |
           set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/world_generation_v2_test.gd 2>&1 | tee worldgen-v2.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL' worldgen-v2.log; then exit 1; fi
           timeout 180 godot --headless --path . --script res://tests/voxel_world_test.gd 2>&1 | tee voxel.log
           timeout 180 godot --headless --path . --script res://tests/water_blocks_test.gd 2>&1 | tee water.log
           if grep -E 'SCRIPT ERROR:|ERROR:' water.log; then exit 1; fi
