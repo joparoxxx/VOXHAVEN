@@ -858,7 +858,10 @@ func _planned_build_count() -> int:
 	return TerrainPlan.build_count(_selection_columns(),area_build_mode,place_height)
 
 func _mine_plan() -> Dictionary:
-	return TerrainPlan.excavation(world,_selection_columns(),selection_first,area_mine_mode,dig_depth)
+	var plan := TerrainPlan.excavation(world,_selection_columns(),selection_first,area_mine_mode,dig_depth)
+	if area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP] and colony.dig.terrain != null:
+		plan["issue"] = colony.dig.stair_issue(plan)
+	return plan
 
 func _choose_area_intent(intent: String) -> void:
 	if selection_stage != 2 or camera_control_enabled or intent not in ["Mine","Place"]: return
@@ -1627,6 +1630,11 @@ func _selection_status() -> void:
 				"Mine":
 					var plan := _mine_plan()
 					var mode_hint := "Depth %d" % dig_depth
+					if area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP]:
+						if not str(plan.get("issue","")).is_empty():
+							status.text = str(plan["issue"])
+							return
+						mode_hint = "%s • Entrance Y %d → floor Y %d" % ["Stair" if area_mine_mode == TerrainPlan.MineMode.STAIR else "Ramp",selection_first.y,selection_first.y-dig_depth]
 					if area_mine_mode == TerrainPlan.MineMode.LEVEL: mode_hint = "Level to Y %d" % selection_first.y
 					elif area_mine_mode == TerrainPlan.MineMode.TUNNEL: mode_hint = "Tunnel 2 high at Y %d" % selection_first.y
 					elif area_mine_mode == TerrainPlan.MineMode.LAYER: mode_hint = "Layer Y %d" % selection_first.y
@@ -1756,6 +1764,18 @@ func _select_screen(screen: Vector2) -> void:
 
 func _mine_selected() -> void:
 	var plan := _mine_plan()
+	if area_mine_mode in [TerrainPlan.MineMode.STAIR,TerrainPlan.MineMode.RAMP]:
+		var issue := str(plan.get("issue",""))
+		if not issue.is_empty():
+			status.text = issue
+			return
+		var queued := colony.dig.request_stairs(plan)
+		if queued > 0:
+			clear_selection()
+			action_mode = "Pan"
+			status.text = "Stair/ramp queued: %d columns, %d blocks • entrance first" % [queued,int(plan["blocks"])]
+		else: status.text = "Stair unavailable; check the route"
+		return
 	var harvest := area_mine_mode not in [TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]
 	var result := WorkOrders.shaped_area(world,colony.mining,colony.woodcut,colony.dig,_selection_columns(),plan["bounds"],harvest,true)
 	for tree in result["trees"]:

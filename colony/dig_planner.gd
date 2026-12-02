@@ -54,6 +54,32 @@ func request_area(first: Vector3i, last: Vector3i, depth: int, revise_depth: boo
 
 # Advanced shapes and modes submit the exact inclusive Y bounds once.
 # Legacy rectangular callers retain the same request_area contract.
+# Stair/ramp submission is atomic: no partial staircase through an
+# obstruction, existing excavation or exhausted queue.
+func stair_issue(plan: Dictionary) -> String:
+ if not str(plan.get("issue","")).is_empty(): return str(plan["issue"])
+ if terrain == null or mining == null: return "Excavation unavailable"
+ var treads: Dictionary = plan.get("treads",{})
+ var bounds: Dictionary = plan.get("bounds",{})
+ if bounds.is_empty(): return "Stair is already clear"
+ if columns.size()+bounds.size() > MAX_COLUMNS: return "Not enough free excavation slots"
+ for key in treads:
+  if columns.has(key): return "Existing excavation in stair path; finish or cancel it first"
+  var floor_cell := Vector3i(key.x,int(treads[key])-1,key.y)
+  if mining.is_tree_above(floor_cell): return "Cut trees on the stair path first"
+  if terrain.furniture_support(floor_cell): return "Furniture on stair path"
+ return ""
+
+func request_stairs(plan: Dictionary) -> int:
+ if not stair_issue(plan).is_empty(): return 0
+ var bounds: Dictionary = plan["bounds"]
+ var planned := request_bounds(bounds,false)
+ if planned == bounds.size():
+  # Already excavated treads also need their floors protected from ore jobs.
+  for key in plan["treads"]:
+   authorize_bottom(key,int(plan["treads"][key]))
+ return planned
+
 func request_bounds(bounds: Dictionary, revise_depth: bool = false) -> int:
  if terrain == null or mining == null or bounds.is_empty() or bounds.size() > MAX_COLUMNS: return 0
  var extra := 0
@@ -91,7 +117,7 @@ func request_bounds(bounds: Dictionary, revise_depth: bool = false) -> int:
    if sequence_group == 0:
     sequence_group = next_sequence_group
     next_sequence_group += 1
-   sequences[key] = {"group":sequence_group,"stage":stage}
+   sequences[key] = {"group":sequence_group,"stage":stage,"stair":bool(limits.get("stair",false))}
   authorize_bottom(key,bottom)
   _discard_other_layers(key,_next_solid(key))
   planned += 1
@@ -151,7 +177,7 @@ func schedule(rotate_pending: bool = false) -> void:
  var sequence_heads := {}
  for key in columns.keys():
   var next := _next_solid(key)
-  if next.y < 0 or mining.is_tree_above(next):
+  if next.y < 0 or (mining.is_tree_above(next) and not bool(sequences.get(key,{}).get("stair",false))):
    if active.has(key):
     var job: Vector3i = active[key]
     if owned.has(job):
@@ -244,8 +270,17 @@ func cancel_area(first: Vector3i,last: Vector3i) -> int:
  return cancel_columns(keys)
 
 func cancel_columns(keys: Array) -> int:
- var count := 0
+ # Cutting a hole in the middle of an unfinished staircase would strand
+ # later treads. Cancel its dependent suffix, not unrelated orders.
+ var expanded := keys.duplicate()
  for key in keys:
+  if not bool(sequences.get(key,{}).get("stair",false)): continue
+  var group: int = sequences[key]["group"]
+  var stage: int = sequences[key]["stage"]
+  for later in sequences:
+   if int(sequences[later]["group"]) == group and int(sequences[later]["stage"]) >= stage and not expanded.has(later): expanded.append(later)
+ var count := 0
+ for key in expanded:
   if not columns.has(key): continue
   if active.has(key):
    var p: Vector3i = active[key]
@@ -298,7 +333,7 @@ func snapshot() -> Dictionary:
    floors.append([key.x,key.y,int(mining.manual_bottoms[key])])
  var sequence_rows: Array = []
  for key in sequences:
-  if columns.has(key): sequence_rows.append([key.x,key.y,int(sequences[key]["group"]),int(sequences[key]["stage"])])
+  if columns.has(key): sequence_rows.append([key.x,key.y,int(sequences[key]["group"]),int(sequences[key]["stage"]),bool(sequences[key].get("stair",false))])
  var controls: Array = []
  for key in columns:
   if paused_columns.has(key) or priority_columns.has(key): controls.append([key.x,key.y,paused_columns.has(key),priority_columns.has(key)])
@@ -350,9 +385,10 @@ func restore(data: Dictionary) -> void:
  var group_ids := {}
  if sequence_rows is Array:
   for row in sequence_rows:
-   if not row is Array or row.size() != 4: continue
+   if not row is Array or row.size() not in [4,5]: continue
+   if row.size() == 5 and not row[4] is bool: continue
    var valid_sequence := true
-   for value in row:
+   for value in row.slice(0,4):
     if not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)): valid_sequence = false
    if not valid_sequence: continue
    var key := Vector2i(int(row[0]),int(row[1]))
@@ -362,7 +398,7 @@ func restore(data: Dictionary) -> void:
    if not group_ids.has(group):
     group_ids[group] = next_sequence_group
     next_sequence_group += 1
-   sequences[key] = {"group":group_ids[group],"stage":stage}
+   sequences[key] = {"group":group_ids[group],"stage":stage,"stair":row.size() == 5 and bool(row[4])}
  var controls = data.get("controls",[])
  if controls is Array:
   for row in controls:
