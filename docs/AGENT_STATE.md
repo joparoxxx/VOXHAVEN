@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Oak atlas regression and mining order recovery (P0-2/P0-5)
+
+- Reproduced the wooden voxel failure on `7abcb02` with pinned Godot 4.5.1. The V3 ores added 18 valid face entries (174 → 192). The oak test now checks all six face UVs against tile 84. The atlas-wide test still checks the complete lookup. Registered the wood regression in terrain, worldgen and all gameplay groups, with atlas and save coverage in terrain.
+- Reproduced a valid mining order under a harvested tree disappearing on load. The playable load path now restores storage and woodcut state before replaying mining orders. Replayed orders use the regular terrain protections while allowing a temporarily occupied target to remain pending. Extended the woodcut/stockpile save test to reject stale orders under a satellite and a standing tree and retain the felled-tree order with its stock intact.
+- Local Godot 4.5.1: terrain 11/11 PASS and economy 8/8 PASS. Previous focused [equipment/enhancement CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46890674384) and [atmosphere CI](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46890265403) both passed on their respective commits. Current combined gameplay CI pending. Full validation, APK export and physical Android QA NOT RUN for this batch.
+- Next: verify the combined gameplay run on this revision, then continue the P0 access/clearance and placement acceptance work. Physical touch, offline save/reload and frame pacing still require a representative Android device.
+
 ## 2026-12-02 — Primary tool enhancement +1–10
 - Owner assigned enhancement while separate visual agent handles atmosphere. Added material-paid +0–10 ranks for Wood and current paid tier, 1/2/3/4 same-tier material cost at successive rank bands, 2.5 percentage points shorter nominal work time each rank, max 25%. No durability reset or change to ore gates. Existing Wood pool preserves its own rank on repair/role swaps; paid rank survives same-material exchange but is lost on break, role reset or material change; enhancement cost is not salvaged. Worn Wood bonus inactive until repair.
 - Idle-only atomic stock transaction, respects claims and movement/cargo; profile shows rank, next cost and refusal reason; existing save signal persists optional wood_rank/paid_rank fields (legacy +0, bounded recovery). Stable equipment_glint_rank() hook only; external visual agent owns rendering/assets. Existing bag progression untouched.

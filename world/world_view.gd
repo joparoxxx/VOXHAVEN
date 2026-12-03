@@ -303,9 +303,7 @@ func _ready() -> void:
 	colony.logistics.delivered.connect(_on_resources_delivered)
 	# Avoid attaching old mining/logistics tasks to a fresh seed if restore failed.
 	if restored_ok and not "--world-smoke" in OS.get_cmdline_user_args():
-		colony.mining.restore_jobs(Save.restore_mining_jobs(SAVE_PATH))
-		colony.logistics.restore(Save.restore_logistics(SAVE_PATH))
-		colony.woodcut.restore(Save.restore_woodcut(SAVE_PATH))
+		_restore_gathering_jobs(SAVE_PATH)
 		colony.dig.restore(Save.restore_dig(SAVE_PATH))
 		colony.builder.restore(Save.restore_build_orders(SAVE_PATH))
 		var saved_roles := Save.restore_worker_roles(SAVE_PATH)
@@ -688,6 +686,12 @@ func _ready() -> void:
 	_refresh_worker_buttons()
 	_update_action_buttons()
 	update_info()
+
+func _restore_gathering_jobs(path: String) -> void:
+	# Storage floors and standing trees protect cells during mining order replay.
+	colony.logistics.restore(Save.restore_logistics(path))
+	colony.woodcut.restore(Save.restore_woodcut(path))
+	colony.mining.restore_jobs(Save.restore_mining_jobs(path))
 
 func _add_hud_button(parent: Control, caption: String, icon_id: String, callback: Callable) -> Button:
 	var button := Button.new()

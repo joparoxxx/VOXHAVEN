@@ -100,12 +100,15 @@ func is_worker_above(p: Vector3i) -> bool:
    return true
  return false
 
-func is_protected(p: Vector3i) -> bool:
+func _protected_terrain(p: Vector3i) -> bool:
  if storage_protection.has(p): return true
  if scaffold_cleanup.has(p):
   var builder = scaffold_builder_ref.get_ref() if scaffold_builder_ref != null else null
   if builder == null or not builder.scaffold_removal_safe(p): return true
- return is_worker_above(p) or is_tree_above(p) or (terrain != null and (terrain.is_foundation(p) or terrain.furniture_support(p)))
+ return is_tree_above(p) or (terrain != null and (terrain.is_foundation(p) or terrain.furniture_support(p)))
+
+func is_protected(p: Vector3i) -> bool:
+ return is_worker_above(p) or _protected_terrain(p)
 
 func respects_excavation_floor(p: Vector3i) -> bool:
  var key := Vector2i(p.x,p.z)
@@ -121,7 +124,10 @@ func authorize_column(key: Vector2i,bottom: int) -> void:
    cancel(target)
 
 func designate(p: Vector3i) -> bool:
- if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or is_protected(p) or not respects_excavation_floor(p):
+ return not is_worker_above(p) and _queue_designation(p)
+
+func _queue_designation(p: Vector3i) -> bool:
+ if terrain == null or designations.has(p) or designations.size() >= MAX_JOBS or _protected_terrain(p) or not respects_excavation_floor(p):
   return false
  if not terrain.furniture.has(p) and terrain.block_at(p) in [World.Block.AIR,World.Block.WATER]:
   return false
@@ -161,12 +167,9 @@ func restore_jobs(positions: Array[Vector3i]) -> void:
  assignments.clear()
  work_positions.clear()
  scan_cursor = 0
+ # Occupancy is temporary. Keep valid jobs pending until the worker moves.
  for p in positions:
-  if designate(p):
-   continue
-  # Occupancy is temporary; keep valid jobs pending until the worker moves.
-  if terrain != null and not designations.has(p) and designations.size() < MAX_JOBS and respects_excavation_floor(p) and is_worker_above(p) and not terrain.is_foundation(p) and not is_tree_above(p) and (terrain.furniture.has(p) or terrain.block_at(p) not in [World.Block.AIR,World.Block.WATER]):
-   designations[p] = 0
+  _queue_designation(p)
 
 func has_assignment(worker: int) -> bool:
  return assignments.has(worker)

@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — P0 terrain and save repair
+
+Godot 4.5.1 reproduced the wood regression on `7abcb02`. V3 added three ores and the independent atlas validation correctly reported 192 face entries. The wood regression now checks all six oak faces against tile 84. Loading a saved world also restores harvested trees and storage protection before replaying mining orders. Local terrain (11/11) and economy (8/8) suites passed. See [the checkpoint](AGENT_STATE.md) for combined gameplay validation and remaining Android acceptance.
+
 ## Independent audit — 2026-12-03 (source HEAD `ad08084`)
 
 - **Regression / blocked Android export:** [Godot validation 46894096416](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46894096416) and [Android prototype APK 46892947836](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46892947836) both FAILED on the wooden voxel atlas assertion (job logs: `FAIL: wooden voxel atlas`). Full validation passed import, mining/deadlock safety, registry, voxel data, scene/architecture/props smoke and chunk mesh steps before failing world persistence; later colony/render/asset checks were skipped. APK import passed but gameplay preflight failed; export, identity verification and APK upload skipped. Root cause not yet established. No current APK or device acceptance.

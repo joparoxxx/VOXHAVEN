@@ -20,9 +20,18 @@ func _initialize() -> void:
   printerr("FAIL: wooden voxel save roundtrip")
   failures += 1
  DirAccess.remove_absolute(path)
- if Atlas.build_lookup().size() != 174 or Atlas.tile_for_face(wood_block,Vector3.UP) != 84:
-  printerr("FAIL: wooden voxel atlas")
-  failures += 1
+ var lookup := Atlas.build_lookup()
+ var tile := Atlas.tile_rect(84)
+ var lo := tile.position
+ var hi := tile.end
+ for face in Atlas.DIRS.size():
+  var direction: Vector3 = Atlas.DIRS[face]
+  var corners := PackedVector2Array([Vector2(lo.x,hi.y),hi,Vector2(hi.x,lo.y),lo])
+  if direction.y == 0.0:
+   corners = PackedVector2Array([Vector2(lo.x,hi.y),lo,Vector2(hi.x,lo.y),hi])
+  if Atlas.tile_for_face(wood_block,direction) != 84 or lookup.get(Vector2i(wood_block,face)) != corners:
+   printerr("FAIL: wooden voxel atlas face ",direction)
+   failures += 1
  world.set_block(stand + Vector3i.DOWN,World.Block.STONE)
  world.set_block(stand,World.Block.AIR)
  world.set_block(stand + Vector3i.UP,World.Block.AIR)

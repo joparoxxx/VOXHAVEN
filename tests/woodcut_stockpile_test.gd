@@ -5,6 +5,7 @@ const Nav = preload("res://colony/navigation.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Save = preload("res://world/world_save.gd")
+const View = preload("res://world/world_view.gd")
 
 func _initialize() -> void:
 	var world := World.new(123)
@@ -85,20 +86,32 @@ func _initialize() -> void:
 			if next_tree != Vector3i.ZERO:
 				break
 	ok = ok and next_tree != Vector3i.ZERO and colony.woodcut.designate(next_tree)
+	var cut_floor := tree + Vector3i.DOWN
+	var storage_floor := starting_cell + Vector3i.DOWN
+	colony.colonists[0].position = starting_cell
+	ok = ok and colony.mining.designate(cut_floor) and colony.logistics.add_satellite(starting_cell) > 0
+	var saved_jobs := colony.mining.jobs_snapshot()
+	# Stale orders under storage or a standing tree must be rejected on load.
+	saved_jobs.append(storage_floor)
+	saved_jobs.append(next_tree + Vector3i.DOWN)
 	var path := "user://voxhaven-woodcut-stockpile-test.json"
-	ok = ok and Save.save(world,path,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot())
+	ok = ok and Save.save(world,path,saved_jobs,colony.logistics.snapshot(),colony.woodcut.snapshot())
 	var restored_world := Save.restore(path)
 	if restored_world == null:
 		push_error("Could not restore saved world")
 		quit(1)
 		return
-	var restored := Colony.new()
+	var view := View.new()
+	var restored := view.colony
 	restored.initialize(starting_cell)
 	restored.terrain = restored_world
 	restored.logistics.terrain = restored_world
 	restored.woodcut.terrain = restored_world
-	restored.logistics.restore(Save.restore_logistics(path))
-	restored.woodcut.restore(Save.restore_woodcut(path))
+	restored.mining.terrain = restored_world
+	view._restore_gathering_jobs(path)
+	if restored.mining.designations.size() != 1 or not restored.mining.designations.has(cut_floor):
+		printerr("FAIL: expected only the felled-tree mining order after reload, got ",restored.mining.designations)
+		ok = false
 	ok = ok and restored.woodcut.harvested.has(tree)
 	ok = ok and not restored.woodcut.tree_exists(tree)
 	ok = ok and restored.woodcut.designations.has(next_tree)
@@ -108,4 +121,5 @@ func _initialize() -> void:
 	if not ok:
 		print("Woodcut diagnostic: chopped=",signals," harvested=",colony.woodcut.harvested.size()," stock=",colony.logistics.inventory," drops=",colony.logistics.unhauled_units()," depot=",colony.logistics.depot," expected=",new_depot," restored_tree=",restored.woodcut.harvested.has(tree)," restored_jobs=",restored.woodcut.designations)
 	print("Woodcut, hauling, stockpile and persistence: ","PASS" if ok else "FAIL")
+	view.free()
 	quit(0 if ok else 1)
