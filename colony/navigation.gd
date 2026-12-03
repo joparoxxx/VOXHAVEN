@@ -153,14 +153,14 @@ static func passing_route(world: World, start: Vector3i, goal: Vector3i, occupie
 			if queue.size() >= 96: break
 	return empty
 
-# Hypothetical single-block placement without editing the world. Solid
-# support may include the future block; head/body space may not.
+# Hypothetical placement without editing the world. A filled cell with a
+# true value is solid support; false means blocking furniture only.
 static func _projected_standable(world: World,p: Vector3i,filled: Dictionary) -> bool:
 	if p.y <= 0 or p.y >= World.HEIGHT-1 or filled.has(p) or filled.has(p+Vector3i.UP): return false
 	if world.block_at(p) != World.Block.AIR or world.block_at(p+Vector3i.UP) != World.Block.AIR: return false
 	if world.furniture_blocks(p) or world.furniture_blocks(p+Vector3i.UP): return false
 	var floor_cell := p+Vector3i.DOWN
-	return filled.has(floor_cell) or world.block_at(floor_cell) not in [World.Block.AIR,World.Block.WATER]
+	return bool(filled.get(floor_cell,false)) or world.block_at(floor_cell) not in [World.Block.AIR,World.Block.WATER]
 
 static func _projected_step(world: World,start: Vector3i,end: Vector3i,filled: Dictionary) -> bool:
 	if not _projected_standable(world,end,filled): return false

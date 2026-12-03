@@ -393,7 +393,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 func _clear_build_site(c: Colonist, targets: Dictionary) -> bool:
 	if builder.escape_requests.has(c.id):
 		var site: Vector3i = builder.escape_requests[c.id]
-		if not builder.orders.has(site) or Nav.heuristic(c.position,site) >= 4 or c.position.y >= site.y+3:
+		if not builder.orders.has(site) or builder.paused_orders.has(site) or Nav.heuristic(c.position,site) >= 4 or c.position.y >= site.y+3:
 			builder.escape_requests.erase(c.id)
 		elif active_job_count(c.id) == 0 and c.route.is_empty():
 			var retry: Dictionary = _build_clearance_retry.get(c.id,{})

@@ -71,7 +71,8 @@ func _initialize() -> void:
 	var cancel_ok := _dependent_cancellation()
 	var conflict_ok := _mining_build_conflict()
 	var stage_ok := _layer_batch_controls()
-	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok
+	var bed_ok := _bed_exit_and_pause()
+	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok and bed_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -429,4 +430,43 @@ func _layer_batch_controls() -> bool:
 	if built.size() == 3: ok = ok and built[0].y == 50 and built[1].y == 50 and built[2].y == 51
 	ok = ok and colony.logistics.available_units(World.Block.DIRT) == 0
 	if not ok: printerr("FAIL: area-wide layer staging and saved controls: ",built)
+	return ok
+
+# Bed placement must not seal a single-width corridor or pretend the bed
+# is solid terrain that a worker can jump onto. Pause releases evacuation
+# without deleting delivered material or the actual construction order.
+func _bed_exit_and_pause() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-4,7):
+		for z in range(-5,7): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	for z in range(0,4):
+		for x in range(0,3):
+			if x in [0,2] or z == 3:
+				for y in [50,51]: world.set_block(Vector3i(x,y,z),World.Block.STONE)
+			world.set_block(Vector3i(x,52,z),World.Block.STONE)
+	var site := Vector3i(1,50,0)
+	var inside := Vector3i(1,50,2)
+	var outside := Vector3i(1,50,-1)
+	var colony := Colony.new()
+	colony.initialize(outside)
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.set_role(1,"Builder")
+	colony.set_role(2,"Hauler")
+	colony.colonists[1].position = inside
+	colony.colonists[2].health = 0.0
+	var jobs = colony.builder
+	var worker = colony.colonists[0]
+	if not jobs.designate(site,jobs.BED_JOB): return false
+	jobs.delivered_wood[site] = jobs.WOOD_COST
+	if not jobs.reserve(worker) or not worker.route.is_empty(): return false
+	if jobs.complete(worker) or not jobs.escape_requests.has(2): return false
+	if world.furniture.has(site) or not jobs.delivered_wood.has(site): return false
+	jobs.set_order_state([Vector2i(site.x,site.z)],"pause")
+	if not jobs.escape_requests.is_empty() or not jobs.orders.has(site) or not jobs.delivered_wood.has(site): return false
+	jobs.set_order_state([Vector2i(site.x,site.z)],"resume")
+	colony.colonists[1].position = Vector3i(4,50,-1)
+	if not jobs.reserve(worker) or not worker.route.is_empty(): return false
+	var ok: bool = jobs.complete(worker) and world.furniture.has(site) and not jobs.orders.has(site) and jobs.delivered_wood.is_empty()
+	if not ok: printerr("FAIL: bed closure, pause or material conservation")
 	return ok

@@ -470,6 +470,8 @@ func set_order_state(keys: Array,mode: String) -> int:
 		match mode:
 			"pause":
 				paused_orders[p] = true
+				for worker_id in escape_requests.keys():
+					if escape_requests[worker_id] == p: escape_requests.erase(worker_id)
 				if reservations.has(p): release(int(reservations[p]))
 				if logistics != null: logistics.cancel_blueprint(p)
 			"resume": paused_orders.erase(p)
@@ -524,8 +526,11 @@ func reserve(c) -> bool:
 # can still leave. Existing isolated workers are not a reason to reject
 # unrelated work. Workers may jump onto the newly placed block.
 func _would_close_exit(p: Vector3i,block: int) -> bool:
-	if block in [DOOR_JOB,BED_JOB]: return false
-	var filled := {p:true}
+	# Doors are initially open, but beds block movement without supporting
+	# a worker above them. Project both bed cells before committing materials.
+	if block == DOOR_JOB: return false
+	var filled := {}
+	for cell in job_footprint(p,block): filled[cell] = block != BED_JOB
 	var blocked := false
 	for worker in workers:
 		if worker.health <= 0.0: continue

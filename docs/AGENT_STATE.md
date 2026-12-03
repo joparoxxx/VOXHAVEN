@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — P0 construction closure and integration gate
+
+- Previous [terrain CI 47026661260](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47026661260) PASS on c0147b2. Extended projected construction clearance to both bed footprint cells; furniture blocks passage but does not provide jump support. Open doors retain existing behavior. Pausing a closing order cancels its evacuation requests while preserving delivered resources.
+- Added deterministic bed corridor, pause/resume and material conservation coverage to builder_jobs_test (already registered in terrain and full Godot). Owner explicitly requested full Godot validation before proceeding to Phase 2. Connector has no dispatch action; this batch uses a workflow-file-only push with explicit phase1-validation marker, guarded against ordinary gameplay pushes. Restore manual-only trigger after this integration run. Result pending; physical Android/APK NOT RUN.
+- Phase 1 remains open until integrated results and remaining access/traffic/placement acceptance are reconciled. Do not start Phase 2 on a failed or pending result.
+
 ## 2026-12-03 — Protected excavation clearance integration (P0-3)
 
 - Fixed the simulation-level clearance merge reintroducing saved excavation columns blocked by satellite floors, even after the dig planner excluded them. Probe only the bounded storage footprint; ignore protected stale individual designations. Neighboring legal excavation still requests clearance and the protected column resumes after empty satellite removal.
