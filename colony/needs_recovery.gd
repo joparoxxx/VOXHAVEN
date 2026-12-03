@@ -20,7 +20,10 @@ const GROUND_REST_RATE := 4.0
 const BED_REST_RATE := 8.0
 const HEALTH_RATE := 1.0
 const HEALTH_GOAL := 100.0
-const BED_ROUTE_LIMIT := 8
+const BED_SEARCH_LIMIT := 128
+const BED_MAX_DISTANCE := 12
+const BED_MISS_RETRY := 8.0
+const BED_SEARCH_SPACING := 0.5
 
 # Prefer the more urgent available need; never consume supplies on assignment.
 static func next_item(c, logistics) -> int:
@@ -55,22 +58,42 @@ static func beside_bed(world: World, p: Vector3i) -> bool:
 		if anchor != null and world.furniture[anchor]["kind"] == "bed": return true
 	return false
 
+# One local multi-goal BFS, not up to eight independent A* searches.
+# Probe only reachable stands, respecting occupied cells and legal steps.
+# A bounded miss falls back to ground rest; no distant path is mandatory.
 static func bed_route(world: World, start: Vector3i, occupied: Dictionary) -> Array[Vector3i]:
-	var candidates: Array[Vector3i] = []
-	var seen := {}
+	var empty: Array[Vector3i] = []
+	if world.furniture.is_empty() or not Nav.standable(world,start) or beside_bed(world,start): return empty
+	var nearby := false
 	for anchor in world.furniture:
-		if world.furniture[anchor]["kind"] != "bed": continue
-		for cell in world.furniture_footprint(anchor,"bed"):
-			for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
-				var p: Vector3i = cell+direction
-				if seen.has(p) or occupied.has(p) or not Nav.standable(world,p): continue
-				seen[p] = true
-				candidates.append(p)
-	candidates.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return Nav.heuristic(start,a) < Nav.heuristic(start,b))
-	for index in mini(candidates.size(),BED_ROUTE_LIMIT):
-		var route := Nav.route(world,start,candidates[index],occupied)
-		if not route.is_empty(): return route
-	return []
+		if world.furniture[anchor]["kind"] == "bed" and absi(anchor.x-start.x)+absi(anchor.y-start.y)+absi(anchor.z-start.z) <= BED_MAX_DISTANCE+2:
+			nearby = true
+			break
+	if not nearby: return empty
+	var queue: Array[Vector3i] = [start]
+	var parent := {start:start}
+	var depth := {start:0}
+	var cursor := 0
+	while cursor < queue.size():
+		var p: Vector3i = queue[cursor]
+		cursor += 1
+		if p != start and beside_bed(world,p):
+			var route: Array[Vector3i] = []
+			while p != start:
+				route.push_front(p)
+				p = parent[p]
+			return route
+		if int(depth[p]) >= BED_MAX_DISTANCE or queue.size() >= BED_SEARCH_LIMIT: continue
+		for d in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			for dy in [0,1,-1]:
+				var q: Vector3i = p+d+Vector3i.UP*dy
+				if parent.has(q) or occupied.has(q) or not Nav.can_step(world,p,q): continue
+				parent[q] = p
+				depth[q] = int(depth[p])+1
+				queue.append(q)
+				if queue.size() >= BED_SEARCH_LIMIT: break
+			if queue.size() >= BED_SEARCH_LIMIT: break
+	return empty
 
 static func nourished(c) -> bool:
 	return c.hunger < MEAL_THRESHOLD and c.thirst < DRINK_THRESHOLD

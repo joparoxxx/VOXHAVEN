@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — reported Android lag during low stamina
+
+- Owner reports low-stamina stutter. Latest successful APK visible in Actions: 46804042467 on 670104a; confirmed old bed_route uses up to eight 256-expansion A* calls every 2 simulation seconds per resting worker. Replace with one local multi-goal BFS, cap 128 discovered cells and 12 steps, one colony-wide search per 0.5 simulation seconds; failed searches wait 8 seconds while workers recover on ground. No changes to stamina gain, safe clearance, needs or existing cargo rules.
+- Added deterministic regression in already registered colonist_v2_gameplay_test: three exhausted workers with disconnected beds, bounded search count, ongoing ground rest, reachable bed and no-bed fast path. Focused colonist-v2 CI pending; Android profiler/physical reproduction NOT RUN. Latest mixed-queue rerun 47090108214 cancelled; separate full Godot 47090887068 was in progress, not initiated by this patch. No APK build.
+
+
 ## 2026-12-03 — mixed production queue regression recovery
 
 - [Economy CI 47087730242](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47087730242) FAIL 8/9; equipment_progression_test reported only mixed production fixture FAIL, fuel escrow/advanced equipment/ore generation passed. Import succeeded. Normalize finite integral JSON stock targets before integer membership checks; compare queue IDs explicitly in fixture and add per-stage ledger diagnostics to isolate any remaining failure. Exact failing assertion unavailable from original logs; focused rerun required. No full Godot/APK/device run.

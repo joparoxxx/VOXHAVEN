@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — low-stamina lag priority fix
+
+Owner reports Android stutter during low stamina. Bound bed search to a single local BFS (128 visited cells, 12 steps), globally stagger attempts, back off unreachable beds while safe ground rest continues. Added multi-worker deterministic workload regression; focused colonist-v2 CI pending. Actual Android profiling and reproduction pending.
+
 ## 2026-12-03 — Phase 2 validation recovery
 
 Mixed queue economy CI 47087730242 FAIL (8/9; equipment mixed-production fixture only). Save target normalization and fixture diagnostics added; focused rerun pending. Furnace visual CI 47088440839 PASS on 6242eb1. Do not advance Phase 3 before final economy gate.

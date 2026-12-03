@@ -7,6 +7,7 @@ const Save = preload("res://world/world_save.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
+const Needs = preload("res://colony/needs_recovery.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
 	func _init() -> void: super(42)
@@ -34,7 +35,9 @@ func _initialize() -> void:
 	print("Successful job XP, attributes and saved mastery: ", "PASS" if mastery_ok else "FAIL")
 	var maintenance_ok := _automatic_maintenance()
 	print("Material-paid automatic tool maintenance and claim safety: ", "PASS" if maintenance_ok else "FAIL")
-	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok and rescue_ok and mastery_ok and maintenance_ok else 1)
+	var rest_ok := _bounded_rest_search()
+	print("Low stamina: bounded bed searches and ground recovery: ", "PASS" if rest_ok else "FAIL")
+	quit(0 if move_ok and build_ok and delivery_ok and retry_ok and progress_ok and group_ok and return_ok and rescue_ok and mastery_ok and maintenance_ok and rest_ok else 1)
 
 func _manual_move_and_zone() -> bool:
 	var world := FlatWorld.new()
@@ -412,3 +415,50 @@ func _automatic_maintenance() -> bool:
 	colony.cancel_move(c.id)
 	colony.set_role(c.id,"Miner")
 	return c.preferred_tool == Tools.AUTO and c.effective_tool() == Tools.WOOD_PICKAXE
+
+# Three exhausted workers, nearby but disconnected beds: all keep recovering
+# rather than launching repeated full A* searches in the same fixed step.
+func _bounded_rest_search() -> bool:
+	var world := FlatWorld.new()
+	for x in range(4):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	for x in range(6,12):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	if not world.place_furniture(Vector3i(8,50,0),"bed"): return false
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.enable_recovery(true)
+	colony.clock.restore(600)
+	for i in range(3):
+		var c = colony.colonists[i]
+		colony.set_role(c.id,"Builder")
+		c.position = Vector3i(i,50,0)
+		c.stamina = 4.0
+		c.health = 80.0
+	for tick in range(32):
+		var before := colony.bed_search_count
+		colony.advance(Colony.STEP)
+		if colony.bed_search_count-before > 1: return false
+	if colony.bed_search_count != 3:
+		printerr("FAIL: rest search count=",colony.bed_search_count)
+		return false
+	for c in colony.colonists:
+		if c.stamina < 35.0 or not c.route.is_empty() or not c.resting or c.health != 80.0:
+			printerr("FAIL: ground rest ",c.position," energy=",c.stamina," health=",c.health)
+			return false
+	# A nearby reachable bed must still be selected with legal steps.
+	var bed := Vector3i(2,50,1)
+	if not world.place_furniture(bed,"bed"): return false
+	var start := Vector3i(0,50,-1)
+	var path := Needs.bed_route(world,start,{Vector3i(1,50,0):true})
+	if path.is_empty() or not Needs.beside_bed(world,path[-1]) or path.size() > Needs.BED_MAX_DISTANCE: return false
+	for step in path:
+		if not Nav.can_step(world,start,step) or step == Vector3i(1,50,0): return false
+		start = step
+	# No furniture should schedule zero bed searches.
+	world.remove_furniture(bed)
+	world.remove_furniture(Vector3i(8,50,0))
+	var searches := colony.bed_search_count
+	for tick in range(12): colony.advance(Colony.STEP)
+	return colony.bed_search_count == searches

@@ -70,6 +70,8 @@ var _idle_yields: Dictionary = {}
 var recovery_enabled := false
 var _needs_retry: Dictionary = {}
 var _rest_retry: Dictionary = {}
+var _next_bed_search := 0.0 # colony-wide staggered search budget
+var bed_search_count := 0 # diagnostic counter, not persisted
 var _maintenance_retry: Dictionary = {}
 const MAX_MOVE_GROUP := 6
 var manual_moves: Dictionary = {} # worker ID -> transient destination
@@ -125,6 +127,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	_idle_yields.clear()
 	_needs_retry.clear()
 	_rest_retry.clear()
+	_next_bed_search = 0.0
+	bed_search_count = 0
 	_maintenance_retry.clear()
 	manual_moves.clear()
 	rescue_requests.clear()
@@ -232,9 +236,14 @@ func _try_rest(c: Colonist) -> bool:
 		_rest_retry.erase(c.id)
 		_next_job_search.erase(c.id)
 		return false
-	if not bed and elapsed >= float(_rest_retry.get(c.id,0.0)):
-		_rest_retry[c.id] = elapsed+Needs.RETRY_SECONDS
+	# Spread rest planning across ticks; a failed local search should not
+	# keep interrupting safe ground recovery. A successful route retains
+	# the ordinary short retry for a temporary traffic obstruction.
+	if not bed and not terrain.furniture.is_empty() and elapsed >= _next_bed_search and elapsed >= float(_rest_retry.get(c.id,0.0)):
+		_next_bed_search = elapsed+Needs.BED_SEARCH_SPACING
+		bed_search_count += 1
 		var route := Needs.bed_route(terrain,c.position,_occupied_cells(c))
+		_rest_retry[c.id] = elapsed+(Needs.BED_MISS_RETRY if route.is_empty() else Needs.RETRY_SECONDS)
 		if not route.is_empty():
 			c.route = route
 			c.actions.clear()
