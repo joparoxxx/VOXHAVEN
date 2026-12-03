@@ -36,6 +36,9 @@ func _initialize() -> void:
 	var satellite_ok := _satellite_storage()
 	var transfer_ok := _direct_satellite_transfer()
 	var blueprint_ok := _satellite_blueprints()
+	var balance_ok := _auto_balance()
+	ok = ok and balance_ok
+	print("Automatic stockpile balancing: ","PASS" if balance_ok else "FAIL")
 	ok = ok and blueprint_ok
 	print("Satellite blueprint delivery: ","PASS" if blueprint_ok else "FAIL")
 	ok = ok and transfer_ok
@@ -382,3 +385,52 @@ func _satellite_blueprints() -> bool:
 	if stock.stored_units() != 0 or stock.satellite_stored(source) != 0 or stock.has_job(first.id): return false
 	# Escrow is refunded exactly once through the existing cancellation path.
 	return jobs.cancel(chosen) and stock.available_units(Resources.PLANKS) == 4 and not jobs.cancel(chosen)
+
+# Auto balancing is opt-in, bounded, and preserves manual routes. Project
+# source/destination claims for two Haulers and conserve cargo on save.
+func _auto_balance() -> bool:
+	var world := FlatWorld.new()
+	for x in range(16):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	var stock = colony.logistics
+	stock.terrain = world
+	var first = colony.colonists[0]
+	var second = colony.colonists[1]
+	colony.set_role(1,"Hauler")
+	colony.set_role(2,"Hauler")
+	colony.colonists[2].health = 0.0
+	first.position = Vector3i(3,50,0)
+	second.position = Vector3i(4,50,1)
+	var source: int = stock.add_satellite(Vector3i(4,50,0))
+	var target: int = stock.add_satellite(Vector3i(11,50,0))
+	if source <= 0 or target <= 0: return false
+	stock.inventory[World.Block.DIRT] = stock.DEFAULT_CAPACITY
+	stock.satellites[source]["inventory"][World.Block.STONE] = 240
+	stock.satellites[target]["inventory"][World.Block.STONE] = 120
+	if stock.reserve_balance(first): return false
+	if not stock.set_auto_balance(source,true) or not stock.set_auto_balance(target,true): return false
+	if not stock.configure_satellite(target,World.Block.GOLD,0,false): return false
+	if stock.reserve_balance(first): return false
+	if not stock.configure_satellite(target,World.Block.STONE,0,false): return false
+	if not stock.reserve_balance(first) or stock.reserve_balance(second): return false
+	if stock.incoming_units(target) != 8 or stock.satellite_stored(source) != 240: return false
+	if not stock.progress(first) or stock.satellite_stored(source) != 232: return false
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.logistics.terrain = world
+	restored.logistics.restore(stock.snapshot())
+	if not bool(restored.logistics.satellites[source]["auto_balance"]): return false
+	if restored.logistics.satellite_stored(target) != 128 or restored.logistics.supply_units(World.Block.STONE) != 360: return false
+	first.position = Vector3i(10,50,0)
+	if not stock.progress(first) or stock.satellite_stored(target) != 128: return false
+	if stock.reserve_balance(first) or stock.reserve_balance(second): return false
+	# Manual export overrides balancing and can deliberately drain further.
+	stock.inventory.clear()
+	if not stock.configure_satellite(source,0,0,true): return false
+	if stock.reserve_balance(second) or not stock.reserve_transfer(second): return false
+	stock.release(second.id,second.position)
+	return stock.supply_units(World.Block.STONE) == 360 and stock.delivery_claims.is_empty()

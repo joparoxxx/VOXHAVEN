@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 automatic stockpile balancing
+
+Direct satellite blueprint supply economy CI PASS on dbf29c2. Optional idle Hauler overflow balancing transfers from satellites at 80% projected fill to main or receiving satellites below 50%, keeping at least 75% at source. Manual exports override; old saves default disabled. Economy CI pending. Dedicated furnace and fuel next.
+
 ## 2026-12-03 — Phase 2 direct building material supply
 
 Direct stockpile exports economy CI PASS on 0d59429. Haulers may now supply wood/furniture blueprints from a receiving satellite when main-stock pickup cannot be reserved; complete recipes, source reservations and actual pickup remain required. Save recovery and cancellation preserve existing main-ledger refund semantics. Other consumers still require main stock. Economy CI pending; automatic balancing remains next.

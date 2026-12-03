@@ -951,7 +951,7 @@ func execute(c: Colonist) -> void:
 					c.activity = "Going to collect water"
 					return
 				if craft.reserve_delivery(c): return
-				if logistics.reserve_blueprint(c) or logistics.reserve_transfer(c) or logistics.reserve(c):
+				if logistics.reserve_blueprint(c) or logistics.reserve_transfer(c) or logistics.reserve(c) or logistics.reserve_balance(c):
 					return
 				if water.reserve(c,logistics):
 					c.activity = "Going to collect water"

@@ -14,6 +14,10 @@ const PRIORITY_BURST := 3
 const MAX_BLUEPRINT_BATCH := 2
 const MAX_SATELLITES := 4
 const SATELLITE_CAPACITY := 256
+# Wide gap prevents automatic transfers from bouncing between buffers.
+const BALANCE_HIGH_PERCENT := 80
+const BALANCE_KEEP_PERCENT := 75
+const BALANCE_TARGET_PERCENT := 50
 const MAX_SATELLITE_ID := 1000000
 const DEFAULT_CAPACITY := 1024
 const CAPACITY_STEP := 512
@@ -150,7 +154,7 @@ func add_satellite(p: Vector3i) -> int:
   if cell == depot or satellite_protection.has(cell) or (mining != null and mining.designations.has(cell)): return 0
  var id := next_satellite_id
  next_satellite_id += 1
- satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"export_target":0,"inventory":{}}
+ satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"export_target":0,"auto_balance":false,"inventory":{}}
  _refresh_satellite_protection()
  return id
 
@@ -176,6 +180,11 @@ func configure_satellite(id: int,filter: int,priority: int,export_enabled: bool)
 func set_export_target(id: int,target: int) -> bool:
  if not satellites.has(id) or id == target or (target != 0 and (not satellites.has(target) or bool(satellites[target]["export"]))): return false
  satellites[id]["export_target"] = target
+ return true
+
+func set_auto_balance(id: int, enabled: bool) -> bool:
+ if not satellites.has(id): return false
+ satellites[id]["auto_balance"] = enabled
  return true
 
 func expand_satellite(id: int) -> bool:
@@ -305,6 +314,59 @@ func reserve_transfer(c: Colonist) -> bool:
    c.actions.clear()
    c.activity = "Collecting satellite stock"
    return true
+ return false
+
+# Project outgoing reservations as well as incoming ones. This is advisory
+# only: actual stock is debited at pickup, and destination claims remain
+# authoritative. Blueprint claims share the same source accounting.
+func _balance_source_units(id: int) -> int:
+ var count := satellite_stored(id)
+ for item in satellites[id]["inventory"]:
+  count -= _transfer_reserved(id,int(item))
+ return maxi(0,count)
+
+func _balance_target_room(id: int) -> int:
+ var cap := capacity if id == 0 else int(satellites[id]["capacity"])
+ var used := stored_units() if id == 0 else satellite_stored(id)
+ var limit := floori(float(cap)*BALANCE_TARGET_PERCENT/100.0)
+ return maxi(0,mini(_site_free(id),limit-used-incoming_units(id)))
+
+# Optional idle work, below explicit exports, blueprint supply and normal
+# drops. Receiving sites can send overflow without turning off collection.
+# At most four sources and five destinations; route only viable candidates.
+func reserve_balance(c: Colonist) -> bool:
+ if terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
+ for raw_source in satellites:
+  var source := int(raw_source)
+  var row: Dictionary = satellites[source]
+  if not bool(row.get("auto_balance",false)) or bool(row["export"]) or not c.allows_work_at(row["position"]): continue
+  var cap := int(row["capacity"])
+  var projected := _balance_source_units(source)
+  if projected*100 < cap*BALANCE_HIGH_PERCENT: continue
+  var excess := projected-ceili(float(cap)*BALANCE_KEEP_PERCENT/100.0)
+  if excess <= 0: continue
+  var pickup := _site_route(c.position,c.id,source)
+  if pickup.is_empty(): continue
+  var path: Array = pickup["route"]
+  var stand: Vector3i = c.position if path.is_empty() else path[-1]
+  var ids := [0]
+  ids.append_array(satellites.keys())
+  for raw_target in ids:
+   var target := int(raw_target)
+   if target == source: continue
+   var room := _balance_target_room(target)
+   if room <= 0: continue
+   for item in row["inventory"]:
+    if not _site_accepts(target,int(item)): continue
+    var count := mini(mini(c.hauling_capacity(),excess),mini(room,int(row["inventory"][item])-_transfer_reserved(source,int(item))))
+    if count <= 0: continue
+    if _site_route(stand,c.id,target).is_empty(): continue
+    delivery_claims[c.id] = {"block":int(item),"count":count,"site":target}
+    transfer_sources[c.id] = source
+    c.route.assign(path)
+    c.actions.clear()
+    c.activity = "Balancing stockpiles"
+    return true
  return false
 
 func _pickup_transfer(c: Colonist) -> bool:
@@ -850,7 +912,7 @@ func snapshot() -> Dictionary:
   var items: Array = []
   for item in row["inventory"]: items.append([int(item),int(row["inventory"][item])])
   saved_stocks[id] = items
-  sites.append({"id":int(id),"position":[p.x,p.y,p.z],"capacity":int(row["capacity"]),"filter":int(row["filter"]),"priority":int(row["priority"]),"export":bool(row["export"]),"export_target":int(row.get("export_target",0)),"inventory":items})
+  sites.append({"id":int(id),"position":[p.x,p.y,p.z],"capacity":int(row["capacity"]),"filter":int(row["filter"]),"priority":int(row["priority"]),"export":bool(row["export"]),"export_target":int(row.get("export_target",0)),"auto_balance":bool(row.get("auto_balance",false)),"inventory":items})
  for worker in carried:
   var entry: Dictionary = carried[worker]
   var id := int(delivery_claims.get(worker,{}).get("site",0))
@@ -961,7 +1023,7 @@ func _restore_satellites(data: Dictionary) -> void:
   var cap = row.get("capacity",SATELLITE_CAPACITY)
   var filter = row.get("filter",0)
   var priority = row.get("priority",0)
-  satellites[id] = {"position":p,"capacity":clampi(int(cap),SATELLITE_CAPACITY,MAX_CAPACITY) if _integer(cap) else SATELLITE_CAPACITY,"filter":int(filter) if _integer(filter) and Resources.is_valid(int(filter)) else 0,"priority":clampi(int(priority),-1,1) if _integer(priority) else 0,"export":row.get("export",false) == true,"export_target":0,"inventory":items}
+  satellites[id] = {"position":p,"capacity":clampi(int(cap),SATELLITE_CAPACITY,MAX_CAPACITY) if _integer(cap) else SATELLITE_CAPACITY,"filter":int(filter) if _integer(filter) and Resources.is_valid(int(filter)) else 0,"priority":clampi(int(priority),-1,1) if _integer(priority) else 0,"export":row.get("export",false) == true,"export_target":0,"auto_balance":row.get("auto_balance",false) == true,"inventory":items}
   next_satellite_id = maxi(next_satellite_id,id+1)
  # Resolve references after every stable ID has been restored. Invalid
  # explicit routes stop exporting instead of silently choosing main.

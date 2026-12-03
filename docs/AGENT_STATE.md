@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 automatic stockpile balancing
+
+- Satellite blueprint supply [economy CI 47076985115](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47076985115) PASS on dbf29c2. Added opt-in satellite overflow balancing as idle Hauler work after ordinary collection, explicit exports and blueprint supply. At 80% source fill (minus reserved outgoing stock), reserve real transfers keeping at least 75% source stock and capping destination fill at 50%, including incoming claims. Prefer main then eligible receiving satellites. Filters, work zones, routes and bag capacity apply; explicit export overrides auto mode.
+- Optional auto_balance field defaults off in old saves; existing claims and cargo recovery unchanged. Stockpile dialog toggle; regression covers disabled mode, filter, two workers, projected destination cap, save, manual override and conservation. Focused economy CI pending; no full Godot/APK/device validation. Next: verify economy, dedicated furnace and fuel.
+
+
 ## 2026-12-03 — Phase 2 direct satellite blueprint delivery
 
 - Direct stockpile exports [economy CI 47075120405](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47075120405) PASS on 0d59429. Added main-first fallback to receiving satellites for complete Wood/Planks recipes, real pickup and delivery, bounded by existing four satellite limit and blueprint batch size. Source reservations share accounting with export transfers, release on cancel, and consume only at pickup. Existing promised pickup survives configuration changes. Building order shortage status includes eligible satellite recipes.

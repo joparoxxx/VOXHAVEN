@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Automatic stockpile balancing
+
+Enable Auto-balance overflow for a receiving satellite in Stockpile. Idle Haulers may move overflow when unreserved source stock reaches 80% capacity, retaining at least 75% and filling eligible destinations to at most 50% including pending cargo. Main is preferred, then other receiving satellites. Explicit export, blueprint supply and regular collection take precedence. Filters, reachable routes and existing cargo reservations still apply. Old saves default to off. Focused economy validation pending.
+
 ## Stockpile export destinations
 
 Open Stockpile, select a satellite, choose Export to main depot or a receiving satellite, then enable Export stored goods. Haulers physically carry goods to the chosen destination using bag capacity, destination filters and space. Exporting sites do not accept new deliveries; a removed destination disables its source route. Existing cargo keeps its promised destination. Old saves default to main exports. Wood and Planks can also supply construction blueprints directly from receiving satellites when main pickup cannot be reserved. Other consumers still use main stock. Unpicked claims reset on save; carried blueprint recipes recover to main under existing save semantics. Focused economy validation pending.

@@ -119,6 +119,7 @@ var storage_site_selector: OptionButton
 var storage_priority: OptionButton
 var storage_export: CheckButton
 var storage_export_target: OptionButton
+var storage_auto_balance: CheckButton
 var storage_remove: Button
 var storage_feedback: Label
 var storage_dialog: AcceptDialog
@@ -1184,6 +1185,11 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_export_target.custom_minimum_size.y = 48
 	body.add_child(storage_export_target)
 	storage_export_target.item_selected.connect(_set_storage_export_target)
+	storage_auto_balance = CheckButton.new()
+	storage_auto_balance.text = "Auto-balance overflow"
+	storage_auto_balance.custom_minimum_size.y = 48
+	body.add_child(storage_auto_balance)
+	storage_auto_balance.toggled.connect(_set_storage_auto_balance)
 	var add := Button.new()
 	add.text = "Add satellite stockpile"
 	add.custom_minimum_size.y = 48
@@ -1220,6 +1226,7 @@ func _refresh_storage_dialog() -> void:
 	storage_priority.visible = not main
 	storage_export.visible = not main
 	storage_export_target.visible = not main
+	storage_auto_balance.visible = not main
 	storage_remove.visible = not main
 	for item in [ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
 		storage_filter.set_item_disabled(storage_filter.get_item_index(item),not main)
@@ -1235,6 +1242,8 @@ func _refresh_storage_dialog() -> void:
 		storage_filter.select(storage_filter.get_item_index(int(row["filter"])))
 		storage_priority.select(int(row["priority"])+1)
 		storage_export.set_pressed_no_signal(bool(row["export"]))
+		storage_auto_balance.set_pressed_no_signal(bool(row.get("auto_balance",false)))
+		storage_auto_balance.disabled = bool(row["export"])
 		storage_export_target.clear()
 		storage_export_target.add_item("Export to main depot",0)
 		for id in logistics.satellites:
@@ -1279,6 +1288,11 @@ func _set_storage_export_target(index: int) -> void:
 		storage_feedback.text = "New transfers use this destination. Existing cargo keeps its destination."
 	else:
 		storage_feedback.text = "Choose a receiving stockpile."
+	_refresh_storage_dialog()
+
+func _set_storage_auto_balance(enabled: bool) -> void:
+	if colony.logistics.set_auto_balance(selected_storage_id,enabled):
+		storage_feedback.text = "Idle Haulers move overflow at 80% full to receiving sites below 50%." if enabled else "Automatic overflow balancing disabled; existing cargo continues."
 	_refresh_storage_dialog()
 
 func _remove_storage_site() -> void:
