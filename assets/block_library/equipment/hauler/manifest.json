@@ -1,0 +1,180 @@
+{
+  "assets": [
+    {
+      "id": "wood_hand_carry",
+      "tier": "wood",
+      "path": "assets/block_library/equipment/hauler/models/wood_hand_carry.glb",
+      "triangles": 48,
+      "sha256": "8e10ee13c4e13c8e93476dc93aee48d140fcf8763ac42c789c67dbc0b7e005ab",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "stone_shoulder_sack",
+      "tier": "stone",
+      "path": "assets/block_library/equipment/hauler/models/stone_shoulder_sack.glb",
+      "triangles": 48,
+      "sha256": "9ee8ca94522ce906e9aed9e9c05e40e071606a8c99f78221fa3ddbcc8f73749f",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "copper_carrier_frame",
+      "tier": "copper",
+      "path": "assets/block_library/equipment/hauler/models/copper_carrier_frame.glb",
+      "triangles": 84,
+      "sha256": "6ee8c5b1cc847a0e7bf9ed45597ef5af7b99e82ed6d9fe00b7f6c0d959a5f69b",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "iron_wheelbarrow",
+      "tier": "iron",
+      "path": "assets/block_library/equipment/hauler/models/iron_wheelbarrow.glb",
+      "triangles": 136,
+      "sha256": "bfd5b8e163c54461b0f318ac97dbd18ddc65e8b69fb3fdf1314898674390d285",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "diamond_hauler_cart",
+      "tier": "diamond",
+      "path": "assets/block_library/equipment/hauler/models/diamond_hauler_cart.glb",
+      "triangles": 164,
+      "sha256": "de41566884433f109c29f30213bf439ae28bc0e18c20bf611fe6bf04b7ec3b63",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "heavensteal_haven_sled",
+      "tier": "heavensteel",
+      "path": "assets/block_library/equipment/hauler/models/heavensteal_haven_sled.glb",
+      "triangles": 108,
+      "sha256": "baf33479b1fd900a4cd4b8c6c775da1abea545c5b5e1a24586d3d1f1ce1c6265",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_models.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_01",
+      "rank": 1,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_01.glb",
+      "triangles": 12,
+      "sha256": "58b589b55cbabd095ab13155e0a5fa830727e0c2a1ce87bb4b20f1dd55124569",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_02",
+      "rank": 2,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_02.glb",
+      "triangles": 24,
+      "sha256": "8e995ef54cf2f81cb8067a486cd622923aebf2ad530b3b00709b5a57bfadcef8",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_03",
+      "rank": 3,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_03.glb",
+      "triangles": 36,
+      "sha256": "a6d07fba8ff23b5ea601c167867fd166a7d6324b739c1205e2176a87bc762d1f",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_04",
+      "rank": 4,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_04.glb",
+      "triangles": 48,
+      "sha256": "02a291baf6b0e8d9d586fbd9ddf847092f31bc39b45b1d55933368e0c8a4f32b",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_05",
+      "rank": 5,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_05.glb",
+      "triangles": 60,
+      "sha256": "f4b9c0a407d698b73d46f075a3b17d43f845de966807de4105bdf13e623d8de1",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_06",
+      "rank": 6,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_06.glb",
+      "triangles": 72,
+      "sha256": "7b50bf895e64514c444a9f18468f185e86aaf106d4ff7423bf2fe3bf64c6e5f0",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_07",
+      "rank": 7,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_07.glb",
+      "triangles": 84,
+      "sha256": "251b1870b9f6a68a6bee9b52d84f6893e99a337d0da394569cd4ac8c19b6707e",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_08",
+      "rank": 8,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_08.glb",
+      "triangles": 96,
+      "sha256": "9f01e897566d62f849615bdb946ba98332514c7c077d02efc1723b7a2ab375af",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_09",
+      "rank": 9,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_09.glb",
+      "triangles": 108,
+      "sha256": "91700af9812dcf398d16ca6cc882c0405058c82495f3415f882bd09b30dce8ee",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    },
+    {
+      "id": "hauler_rank_10",
+      "rank": 10,
+      "path": "assets/block_library/equipment/hauler/ranks/hauler_rank_10.glb",
+      "triangles": 120,
+      "sha256": "7be608d5dd760f0ebc550c2bd40ee7f58378529b417de03657c447a3c2ef4407",
+      "author": "VOXHAVEN AI-assisted original",
+      "license": "owner review pending",
+      "source": "tools/generate_hauler_rank_badges.py",
+      "status": "prototype; not integrated"
+    }
+  ]
+}

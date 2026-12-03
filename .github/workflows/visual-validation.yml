@@ -53,6 +53,12 @@ jobs:
           set -o pipefail
           timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' visual-import.log; then exit 1; fi
+      - name: Hauler model import and wheel geometry
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/hauler_models_visual_test.gd 2>&1 | tee visual-hauler-models.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-hauler-models.log; then exit 1; fi
+          grep -Fx 'Hauler model visual import: PASS' visual-hauler-models.log
       - name: Isolated visual material and geometry suite
         run: |
           set -o pipefail

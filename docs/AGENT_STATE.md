@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Hauler visual model prototypes
+- Owner approved original six-tier Hauler visuals: hand carry, shoulder sack, carrier frame, wheelbarrow, cart and Haven Sled; six GLBs plus ten optional shared rank badges, editable deterministic generators and Blender multiview previews. One/ two wheel nodes are separate for future animation; no embedded animation. Existing CL1 baked crate retained. No gameplay, catalog, file renames or integration changed. Asset license selection pending owner review.
+- Blender reimport/geometry and local isolated Godot 4.7.2 visual import PASS. Added scoped `tests/hauler_models_visual_test.gd` to Visual validation for Godot 4.5.1; CI pending. Actual rig attachment, animated wheels, narrow paths/stairs fallback, optional glint, asset comparison, physical Android and performance NOT RUN. See assets/block_library/equipment/hauler/README.md.
+
 ## 2026-12-03 — reported Android lag during low stamina
 
 - Owner reports low-stamina stutter. Latest successful APK visible in Actions: 46804042467 on 670104a; confirmed old bed_route uses up to eight 256-expansion A* calls every 2 simulation seconds per resting worker. Replace with one local multi-goal BFS, cap 128 discovered cells and 12 steps, one colony-wide search per 0.5 simulation seconds; failed searches wait 8 seconds while workers recover on ground. No changes to stamina gain, safe clearance, needs or existing cargo rules.
