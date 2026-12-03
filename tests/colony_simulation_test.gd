@@ -659,16 +659,22 @@ func _stone_processing_test() -> bool:
 	colony.logistics.inventory[World.Block.STONE] = 3
 	colony.logistics.inventory[Resources.WOOD] = 5
 	if not colony.craft.set_station(site) or not colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
-	var ok: bool = not colony.craft.enqueue_recipe(Recipes.SAW_PLANKS)
+	var ok := true
 	for tick in range(120):
 		colony.advance(Colony.STEP)
 		if colony.craft.in_transit: break
-	ok = ok and colony.craft.in_transit and colony.logistics.inventory.get(World.Block.STONE,0) == 2
+	# Mixed recipes may queue, but the picked-up Stone must stay locked to its recipe.
+	if not colony.craft.in_transit or colony.logistics.inventory.get(World.Block.STONE,0) != 2: return false
+	if not colony.craft.enqueue_recipe(Recipes.SAW_PLANKS): return false
+	if colony.craft.recipe_id != Recipes.DRESS_STONE or colony.craft.queue_size() != 2 or colony.craft.pending.size() != 1 or colony.craft.pending[0] != Recipes.SAW_PLANKS or colony.craft.defer_next_recipe(): return false
 	var copy := Colony.new()
 	copy.initialize(Vector3i(0,50,0))
 	copy.logistics.restore(colony.logistics.snapshot())
-	copy.craft.restore(colony.craft.snapshot())
+	copy.craft.restore(JSON.parse_string(JSON.stringify(colony.craft.snapshot())))
 	ok = ok and copy.craft.recipe_id == Recipes.DRESS_STONE and copy.craft.queued == 1 and copy.logistics.inventory.get(World.Block.STONE,0) == 3 and copy.logistics.inventory.get(Resources.WOOD,0) == 5
+	if copy.craft.pending.size() != 1 or copy.craft.pending[0] != Recipes.SAW_PLANKS or copy.craft.queue_size() != 2: return false
+	# Remove only the unstarted plank batch; the active Stone delivery survives.
+	if not colony.craft.remove_next() or not colony.craft.in_transit or colony.craft.recipe_id != Recipes.DRESS_STONE or colony.craft.queue_size() != 1: return false
 	for tick in range(320):
 		colony.advance(Colony.STEP)
 		if colony.logistics.inventory.get(Resources.DRESSED_STONE,0) == 1: break
@@ -677,8 +683,9 @@ func _stone_processing_test() -> bool:
 	for tick in range(160):
 		colony.advance(Colony.STEP)
 		if colony.craft.in_transit: break
-	ok = ok and colony.craft.in_transit
+	if not colony.craft.in_transit or not colony.craft.enqueue_recipe(Recipes.SAW_PLANKS): return false
 	colony.craft.cancel()
+	ok = ok and colony.craft.queue_size() == 0 and not colony.craft.in_transit
 	ok = ok and colony.logistics.inventory.get(World.Block.STONE,0) == 2 and colony.logistics.inventory.get(Resources.WOOD,0) == 5
 	ok = ok and colony.craft.enqueue_recipe(Recipes.SAW_PLANKS) and colony.craft.recipe_id == Recipes.SAW_PLANKS
 	return ok
@@ -742,39 +749,41 @@ func _copper_processing_test() -> bool:
 	colony.logistics.inventory[World.Block.COPPER] = 14
 	colony.logistics.inventory[Resources.WOOD] = 5
 	colony.logistics.inventory[World.Block.STONE] = 3
-	if not colony.craft.set_station(site) or not colony.craft.enqueue_recipe(Recipes.SMELT_COPPER): return false
-	if colony.craft.enqueue_recipe(Recipes.DRESS_STONE): return false
+	# Metal recipes belong to the separately fueled furnace.
+	if colony.craft.enqueue_recipe(Recipes.SMELT_COPPER): return false
+	if not colony.furnace.set_station(site) or not colony.furnace.enqueue_recipe(Recipes.SMELT_COPPER): return false
+	if colony.furnace.enqueue_recipe(Recipes.DRESS_STONE): return false
 	colony.logistics.set_filter(Resources.WOOD)
 	for tick in range(20): colony.advance(Colony.STEP)
-	if colony.craft.worker_id != 0 or colony.logistics.available_units(World.Block.COPPER) != 14: return false
+	if colony.furnace.worker_id != 0 or colony.logistics.available_units(World.Block.COPPER) != 14: return false
 	colony.logistics.set_filter(0)
 	for tick in range(120):
 		colony.advance(Colony.STEP)
-		if colony.craft.in_transit: break
-	if not colony.craft.in_transit or colony.logistics.inventory.get(World.Block.COPPER,0) != 13: return false
+		if colony.furnace.in_transit: break
+	if not colony.furnace.in_transit or not colony.furnace.fuel_paid or colony.logistics.inventory.get(World.Block.COPPER,0) != 13 or colony.logistics.inventory.get(Resources.WOOD,0) != 4: return false
 	var copy := Colony.new()
 	copy.initialize(Vector3i(0,50,0))
 	copy.logistics.restore(colony.logistics.snapshot())
-	copy.craft.restore(colony.craft.snapshot())
-	if copy.craft.recipe_id != Recipes.SMELT_COPPER or copy.craft.queued != 1 or copy.logistics.inventory.get(World.Block.COPPER,0) != 14: return false
-	colony.craft.cancel()
-	if colony.logistics.inventory.get(World.Block.COPPER,0) != 14: return false
-	if not colony.craft.enqueue_recipe(Recipes.SMELT_COPPER): return false
+	copy.restore_production(JSON.parse_string(JSON.stringify(colony.production_snapshot())))
+	if copy.furnace.recipe_id != Recipes.SMELT_COPPER or copy.furnace.queued != 1 or copy.furnace.in_transit or copy.furnace.fuel_paid or copy.logistics.inventory.get(World.Block.COPPER,0) != 14 or copy.logistics.inventory.get(Resources.WOOD,0) != 5 or copy.craft.queue_size() != 0: return false
+	colony.furnace.cancel()
+	if colony.logistics.inventory.get(World.Block.COPPER,0) != 14 or colony.logistics.inventory.get(Resources.WOOD,0) != 5 or colony.furnace.fuel_paid: return false
+	if not colony.furnace.enqueue_recipe(Recipes.SMELT_COPPER): return false
 	for tick in range(320):
 		colony.advance(Colony.STEP)
 		if colony.logistics.inventory.get(Resources.COPPER_INGOT,0) == 1: break
-	if colony.craft.queued != 0 or colony.logistics.inventory.get(Resources.COPPER_INGOT,0) != 1 or colony.logistics.inventory.get(World.Block.COPPER,0) != 13: return false
+	if colony.furnace.queued != 0 or colony.logistics.inventory.get(Resources.COPPER_INGOT,0) != 1 or colony.logistics.inventory.get(World.Block.COPPER,0) != 13 or colony.logistics.inventory.get(Resources.WOOD,0) != 4: return false
 	# Begin repeat near target to test exact cap without a long fixture.
 	colony.logistics.inventory[Resources.COPPER_INGOT] = Craft.STOCK_TARGET-1
-	colony.craft.repeat = true
+	colony.furnace.toggle_repeat()
 	for tick in range(360):
 		colony.advance(Colony.STEP)
 		if colony.logistics.inventory.get(Resources.COPPER_INGOT,0) == Craft.STOCK_TARGET: break
 	for tick in range(40): colony.advance(Colony.STEP)
-	if colony.logistics.supply_units(Resources.COPPER_INGOT) != Craft.STOCK_TARGET or colony.logistics.inventory.get(World.Block.COPPER,0) != 12 or colony.craft.wants_work(): return false
-	if colony.logistics.inventory.get(Resources.WOOD,0) != 5 or colony.logistics.inventory.get(World.Block.STONE,0) != 3: return false
-	copy.craft.restore({"recipe":999,"queued":5,"transit":true})
-	return copy.craft.queued == 0 and copy.craft.recipe_id == Recipes.SAW_PLANKS and copy.logistics.inventory.get(World.Block.COPPER,0) == 14
+	if colony.logistics.supply_units(Resources.COPPER_INGOT) != Craft.STOCK_TARGET or colony.logistics.inventory.get(World.Block.COPPER,0) != 12 or colony.furnace.wants_work(): return false
+	if colony.logistics.inventory.get(Resources.WOOD,0) != 3 or colony.logistics.inventory.get(World.Block.STONE,0) != 3 or colony.craft.queue_size() != 0: return false
+	copy.furnace.restore({"recipe":999,"queued":5,"transit":true})
+	return copy.furnace.queued == 0 and copy.furnace.recipe_id == Recipes.SMELT_COPPER and copy.logistics.inventory.get(World.Block.COPPER,0) == 14 and copy.logistics.inventory.get(Resources.WOOD,0) == 5
 
 func _equipment_work_test() -> bool:
 	var world := FlatWorld.new()

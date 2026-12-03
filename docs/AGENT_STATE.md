@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — full validation regression reconciliation
+
+- Owner-started [full Godot 47100061644](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47100061644) on 8c2b4a3 FAILED only colony_simulation_test in the 22-script colony group (21/22 passed); rendering smoke skipped. Mixed production queues, furnace fuel/legacy migration, low-stamina bed search, mining, construction and hauling passed within that run. Earlier focused economy rerun was owner-cancelled.
+- Found stale integration expectations: stone fixture rejected now-valid mixed recipe enqueue, and later copper fixture still used the workshop and no fuel. Updated fixtures to assert locked active recipe, FIFO tail save/remove, typed cancellation, independent furnace routing, actual Wood fuel consumption/refund and JSON round trip; no gameplay rule changes or removed checks. Registered colony_simulation_test in focused economy (already in all and full validation). Push-triggered economy CI selected; result pending. No new full Godot, APK or device test authorized by this batch. Phase 2 integrated acceptance remains open until results are verified.
+
 ## 2026-12-03 — Hauler visual model prototypes
 - Owner approved original six-tier Hauler visuals: hand carry, shoulder sack, carrier frame, wheelbarrow, cart and Haven Sled; six GLBs plus ten optional shared rank badges, editable deterministic generators and Blender multiview previews. One/ two wheel nodes are separate for future animation; no embedded animation. Existing CL1 baked crate retained. No gameplay, catalog, file renames or integration changed. Asset license selection pending owner review.
 - Blender reimport/geometry and local isolated Godot 4.7.2 visual import PASS. Added scoped `tests/hauler_models_visual_test.gd` to Visual validation for Godot 4.5.1; visual CI PASS on 0574a7e (run 47096947146). Actual rig attachment, animated wheels, narrow paths/stairs fallback, optional glint, asset comparison, physical Android and performance NOT RUN. See assets/block_library/equipment/hauler/README.md.

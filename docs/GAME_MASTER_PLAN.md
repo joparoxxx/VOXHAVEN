@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-03 — Phase 2 full validation recovery
+
+Owner-started full Godot 47100061644 failed at colony_simulation_test; mixed production/fuel and low-stamina regressions PASS within that run. Corrected stale stone mixed-queue and copper furnace integration fixtures and included the complete colony simulation test in focused economy. Focused CI pending; do not close Phase 2 until validated. No gameplay mechanics changed. Phase 9 remains deferred.
+
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
 ## 2026-12-03 — low-stamina lag priority fix
