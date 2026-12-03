@@ -1,5 +1,9 @@
 # Voxhaven
 
+## Current milestone — Phase 3 construction
+
+Phase 2 focused economy validation passed 10/10 (run 47102162406). Phase 3 reconciles existing construction, room and settlement milestones; see [master plan](docs/GAME_MASTER_PLAN.md). Initial lifecycle slice reconciles replaced furniture footprints and typed material refunds, preserves temporarily unsupported orders, and guards overlapping restored blueprints. Full validation pending; device acceptance remains separate.
+
 **Build a world. Grow a civilization.**
 
 Voxhaven is a **work-in-progress, fully offline 3D colony simulator for Android**, developed with Godot 4 and GDScript. The goal is a seeded, Minecraft-inspired voxel world where humanoid colonists independently gather resources, build a settlement, and manage their needs.

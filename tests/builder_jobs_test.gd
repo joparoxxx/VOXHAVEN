@@ -72,7 +72,8 @@ func _initialize() -> void:
 	var conflict_ok := _mining_build_conflict()
 	var stage_ok := _layer_batch_controls()
 	var bed_ok := _bed_exit_and_pause()
-	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok and bed_ok
+	var footprint_ok := _footprint_replacement_and_restore()
+	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok and bed_ok and footprint_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -470,3 +471,53 @@ func _bed_exit_and_pause() -> bool:
 	var ok: bool = jobs.complete(worker) and world.furniture.has(site) and not jobs.orders.has(site) and jobs.delivered_wood.is_empty()
 	if not ok: printerr("FAIL: bed closure, pause or material conservation")
 	return ok
+
+# A secondary furniture cell may be replaced after material delivery.
+# Refund the typed escrow exactly once, preserve a temporarily unsupported
+# order, and never restore two blueprints with overlapping footprints.
+func _footprint_replacement_and_restore() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-3,9):
+		for z in range(-3,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(-2,50,0))
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.logistics.terrain = world
+	for worker in colony.colonists: worker.health = 0.0
+	var jobs = colony.builder
+	var stock = colony.logistics
+	var bed := Vector3i(2,50,0)
+	var other := Vector3i(5,50,0)
+	if not jobs.designate(bed,jobs.BED_JOB) or not jobs.designate(other,World.Block.OAK_PLANK): return false
+	jobs.delivered_wood[bed] = jobs.WOOD_COST
+	jobs.delivered_material[bed] = Resources.PLANKS
+	jobs.set_order_state([Vector2i(bed.x,bed.z)],"pause")
+	world.set_block(bed+Vector3i.BACK,World.Block.STONE)
+	world.set_block(other+Vector3i.DOWN,World.Block.AIR)
+	for tick in range(8): colony.advance(Colony.STEP)
+	if jobs.orders.has(bed) or not jobs.orders.has(other) or stock.inventory.get(Resources.PLANKS,0) != jobs.PLANK_COST or not jobs.delivered_wood.is_empty() or not jobs.paused_orders.is_empty():
+		printerr("FAIL: replacement reconciliation, typed refund or temporary support")
+		return false
+	jobs.reconcile_replaced_sites()
+	if stock.inventory.get(Resources.PLANKS,0) != jobs.PLANK_COST: return false
+	var saved := Colony.new()
+	saved.initialize(Vector3i(-2,50,0))
+	saved.builder.terrain = world
+	saved.logistics.terrain = world
+	var door := Vector3i(3,50,2)
+	var top := door+Vector3i.UP
+	var rows := [[bed.x,bed.y,bed.z,jobs.BED_JOB,2,0,Resources.PLANKS],
+		[door.x,door.y,door.z,jobs.DOOR_JOB,2,0],
+		[top.x,top.y,top.z,World.Block.OAK_PLANK,2,0],
+		[door.x,door.y,door.z,jobs.DOOR_JOB,2,0],
+		[other.x,other.y,other.z,World.Block.OAK_PLANK,0,0]]
+	saved.builder.restore(JSON.parse_string(JSON.stringify({"orders":rows})))
+	if saved.builder.orders.size() != 2 or not saved.builder.orders.has(door) or not saved.builder.orders.has(other) or saved.builder.orders.has(top) or saved.builder.orders.has(bed):
+		printerr("FAIL: restored footprint overlap or replaced target")
+		return false
+	if saved.logistics.inventory.get(Resources.PLANKS,0) != jobs.PLANK_COST or saved.logistics.inventory.get(Resources.WOOD,0) != jobs.WOOD_COST: return false
+	if not saved.builder.cancel(door) or saved.builder.cancel(door): return false
+	if saved.logistics.inventory.get(Resources.WOOD,0) != 2*jobs.WOOD_COST: return false
+	print("Construction footprint replacement and typed save refunds: PASS")
+	return true

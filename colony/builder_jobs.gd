@@ -103,6 +103,23 @@ func job_footprint(p: Vector3i, block: int) -> Array[Vector3i]:
 	elif block == BED_JOB: cells.append(p+Vector3i.BACK)
 	return cells
 
+# Distinguish a replaced target from temporary support or access problems.
+# Every occupied footprint cell matters, not only the anchor of a bed/door.
+func _footprint_replaced(p: Vector3i, block: int) -> bool:
+	if terrain == null: return false
+	for cell in job_footprint(p,block):
+		if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_cells.has(cell): return true
+	return false
+
+# Called at the existing one-second scaffold cadence. At most MAX_ORDERS
+# (64) footprints, with no path search. Keep blocked supports and paused
+# orders unless the target itself has been physically replaced.
+func reconcile_replaced_sites() -> void:
+	if terrain == null or logistics == null: return
+	for p in orders.keys():
+		if orders.has(p) and _footprint_replaced(p,int(orders[p])):
+			cancel(p)
+
 func _job_occupied(p: Vector3i, block: int) -> bool:
 	for cell in job_footprint(p,block):
 		if _occupied(cell): return true
@@ -554,7 +571,7 @@ func complete(c) -> bool:
 	if not orders.has(p):
 		release(c.id)
 		return false
-	var occupied_by_terrain := terrain.block_at(p) != World.Block.AIR or terrain.furniture_cells.has(p)
+	var occupied_by_terrain := _footprint_replaced(p,int(orders[p]))
 	if occupied_by_terrain:
 		# A permanently replaced target refunds its delivered materials.
 		if not cancel(p): release(c.id)
@@ -802,6 +819,7 @@ func restore(data: Dictionary) -> void:
 	reset(false)
 	var rows = data.get("orders",[])
 	if not rows is Array: return
+	var restored_footprints := {}
 	for row in rows:
 		if orders.size() >= MAX_ORDERS: break
 		if not row is Array or row.size() not in [4,5,6,7]: continue
@@ -818,8 +836,14 @@ func restore(data: Dictionary) -> void:
 		if material not in [Resources.WOOD,Resources.PLANKS] or (row.size() == 7 and (delivered != WOOD_COST or not is_wood_job(block))): continue
 		if (not is_direct_job(block) and not is_wood_job(block)) or delivered not in [0,WOOD_COST] or progress_ticks < 0 or progress_ticks > 5: continue
 		if (is_direct_job(block) and (delivered != 0 or progress_ticks != 0)) or (delivered == 0 and progress_ticks != 0): continue
-		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and terrain.block_at(p) == World.Block.AIR and not orders.has(p):
+		# A duplicate anchor is not a second independent material deposit.
+		if orders.has(p): continue
+		var overlap := false
+		for cell in job_footprint(p,block):
+			if restored_footprints.has(cell): overlap = true
+		if terrain != null and p.y > 0 and p.y < World.HEIGHT-2 and not _footprint_replaced(p,block) and not overlap:
 			orders[p] = block
+			for cell in job_footprint(p,block): restored_footprints[cell] = true
 			if delivered > 0:
 				delivered_wood[p] = delivered
 				delivered_material[p] = material

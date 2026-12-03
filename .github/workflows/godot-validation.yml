@@ -1,7 +1,12 @@
 name: Godot validation
 on:
   workflow_dispatch:
-  # Owner policy: full integration is explicit, never an automatic gameplay push.
+  # Explicit owner-requested one-shot Phase 3 validation; ordinary gameplay pushes do not qualify.
+  push:
+    branches:
+      - game/colony-foundation
+    paths:
+      - '.github/workflows/godot-validation.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -9,6 +14,7 @@ permissions:
   contents: read
 jobs:
   validate:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[phase3-full-validation]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

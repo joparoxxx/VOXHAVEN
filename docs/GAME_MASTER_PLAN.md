@@ -1,5 +1,23 @@
 # Voxhaven — Master game plan
 
+## Phase 3 — Construction & Settlement Development (2026-12-03)
+
+Owner explicitly requests Phase 3 roadmap reconciliation, implementation and full Godot validation. This execution grouping follows Phase 2's verified economy gate; historical 4B/5.2/5.5 IDs remain the canonical feature cross-references, not duplicate systems. Do not waive device/P0 acceptance. Prioritize existing construction reliability and preserve stable block IDs, 64-order cap, real material deliveries, offline simulation and existing touch rules.
+
+| ID | Scope / existing roadmap mapping | State and acceptance |
+| --- | --- | --- |
+| 3.1 | 4B-01/02/03 construction lifecycle and material conservation | Existing delivery/escrow and cancel baselines PASS; new secondary-footprint reconciliation, typed refunds and overlapping saved-order guard implemented, full validation pending. Verify temporary support retains orders and repeated cancellation cannot duplicate stock. |
+| 3.2 | 4B-02/04 and 4R multi-level construction and access | Existing layer groups, prerequisites, clearance and temporary stairs; verify stacked construction, routes, occupied corridors and cleanup. Android open. |
+| 3.3 | 5.2 building categories and blueprint management | Existing contextual placement, order pause/priority and house preview; extend coherent category selection and blueprint inspection without replacing controls. |
+| 3.4 | 4B-03 safe demolition and material recovery | Existing wood reclaim and protected mining baseline; validate furniture/structure removal, safe supports and exact salvage. |
+| 3.5 | 4B-04/5.2 furniture and functional rooms | Existing open doors, beds, 62-component house; room identification and meaningful capacity remain pending. |
+| 3.6 | 5.2 blueprint copying and material substitution | Pending; bounded preview and atomic admission, reject overlap, preserve dependencies and show true material costs. |
+| 3.7 | 5.5 housing and settlement capacity | Pending; validate capacity from actual accessible furnished housing, food/water and consent. No forced recruitment. |
+| 3.8 | Cross-phase construction stress acceptance | Pending; queue cap, competing workers, blocked routes, pause/cancel and save/load, material conservation, physical FPS/frame time/memory. |
+| 3.9 | Integrated acceptance | Full Godot on corrected Phase 3 batch explicitly authorized; record exact CI, device QA separately. Full phase remains open until all acceptance gates are met. |
+
+Current slice: 3.1 footprint replacement and refund. Check both door/bed cells at completion, reconcile physically replaced targets once per simulation second at existing scaffold cadence, preserve temporary support/path failures, reject overlapping restored footprints and preserve valid typed material escrow. No new GLBs, no new persisted IDs, no new APK. Next: verify full Godot result, then 3.2 and later open items in order. Phase 9 remains deferred.
+
 ## 2026-12-03 — Phase 2 focused economy acceptance PASS
 
 [Gameplay function tests / economy 47102162406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47102162406) on db1989b completed successfully: 10/10 scripts PASS, 0 failed; job logs independently confirm mixed production queues, furnace fuel and legacy migration, and complete colony simulation including stone/copper processing and equipment wear. The Phase 2 focused automated economy gate is cleared; this supersedes earlier pending economy notes and resolves the failing colony_simulation_test identified in full run 47100061644. Full Godot validation on the corrected revision, rendering smoke, Android APK and physical device acceptance remain NOT RUN; previous full run remains FAIL in history. Continue the next approved roadmap slice subject to remaining acceptance gates; Phase 9 stays deferred. No gameplay, asset or workflow changes in this reconciliation.

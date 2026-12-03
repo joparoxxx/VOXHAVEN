@@ -309,6 +309,7 @@ func advance(delta: float) -> void:
 		scaffold_refresh_elapsed += STEP
 		if scaffold_refresh_elapsed >= 1.0:
 			scaffold_refresh_elapsed = 0.0
+			builder.reconcile_replaced_sites()
 			builder.tick_scaffold()
 		var targets := _mining_clearance_targets()
 		mining.clearance_targets = targets

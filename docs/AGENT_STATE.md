@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 3 construction roadmap and lifecycle slice
+
+- Owner authorized Phase 3 and full Godot validation. Phase 2 economy 47102162406 PASS 10/10; requested Android QA APK 47105020474 on 2baf971 PASS (physical testing remains open).
+- Reconciled Phase 3 IDs 3.1–3.9 with existing 4B/5.2/5.5 backlog in GAME_MASTER_PLAN; no existing roadmap removed. Implemented 3.1: complete validates entire furniture footprint, existing one-second scaffold cadence reconciles replaced targets with cancellation and typed escrow refund, save restore rejects overlapping target footprints. Temporary missing support remains queued; duplicate anchor not refunded twice. Added deterministic builder_jobs_test fixture (already registered in terrain/all and full CI).
+- Owner-authorized full validation triggered on this batch using a workflow-file push plus exact commit-message guard because direct workflow dispatch is unavailable in the connector. No gameplay push trigger without explicit marker; restore manual-only after run registration. Full result pending, new APK/device NOT RUN. Phase 3 NOT COMPLETE; next verify run, then remaining access/blueprint/demolition/rooms/capacity/stress tasks.
+
 ## 2026-12-03 — Phase 2 focused economy acceptance PASS
 
 [Gameplay function tests / economy 47102162406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47102162406) on db1989b completed successfully: 10/10 scripts PASS, 0 failed; job logs independently confirm mixed production queues, furnace fuel and legacy migration, and complete colony simulation including stone/copper processing and equipment wear. The Phase 2 focused automated economy gate is cleared; this supersedes earlier pending economy notes and resolves the failing colony_simulation_test identified in full run 47100061644. Full Godot validation on the corrected revision, rendering smoke, Android APK and physical device acceptance remain NOT RUN; previous full run remains FAIL in history. Continue the next approved roadmap slice subject to remaining acceptance gates; Phase 9 stays deferred. No gameplay, asset or workflow changes in this reconciliation.
