@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Hauler bag material progression
+
+Profile → select a Hauler → Enhance bag or Upgrade material. Wood, Stone, Copper, Iron, Diamond and Heavensteel increase base trip capacity from 16 to 56; retained +0–10 rank adds 2 units each and Strength adds up to 4. Material upgrade costs 4 matching next-tier items; enhancement costs 2 current-tier items. Only unreserved main-depot stock is used, existing cargo is unchanged, and old saves retain rank. See [bag rules](docs/HAULER_BAG.md). Focused progression validation pending.
+
 ## Primary tool enhancement
 Profile → Enhance upgrades the current material tool from +0 to +10 using unreserved matching materials. The cost grows from 1 to 4 units per rank; each rank shortens nominal work time by 2.5%, up to 25%. Requires an idle living worker and usable tool. No free repair; paid rank is lost on break or material change, retained for same-material exchange. Wood rank follows its existing shared starter pool and survives repair. Rank and next cost are shown and saved; existing saves default to +0. External glint rendering is not included. [Focused gameplay CI passed on `ad08084`](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46890674384).
 

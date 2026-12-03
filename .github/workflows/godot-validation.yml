@@ -1,11 +1,7 @@
 name: Godot validation
 on:
   workflow_dispatch:
-  # Owner authorized this integration batch; only an explicit marker on a
-  # workflow-file change can trigger it, not ordinary gameplay pushes.
-  push:
-    branches: [game/colony-foundation]
-    paths: ['.github/workflows/godot-validation.yml']
+  # Owner policy: full integration is explicit, never an automatic gameplay push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -13,7 +9,6 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phase1-validation]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

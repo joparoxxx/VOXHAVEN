@@ -164,6 +164,16 @@ func _run() -> void:
 	worker.paid_remaining = 1
 	worker.wear_tool()
 	ok = ok and worker.tool_id == Tools.WOOD_MALLET and worker.paid_remaining == 0 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
+	profile.bind_colony(colony,2)
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 4
+	profile.refresh()
+	ok = ok and profile.bag_material_button.visible and not profile.bag_material_button.disabled
+	profile.bag_material_button.pressed.emit()
+	ok = ok and colony.colonists[2].bag_tier == 1 and profile.bag_status.text.contains("Stone bag")
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 2
+	profile.refresh()
+	profile.bag_upgrade_button.pressed.emit()
+	ok = ok and colony.colonists[2].bag_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

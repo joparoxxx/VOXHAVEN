@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 bag material progression
+
+- Owner authorized Phase 2 after successful [full Godot 47028439225](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47028439225) on 20dd832. Phase 1 automated integration gate PASS; physical touch/offline/FPS and broader access stress acceptance remain open. Restored manual-only full Godot trigger.
+- Added six stable bag material tiers, 16–56 base carrying capacity, retained +0–10 rank and Strength bonus. Tier costs 4 next-tier materials; rank costs 2 current materials. No gold requirement, no downgrade, no cargo/claim mutation or new artwork. Profile and optional v1 bag_tier persistence integrated; old saves retain Wood rank.
+- Extended hauling and profile regression tests, selected focused progression CI; results pending. Full Godot for this new batch, APK, visual and Android NOT RUN. Next: verify progression, then collection priority and satellite-to-satellite hauling.
+
 ## 2026-12-03 — P0 construction closure and integration gate
 
 - Previous [terrain CI 47026661260](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47026661260) PASS on c0147b2. Extended projected construction clearance to both bed footprint cells; furniture blocks passage but does not provide jump support. Open doors retain existing behavior. Pausing a closing order cancels its evacuation requests while preserving delivered resources.

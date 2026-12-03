@@ -1,5 +1,6 @@
 extends RefCounted
 const Tools = preload("res://colony/tool_registry.gd")
+const Resources = preload("res://colony/resource_types.gd")
 const Balance = preload("res://colony/needs_balance.gd")
 ## Deterministic simulation state, independent of rendering.
 var id: int
@@ -32,7 +33,14 @@ var paid_rank := 0
 # Backpack rank is independent of the worker's primary tool and occupation.
 const BAG_BASE_CAPACITY := 16
 const BAG_MAX_RANK := 10
-const BAG_RANK_COST_WOOD := 2
+const BAG_RANK_COST_WOOD := 2 # Legacy Wood cost, retained for all materials.
+const BAG_TIER_COST := 4
+# Append only: persisted bag_tier is an index into these stable arrays.
+const BAG_LABELS := ["Wood","Stone","Copper","Iron","Diamond","Heavensteel"]
+const BAG_MATERIALS := [Resources.WOOD,Resources.DRESSED_STONE,Resources.COPPER_INGOT,Resources.IRON_INGOT,Resources.DIAMOND,Resources.HEAVENSTEEL_INGOT]
+const BAG_CAPACITIES := [16,24,32,40,48,56]
+const BAG_MAX_TIER := 5
+var bag_tier := 0
 var bag_rank := 0
 
 # Progression is enabled in playable worlds. Standalone legacy fixtures
@@ -180,8 +188,14 @@ func restore_work_settings(data: Dictionary) -> void:
 	set_work_zone(Vector2i(int(row[0]),int(row[1])),int(row[2]))
 
 
+func bag_material() -> int:
+	return int(BAG_MATERIALS[clampi(bag_tier,0,BAG_MAX_TIER)])
+
+func next_bag_material() -> int:
+	return int(BAG_MATERIALS[bag_tier+1]) if bag_tier >= 0 and bag_tier < BAG_MAX_TIER else 0
+
 func hauling_capacity() -> int:
-	return BAG_BASE_CAPACITY + 2 * bag_rank + (clampi(floori(float(attribute("Strength")-45)/5.0),0,4) if progression_enabled else 0)
+	return int(BAG_CAPACITIES[clampi(bag_tier,0,BAG_MAX_TIER)]) + 2 * bag_rank + (clampi(floori(float(attribute("Strength")-45)/5.0),0,4) if progression_enabled else 0)
 
 func effective_tool() -> int:
 	if tiered_equipment:

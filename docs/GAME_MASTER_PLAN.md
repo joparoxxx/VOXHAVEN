@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 authorized transition
+
+[Full Godot validation 47028439225](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47028439225) PASS on 20dd832. Owner authorized proceeding to storage/logistics after this integrated gate. Physical Android QA and remaining broad P0 acceptance are not waived. First Phase 2 slice: bag material tiers with retained rank, costs, carrying capacity, profile and legacy persistence. See [Hauler bags](HAULER_BAG.md). Focused progression CI pending; later logistics balancing and transfers remain open.
+
 ## 2026-12-03 — P0 terrain and save repair
 
 Godot 4.5.1 reproduced the wood regression on `7abcb02`. V3 added three ores and the independent atlas validation correctly reported 192 face entries. The wood regression now checks all six oak faces against tile 84. Loading a saved world also restores harvested trees and storage protection before replaying mining orders. Local terrain (11/11) and economy (8/8) suites passed. See [the checkpoint](AGENT_STATE.md) for combined gameplay validation and remaining Android acceptance.

@@ -31,7 +31,8 @@ func _initialize() -> void:
 	var ok: bool = found and colony.logistics.assignments.get(worker.id) == reachable
 	ok = ok and _capacity_and_filter()
 	ok = ok and _bag_upgrade()
-	ok = ok and _bag_transport()
+	var tier_ok := _bag_material_progression()
+	ok = ok and _bag_transport() and tier_ok
 	var satellite_ok := _satellite_storage()
 	print("Satellite inventory, hauling, transfer and save conservation: ","PASS" if satellite_ok else "FAIL")
 	ok = ok and satellite_ok
@@ -113,6 +114,10 @@ func _bag_transport() -> bool:
 	if not colony.logistics.progress(worker): return false
 	if int(colony.logistics.carried[worker.id]["count"]) != 16: return false
 	if int(colony.mining.drops[drop]["count"]) != 34: return false
+	# An in-flight material upgrade may increase future capacity only.
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 4
+	if not colony.upgrade_bag_material(worker.id): return false
+	if colony.logistics.incoming_units() != 16 or int(colony.logistics.carried[worker.id]["count"]) != 16: return false
 	worker.position = colony.logistics.depot
 	if not colony.logistics.progress(worker): return false
 	if int(colony.logistics.inventory.get(World.Block.STONE,0)) != 16: return false
@@ -177,3 +182,41 @@ func _satellite_storage() -> bool:
 	ok = ok and stock.satellites.is_empty() and stock.available_units(World.Block.STONE) == 9
 	if not ok: printerr("FAIL: satellite conservation main=",stock.inventory," satellite=",stock.satellites)
 	return ok
+
+func _bag_material_progression() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	var worker = colony.colonists[0]
+	worker.job_role = "Hauler"
+	var stock = colony.logistics
+	stock.inventory[Resources.WOOD] = 2
+	if not colony.upgrade_hauling_bag(worker.id): return false
+	if worker.bag_rank != 1 or worker.hauling_capacity() != 18: return false
+	var materials := [Resources.DRESSED_STONE,Resources.COPPER_INGOT,Resources.IRON_INGOT,Resources.DIAMOND,Resources.HEAVENSTEEL_INGOT]
+	for i in range(materials.size()):
+		var item: int = materials[i]
+		stock.inventory[item] = 4
+		if not stock.reserve_stock(99,item,1): return false
+		if colony.upgrade_bag_material(worker.id): return false
+		stock.release_stock(99)
+		if not colony.upgrade_bag_material(worker.id): return false
+		if worker.bag_tier != i+1 or worker.bag_rank != 1 or worker.hauling_capacity() != 26+8*i: return false
+		if stock.available_units(item) != 0: return false
+	if colony.upgrade_bag_material(worker.id): return false
+	stock.inventory[Resources.HEAVENSTEEL_INGOT] = 2
+	if not colony.upgrade_hauling_bag(worker.id) or worker.hauling_capacity() != 60: return false
+	var saved = JSON.parse_string(JSON.stringify(colony.worker_equipment()))
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.restore_worker_equipment(saved)
+	if restored.colonists[0].bag_tier != 5 or restored.colonists[0].bag_rank != 2: return false
+	restored.restore_worker_equipment({"1":{"bag_rank":7}})
+	if restored.colonists[0].bag_tier != 0 or restored.colonists[0].hauling_capacity() != 30: return false
+	restored.restore_worker_equipment({"1":{"bag_tier":999,"bag_rank":2}})
+	if restored.colonists[0].bag_tier != 0: return false
+	worker.job_role = "Builder"
+	stock.inventory[Resources.HEAVENSTEEL_INGOT] = 2
+	if colony.upgrade_hauling_bag(worker.id): return false
+	worker.job_role = "Hauler"
+	worker.health = 0.0
+	return not colony.upgrade_hauling_bag(worker.id) and stock.available_units(Resources.HEAVENSTEEL_INGOT) == 2

@@ -1313,17 +1313,34 @@ func restore_worker_tools(saved: Dictionary) -> void:
 		else:
 			_change_tool(c.id,Tools.AUTO,true)
 
+# Monotonic capacity upgrades never change an existing cargo or incoming claim.
+# Both transactions use unreserved main-depot stock and preserve earned ranks.
+func bag_upgrade_issue(c: Colonist, material_tier: bool = false) -> String:
+	if c.job_role != "Hauler" or c.health <= 0.0: return "Requires a living Hauler"
+	var item := c.next_bag_material() if material_tier else c.bag_material()
+	if material_tier and item == 0: return "Maximum material tier"
+	if not material_tier and c.bag_rank >= Colonist.BAG_MAX_RANK: return "Maximum enhancement"
+	var cost := Colonist.BAG_TIER_COST if material_tier else Colonist.BAG_RANK_COST_WOOD
+	if logistics.available_units(item) < cost: return "Insufficient available materials"
+	return ""
+
 func upgrade_hauling_bag(id: int) -> bool:
+	return _purchase_bag_upgrade(id,false)
+
+func upgrade_bag_material(id: int) -> bool:
+	return _purchase_bag_upgrade(id,true)
+
+func _purchase_bag_upgrade(id: int, material_tier: bool) -> bool:
 	for c in colonists:
 		if c.id != id: continue
-		if c.job_role != "Hauler" or c.health <= 0.0 or c.bag_rank >= Colonist.BAG_MAX_RANK:
-			return false
-		if logistics.available_units(Resources.WOOD) < Colonist.BAG_RANK_COST_WOOD:
-			return false
-		var remaining := int(logistics.inventory.get(Resources.WOOD,0)) - Colonist.BAG_RANK_COST_WOOD
-		if remaining == 0: logistics.inventory.erase(Resources.WOOD)
-		else: logistics.inventory[Resources.WOOD] = remaining
-		c.bag_rank += 1
+		if not bag_upgrade_issue(c,material_tier).is_empty(): return false
+		var item := c.next_bag_material() if material_tier else c.bag_material()
+		var cost := Colonist.BAG_TIER_COST if material_tier else Colonist.BAG_RANK_COST_WOOD
+		var remaining := int(logistics.inventory.get(item,0))-cost
+		if remaining == 0: logistics.inventory.erase(item)
+		else: logistics.inventory[item] = remaining
+		if material_tier: c.bag_tier += 1
+		else: c.bag_rank += 1
 		return true
 	return false
 
@@ -1423,7 +1440,7 @@ func restore_worker_settings(saved: Dictionary) -> void:
 func worker_equipment() -> Dictionary:
 	var result := {}
 	for c in colonists:
-		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank,"wood_rank":c.wood_rank,"paid_rank":c.paid_rank}
+		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank,"bag_tier":c.bag_tier,"wood_rank":c.wood_rank,"paid_rank":c.paid_rank}
 	return result
 
 func restore_worker_equipment(saved: Dictionary) -> void:
@@ -1431,7 +1448,12 @@ func restore_worker_equipment(saved: Dictionary) -> void:
 		var row = saved.get(str(c.id),{})
 		c.wood_rank = 0
 		c.paid_rank = 0
+		c.bag_tier = 0
+		c.bag_rank = 0
 		if not row is Dictionary: continue
+		var bag_tier_value = row.get("bag_tier",0)
+		if (bag_tier_value is int or bag_tier_value is float) and is_finite(float(bag_tier_value)) and float(bag_tier_value) == floor(float(bag_tier_value)) and float(bag_tier_value) >= 0.0 and float(bag_tier_value) <= Colonist.BAG_MAX_TIER:
+			c.bag_tier = int(bag_tier_value)
 		c.wood_rank = c._bounded_counter(row.get("wood_rank",0),Tools.MAX_ENHANCEMENT)
 		if Tools.material(c.tool_id) != 0:
 			c.paid_rank = c._bounded_counter(row.get("paid_rank",0),Tools.MAX_ENHANCEMENT)

@@ -38,6 +38,7 @@ var mastery_label: Label
 var attributes_label: Label
 var maintenance_toggle: CheckButton
 var bag_upgrade_button: Button
+var bag_material_button: Button
 var bag_status: Label
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
@@ -269,6 +270,11 @@ func _ready() -> void:
 	Frontier.decorate(bag_upgrade_button,"build","FrontierUtility")
 	bag_upgrade_button.pressed.connect(_upgrade_bag)
 	contents.add_child(bag_upgrade_button)
+	bag_material_button = Button.new()
+	bag_material_button.custom_minimum_size.y = 48
+	Frontier.decorate(bag_material_button,"build","FrontierUtility")
+	bag_material_button.pressed.connect(_upgrade_bag_material)
+	contents.add_child(bag_material_button)
 	refresh()
 
 func _add_need(parent: VBoxContainer, key: String) -> void:
@@ -374,6 +380,12 @@ func _upgrade_bag() -> void:
 		tool_changed.emit(selected_index)
 	refresh()
 
+func _upgrade_bag_material() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.upgrade_bag_material(colony.colonists[selected_index].id):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func _enhance_tool() -> void:
 	if colony == null or selected_index >= colony.colonists.size(): return
 	if colony.enhance_tool(colony.colonists[selected_index].id):
@@ -431,9 +443,16 @@ func refresh() -> void:
 		tool_selector.set_item_text(paid_index,Tools.label(paid_id) + (" — owned" if owned else " — %d available" % stock))
 	bag_status.visible = worker.job_role == "Hauler"
 	bag_upgrade_button.visible = bag_status.visible
-	bag_status.text = "Hauling bag +%d / +%d • %d units per drop trip" % [worker.bag_rank,Colonist.BAG_MAX_RANK,worker.hauling_capacity()]
-	bag_upgrade_button.text = "Upgrade bag (2 Wood)" if worker.bag_rank < Colonist.BAG_MAX_RANK else "Bag fully upgraded"
-	bag_upgrade_button.disabled = worker.health <= 0.0 or worker.bag_rank >= Colonist.BAG_MAX_RANK or colony.logistics.available_units(Resources.WOOD) < Colonist.BAG_RANK_COST_WOOD
+	bag_material_button.visible = bag_status.visible
+	bag_status.text = "%s bag +%d / +%d • %d units per material trip" % [Colonist.BAG_LABELS[worker.bag_tier],worker.bag_rank,Colonist.BAG_MAX_RANK,worker.hauling_capacity()]
+	bag_upgrade_button.text = "Enhance bag (%d %s)" % [Colonist.BAG_RANK_COST_WOOD,Resources.display_name(worker.bag_material())] if worker.bag_rank < Colonist.BAG_MAX_RANK else "Bag fully enhanced"
+	var rank_issue: String = colony.bag_upgrade_issue(worker)
+	bag_upgrade_button.disabled = not rank_issue.is_empty()
+	bag_upgrade_button.tooltip_text = rank_issue
+	var tier_issue: String = colony.bag_upgrade_issue(worker,true)
+	bag_material_button.disabled = not tier_issue.is_empty()
+	bag_material_button.tooltip_text = tier_issue
+	bag_material_button.text = "Upgrade to %s (%d %s)" % [Colonist.BAG_LABELS[worker.bag_tier+1],Colonist.BAG_TIER_COST,Resources.display_name(worker.next_bag_material())] if worker.bag_tier < Colonist.BAG_MAX_TIER else "Highest bag material tier"
 	var skills := PackedStringArray()
 	for skill in Colonist.SKILLS:
 		var level: int = worker.skill_level(skill)
