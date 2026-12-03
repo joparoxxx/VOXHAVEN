@@ -34,6 +34,9 @@ func _initialize() -> void:
 	var tier_ok := _bag_material_progression()
 	ok = ok and _bag_transport() and tier_ok
 	var satellite_ok := _satellite_storage()
+	var transfer_ok := _direct_satellite_transfer()
+	ok = ok and transfer_ok
+	print("Direct satellite transfers: ","PASS" if transfer_ok else "FAIL")
 	print("Satellite inventory, hauling, transfer and save conservation: ","PASS" if satellite_ok else "FAIL")
 	var priority_ok := _collection_priority()
 	ok = ok and satellite_ok and priority_ok
@@ -267,3 +270,60 @@ func _collection_priority() -> bool:
 	stock.release(worker.id,worker.position)
 	if stock.priority_streak != 0 or not stock.delivery_claims.is_empty() or not stock.reservations.is_empty(): return false
 	return stock.supply_units(World.Block.DIRT) == 2 and stock.supply_units(Resources.FOOD) == 2
+
+# Two Haulers share source stock and destination capacity without using main.
+# Unpicked reservations vanish on reload; carried goods recover exactly once.
+func _direct_satellite_transfer() -> bool:
+	var world := FlatWorld.new()
+	for x in range(16):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	var stock = colony.logistics
+	stock.terrain = world
+	var first = colony.colonists[0]
+	var second = colony.colonists[1]
+	colony.set_role(1,"Hauler")
+	colony.set_role(2,"Hauler")
+	colony.colonists[2].health = 0.0
+	first.position = Vector3i(3,50,0)
+	second.position = Vector3i(4,50,1)
+	var source: int = stock.add_satellite(Vector3i(4,50,0))
+	var target: int = stock.add_satellite(Vector3i(11,50,0))
+	if source <= 0 or target <= 0 or stock.set_export_target(source,source): return false
+	stock.satellites[source]["inventory"][World.Block.STONE] = 40
+	stock.satellites[target]["inventory"][World.Block.STONE] = 236
+	stock.inventory[World.Block.DIRT] = stock.DEFAULT_CAPACITY
+	if not stock.set_export_target(source,target) or not stock.configure_satellite(source,0,0,true): return false
+	if stock.set_export_target(target,source): return false
+	if not stock.configure_satellite(target,World.Block.GOLD,0,false): return false
+	if stock.reserve_transfer(first): return false
+	if not stock.configure_satellite(target,World.Block.STONE,0,false): return false
+	if not stock.reserve_transfer(first) or not stock.reserve_transfer(second): return false
+	if stock.incoming_units(target) != 20 or stock.incoming_units() != 0 or stock.satellite_stored(source) != 40: return false
+	if int(stock.delivery_claims[1]["count"]) != 16 or int(stock.delivery_claims[2]["count"]) != 4: return false
+	var before: Dictionary = stock.snapshot()
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.logistics.terrain = world
+	restored.logistics.restore(before)
+	if restored.logistics.satellite_stored(source) != 40 or restored.logistics.incoming_units(target) != 0: return false
+	if int(restored.logistics.satellites[source]["export_target"]) != target: return false
+	if not stock.progress(first): return false
+	var during: Dictionary = stock.snapshot()
+	restored.logistics.restore(during)
+	if restored.logistics.satellite_stored(source) != 24 or restored.logistics.satellite_stored(target) != 252 or restored.logistics.supply_units(World.Block.STONE) != 276: return false
+	stock.release(second.id,second.position)
+	second.route.clear()
+	if stock.incoming_units(target) != 16 or stock.satellite_stored(source) != 24: return false
+	# In-flight promise survives destination filter changes.
+	stock.configure_satellite(target,World.Block.GOLD,0,false)
+	first.position = Vector3i(10,50,0)
+	if not stock.progress(first) or stock.satellite_stored(target) != 252 or stock.supply_units(World.Block.STONE) != 276: return false
+	if stock.reserve_transfer(first): return false
+	# Removing an empty target disables the referring route.
+	stock.satellites[target]["inventory"].clear()
+	if not stock.remove_satellite(target): return false
+	return not bool(stock.satellites[source]["export"]) and int(stock.satellites[source]["export_target"]) == 0

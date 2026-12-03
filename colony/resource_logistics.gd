@@ -148,7 +148,7 @@ func add_satellite(p: Vector3i) -> int:
   if cell == depot or satellite_protection.has(cell) or (mining != null and mining.designations.has(cell)): return 0
  var id := next_satellite_id
  next_satellite_id += 1
- satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"inventory":{}}
+ satellites[id] = {"position":p,"capacity":SATELLITE_CAPACITY,"filter":0,"priority":0,"export":false,"export_target":0,"inventory":{}}
  _refresh_satellite_protection()
  return id
 
@@ -169,6 +169,13 @@ func configure_satellite(id: int,filter: int,priority: int,export_enabled: bool)
  satellites[id]["export"] = export_enabled
  return true
 
+# Only explicit one-way export routes. Receiving satellites cannot export
+# simultaneously, so newly reserved goods never bounce around a cycle.
+func set_export_target(id: int,target: int) -> bool:
+ if not satellites.has(id) or id == target or (target != 0 and (not satellites.has(target) or bool(satellites[target]["export"]))): return false
+ satellites[id]["export_target"] = target
+ return true
+
 func expand_satellite(id: int) -> bool:
  if not satellites.has(id) or int(satellites[id]["capacity"]) >= MAX_CAPACITY: return false
  satellites[id]["capacity"] = mini(MAX_CAPACITY,maxi(int(satellites[id]["capacity"]),satellite_stored(id)+incoming_units(id))+CAPACITY_STEP)
@@ -177,6 +184,11 @@ func expand_satellite(id: int) -> bool:
 func remove_satellite(id: int) -> bool:
  if not satellites.has(id) or satellite_stored(id) > 0 or incoming_units(id) > 0 or transfer_sources.values().has(id): return false
  satellites.erase(id)
+ # A deleted destination must not silently redirect an export to main.
+ for row in satellites.values():
+  if int(row.get("export_target",0)) == id:
+   row["export_target"] = 0
+   row["export"] = false
  _refresh_satellite_protection()
  return true
 
@@ -256,7 +268,7 @@ func _delivery_site(start: Vector3i,worker: int,item: int,count: int) -> Diction
    selected = {"site":id,"count":mini(count,_site_free(id))}
  return selected
 
-# Exports reserve source goods and main capacity, then physically fetch.
+# Exports reserve source goods and destination capacity, then physically fetch.
 # A buffer remains independently stored until the actual pickup.
 func _transfer_reserved(id: int,item: int) -> int:
  var total := 0
@@ -267,20 +279,23 @@ func _transfer_reserved(id: int,item: int) -> int:
  return total
 
 func reserve_transfer(c: Colonist) -> bool:
- if terrain == null or has_job(c.id) or free_units() <= 0 or not Nav.standable(terrain,c.position): return false
+ if terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
  for id in satellites:
   var row: Dictionary = satellites[id]
   if not bool(row["export"]) or not c.allows_work_at(row["position"]): continue
+  var destination := int(row.get("export_target",0))
+  if destination == int(id) or (destination != 0 and not satellites.has(destination)): continue
+  if _site_free(destination) <= 0: continue
   for item in row["inventory"]:
-   if not accepts(int(item)): continue
-   var count := mini(c.hauling_capacity(),mini(free_units(),int(row["inventory"][item])-_transfer_reserved(int(id),int(item))))
+   if not _site_accepts(destination,int(item)): continue
+   var count := mini(c.hauling_capacity(),mini(_site_free(destination),int(row["inventory"][item])-_transfer_reserved(int(id),int(item))))
    if count <= 0: continue
    var pickup := _site_route(c.position,c.id,int(id))
    if pickup.is_empty(): continue
    var path: Array = pickup["route"]
    var stand: Vector3i = c.position if path.is_empty() else path[-1]
-   if _site_route(stand,c.id,0).is_empty(): continue
-   delivery_claims[c.id] = {"block":int(item),"count":count,"site":0}
+   if _site_route(stand,c.id,destination).is_empty(): continue
+   delivery_claims[c.id] = {"block":int(item),"count":count,"site":destination}
    transfer_sources[c.id] = int(id)
    c.route.assign(path)
    c.actions.clear()
@@ -770,7 +785,7 @@ func snapshot() -> Dictionary:
   var items: Array = []
   for item in row["inventory"]: items.append([int(item),int(row["inventory"][item])])
   saved_stocks[id] = items
-  sites.append({"id":int(id),"position":[p.x,p.y,p.z],"capacity":int(row["capacity"]),"filter":int(row["filter"]),"priority":int(row["priority"]),"export":bool(row["export"]),"inventory":items})
+  sites.append({"id":int(id),"position":[p.x,p.y,p.z],"capacity":int(row["capacity"]),"filter":int(row["filter"]),"priority":int(row["priority"]),"export":bool(row["export"]),"export_target":int(row.get("export_target",0)),"inventory":items})
  for worker in carried:
   var entry: Dictionary = carried[worker]
   var id := int(delivery_claims.get(worker,{}).get("site",0))
@@ -880,7 +895,18 @@ func _restore_satellites(data: Dictionary) -> void:
   var cap = row.get("capacity",SATELLITE_CAPACITY)
   var filter = row.get("filter",0)
   var priority = row.get("priority",0)
-  satellites[id] = {"position":p,"capacity":clampi(int(cap),SATELLITE_CAPACITY,MAX_CAPACITY) if _integer(cap) else SATELLITE_CAPACITY,"filter":int(filter) if _integer(filter) and Resources.is_valid(int(filter)) else 0,"priority":clampi(int(priority),-1,1) if _integer(priority) else 0,"export":row.get("export",false) == true,"inventory":items}
+  satellites[id] = {"position":p,"capacity":clampi(int(cap),SATELLITE_CAPACITY,MAX_CAPACITY) if _integer(cap) else SATELLITE_CAPACITY,"filter":int(filter) if _integer(filter) and Resources.is_valid(int(filter)) else 0,"priority":clampi(int(priority),-1,1) if _integer(priority) else 0,"export":row.get("export",false) == true,"export_target":0,"inventory":items}
   next_satellite_id = maxi(next_satellite_id,id+1)
+ # Resolve references after every stable ID has been restored. Invalid
+ # explicit routes stop exporting instead of silently choosing main.
+ for row in rows:
+  if not row is Dictionary or not _integer(row.get("id",0)): continue
+  var id := int(row["id"])
+  if not satellites.has(id): continue
+  var target = row.get("export_target",0)
+  if _integer(target) and int(target) != id and (int(target) == 0 or satellites.has(int(target))):
+   satellites[id]["export_target"] = int(target)
+  else:
+   satellites[id]["export"] = false
  var next_id = data.get("next_satellite_id",1)
  if _integer(next_id): next_satellite_id = maxi(next_satellite_id,clampi(int(next_id),1,MAX_SATELLITE_ID+1))

@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 direct stockpile export routes
+
+- Collection priority economy [CI 47072675253](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47072675253) PASS on 1452d7d. Added selectable main/satellite export destination in Stockpile dialog. Real Hauler transfers reserve source quantity and destination capacity; receiving-only targets prevent autonomous cycles, filters and work zones apply. In-flight promises remain unchanged by reconfiguration. Removing empty destination disables referring exports. Save v1 optional stable export_target defaults to main for legacy saves; invalid explicit routes stop.
+- Existing hauling regression extended for two Haulers, full main, filtered destination, partial capacity, cancel, before/after pickup save, conservation and removal. Economy CI pending; full Godot/APK/physical Android NOT RUN. No new models. Next: verify economy, then direct construction delivery from satellite stock.
+
+
 ## 2026-12-03 — Phase 2 collection priority
 
 - Bag progression [focused gameplay CI 47033189470](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47033189470) PASS on 8bf47e4; full Godot baseline 20dd832 PASS remains separate.

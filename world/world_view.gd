@@ -118,6 +118,7 @@ var selected_storage_id := 0
 var storage_site_selector: OptionButton
 var storage_priority: OptionButton
 var storage_export: CheckButton
+var storage_export_target: OptionButton
 var storage_remove: Button
 var storage_feedback: Label
 var storage_dialog: AcceptDialog
@@ -1175,10 +1176,14 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	body.add_child(storage_priority)
 	storage_priority.item_selected.connect(_set_storage_priority)
 	storage_export = CheckButton.new()
-	storage_export.text = "Send stored goods to main depot"
+	storage_export.text = "Export stored goods"
 	storage_export.custom_minimum_size.y = 48
 	body.add_child(storage_export)
 	storage_export.toggled.connect(_set_storage_export)
+	storage_export_target = OptionButton.new()
+	storage_export_target.custom_minimum_size.y = 48
+	body.add_child(storage_export_target)
+	storage_export_target.item_selected.connect(_set_storage_export_target)
 	var add := Button.new()
 	add.text = "Add satellite stockpile"
 	add.custom_minimum_size.y = 48
@@ -1214,6 +1219,7 @@ func _refresh_storage_dialog() -> void:
 	var main := selected_storage_id == 0
 	storage_priority.visible = not main
 	storage_export.visible = not main
+	storage_export_target.visible = not main
 	storage_remove.visible = not main
 	for item in [ResourceTypes.FOOD,ResourceTypes.DRINKING_WATER]:
 		storage_filter.set_item_disabled(storage_filter.get_item_index(item),not main)
@@ -1224,11 +1230,18 @@ func _refresh_storage_dialog() -> void:
 	else:
 		var row: Dictionary = logistics.satellites[selected_storage_id]
 		var stored: int = logistics.satellite_stored(selected_storage_id)
-		storage_summary.text = "Satellite %d at %s\nStored: %d / %d | Incoming: %d | Free: %d\nMaterials must be hauled to main depot before use." % [selected_storage_id,str(row["position"]),stored,int(row["capacity"]),logistics.incoming_units(selected_storage_id),logistics.satellite_free(selected_storage_id)]
+		storage_summary.text = "Satellite %d at %s\nStored: %d / %d | Incoming: %d | Free: %d\nGoods can be exported to another receiving satellite or main depot. Consumers still use main stock." % [selected_storage_id,str(row["position"]),stored,int(row["capacity"]),logistics.incoming_units(selected_storage_id),logistics.satellite_free(selected_storage_id)]
 		storage_expand.disabled = int(row["capacity"]) >= logistics.MAX_CAPACITY
 		storage_filter.select(storage_filter.get_item_index(int(row["filter"])))
 		storage_priority.select(int(row["priority"])+1)
 		storage_export.set_pressed_no_signal(bool(row["export"]))
+		storage_export_target.clear()
+		storage_export_target.add_item("Export to main depot",0)
+		for id in logistics.satellites:
+			if int(id) == selected_storage_id: continue
+			storage_export_target.add_item("Export to satellite %d" % id,int(id))
+			storage_export_target.set_item_disabled(storage_export_target.item_count-1,bool(logistics.satellites[id]["export"]))
+		storage_export_target.select(storage_export_target.get_item_index(int(row.get("export_target",0))))
 		storage_remove.disabled = stored > 0 or logistics.incoming_units(selected_storage_id) > 0 or logistics.transfer_sources.values().has(selected_storage_id)
 
 func _select_storage_site(index: int) -> void:
@@ -1257,7 +1270,15 @@ func _set_storage_export(enabled: bool) -> void:
 	if not logistics.satellites.has(selected_storage_id): return
 	var row: Dictionary = logistics.satellites[selected_storage_id]
 	logistics.configure_satellite(selected_storage_id,int(row["filter"]),int(row["priority"]),enabled)
-	storage_feedback.text = "Haulers transfer stock when the main depot accepts it and has space." if enabled else "Satellite accepts new material deliveries."
+	storage_feedback.text = "Haulers transfer stock when the chosen receiving site accepts it and has space." if enabled else "Satellite accepts new material deliveries."
+	_refresh_storage_dialog()
+
+func _set_storage_export_target(index: int) -> void:
+	var target := storage_export_target.get_item_id(index)
+	if colony.logistics.set_export_target(selected_storage_id,target):
+		storage_feedback.text = "New transfers use this destination. Existing cargo keeps its destination."
+	else:
+		storage_feedback.text = "Choose a receiving stockpile."
 	_refresh_storage_dialog()
 
 func _remove_storage_site() -> void:

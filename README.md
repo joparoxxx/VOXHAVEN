@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Stockpile export destinations
+
+Open Stockpile, select a satellite, choose Export to main depot or a receiving satellite, then enable Export stored goods. Haulers physically carry goods to the chosen destination using bag capacity, destination filters and space. Exporting sites do not accept new deliveries; a removed destination disables its source route. Existing cargo keeps its promised destination. Old saves default to main exports. Consumers still use main stock. Focused economy validation pending.
+
 ## Resource collection priority
 
 Haulers select from the existing bounded rotating drop window: low food/water first, missing build materials second, nearest routine materials otherwise. Incoming deliveries to the main depot reduce shortages; satellite goods remain separate. Every fourth successful drop assignment uses queue order. New reservations check storage capacity, filters and reachable destination. Existing cargo is preserved. Focused economy validation pending.

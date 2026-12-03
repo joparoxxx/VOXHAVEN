@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 direct stockpile transfers
+
+Collection priority economy CI PASS on 1452d7d. Explicit one-way exports can now choose another receiving satellite or main, with real cargo trips, stable save references and existing source/destination reservations. Direct consumer access and automatic balancing remain pending. Focused economy CI pending.
+
 ## 2026-12-03 — Phase 2 collection priority
 
 Bag progression focused CI PASS. Drop collection now prioritizes low survival stock and missing construction materials, considers incoming main-depot claims, and reserves every fourth successful assignment for the rotating queue. Existing job routing and storage constraints remain. Focused economy validation pending; automatic direct inter-satellite transfers and consumer delivery remain future work.
