@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 focused economy acceptance PASS
+
+[Gameplay function tests / economy 47102162406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47102162406) on db1989b completed successfully: 10/10 scripts PASS, 0 failed; job logs independently confirm mixed production queues, furnace fuel and legacy migration, and complete colony simulation including stone/copper processing and equipment wear. The Phase 2 focused automated economy gate is cleared; this supersedes earlier pending economy notes and resolves the failing colony_simulation_test identified in full run 47100061644. Full Godot validation on the corrected revision, rendering smoke, Android APK and physical device acceptance remain NOT RUN; previous full run remains FAIL in history. Continue the next approved roadmap slice subject to remaining acceptance gates; Phase 9 stays deferred. No gameplay, asset or workflow changes in this reconciliation.
+
 ## 2026-12-03 — full validation regression reconciliation
 
 - Owner-started [full Godot 47100061644](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47100061644) on 8c2b4a3 FAILED only colony_simulation_test in the 22-script colony group (21/22 passed); rendering smoke skipped. Mixed production queues, furnace fuel/legacy migration, low-stamina bed search, mining, construction and hauling passed within that run. Earlier focused economy rerun was owner-cancelled.

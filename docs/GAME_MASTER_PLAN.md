@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-03 — Phase 2 focused economy acceptance PASS
+
+[Gameplay function tests / economy 47102162406](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47102162406) on db1989b completed successfully: 10/10 scripts PASS, 0 failed; job logs independently confirm mixed production queues, furnace fuel and legacy migration, and complete colony simulation including stone/copper processing and equipment wear. The Phase 2 focused automated economy gate is cleared; this supersedes earlier pending economy notes and resolves the failing colony_simulation_test identified in full run 47100061644. Full Godot validation on the corrected revision, rendering smoke, Android APK and physical device acceptance remain NOT RUN; previous full run remains FAIL in history. Continue the next approved roadmap slice subject to remaining acceptance gates; Phase 9 stays deferred. No gameplay, asset or workflow changes in this reconciliation.
+
 ## 2026-12-03 — Phase 2 full validation recovery
 
 Owner-started full Godot 47100061644 failed at colony_simulation_test; mixed production/fuel and low-stamina regressions PASS within that run. Corrected stale stone mixed-queue and copper furnace integration fixtures and included the complete colony simulation test in focused economy. Focused CI pending; do not close Phase 2 until validated. No gameplay mechanics changed. Phase 9 remains deferred.
