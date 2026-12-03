@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 mixed production queues
+
+- Furnace/fuel [economy CI 47084408417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47084408417) PASS on f3a9744. Animated furnace presentation 259dd8b retained unchanged; its separate visual CI 47086829363 was running at this checkpoint.
+- Both processors support up to 16 total explicit batches (FIFO mixed recipes), pause after committed work, defer an unstarted recipe group, remove unstarted batch, independent repeat recipe and selectable 4/8/12/24 stock target after explicit orders. Keep recipe locked throughout transport and buffered escrow; existing fuel/refund/route semantics preserved. Optional save fields validated and capped; legacy scalar counts supported. Production menu displays both queue orders and controls.
+- Extended equipment regression for FIFO, defer/remove, pause, stock targets, independent furnace escrow and malformed/legacy save. Economy CI pending. Full Godot/APK/physical Android NOT RUN. Phase 2 automated verification requires this final economy result; physical acceptance remains open.
+
+
 ## 2026-12-03 — animated furnace presentation
 - Owner approved furnace preview and asked for in-game fire animation. Reused existing BL-R7.2 stone-brick furnace mesh, shared atlas, appended hollow chimney and three bounded flame cuboids. Active fire reads actual processing, paid Wood fuel, buffered ore and worker state. Compact rear-edge display avoids changing the existing traversable station rule; no collision, gameplay, saves or GLB changes. Added furnace visual regression and 4 PNGs to Visual validation. New CI pending; Android and art review NOT RUN.
 

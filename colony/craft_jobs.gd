@@ -12,8 +12,12 @@ var furnace_mode := false
 var fuel_paid := false # one Wood travels with the ore or remains in the buffer
 var workers: Array = []
 var recipe_id := Recipes.SAW_PLANKS
-var queued := 0
+var queued := 0 # contiguous batches of current recipe
+var pending: Array[int] = [] # FIFO tail, one ID per batch
+var paused := false
 var repeat := false
+var repeat_recipe_id := 0
+var repeat_target := STOCK_TARGET
 var worker_id := 0
 var stand := Vector3i.ZERO
 var station: Variant = null # optional designated work cell
@@ -29,18 +33,98 @@ func reset() -> void:
 	recipe_id = Recipes.SMELT_COPPER if furnace_mode else Recipes.SAW_PLANKS
 	fuel_paid = false
 
-# A station never changes recipe while it owns materials or pending work.
+# Current recipe cannot change while a worker or material escrow owns it.
+func _valid_recipe(id: int) -> bool:
+	return not Recipes.recipe(id).is_empty() and Recipes.requires_furnace(id) == furnace_mode
+
+func _locked() -> bool:
+	return worker_id != 0 or buffered != 0 or in_transit or fuel_paid
+
+func queue_size() -> int:
+	return queued+pending.size()
+
+func _advance_queue() -> void:
+	if _locked() or queued > 0: return
+	if not pending.is_empty():
+		recipe_id = pending.pop_front()
+		queued = 1
+		while not pending.is_empty() and pending[0] == recipe_id:
+			pending.pop_front()
+			queued += 1
+	elif repeat:
+		if not _valid_recipe(repeat_recipe_id): repeat_recipe_id = recipe_id
+		recipe_id = repeat_recipe_id
+
 func enqueue_recipe(id: int) -> bool:
-	if Recipes.recipe(id).is_empty() or Recipes.requires_furnace(id) != furnace_mode: return false
-	if id != recipe_id:
-		if queued > 0 or repeat or worker_id != 0 or buffered != 0 or in_transit: return false
+	if not _valid_recipe(id) or queue_size() >= MAX_QUEUE: return false
+	if queued == 0 and pending.is_empty() and not _locked():
 		recipe_id = id
-	return enqueue()
+		queued = 1
+	elif queued > 0 and pending.is_empty() and id == recipe_id:
+		queued += 1
+	else:
+		pending.append(id)
+	return true
 
 func enqueue() -> bool:
-	if queued >= MAX_QUEUE: return false
-	queued += 1
+	return enqueue_recipe(recipe_id)
+
+func toggle_repeat() -> void:
+	if repeat:
+		repeat = false
+	else:
+		repeat_recipe_id = recipe_id
+		repeat = true
+
+func set_repeat_target(target: int) -> bool:
+	if target not in [4,8,12,24]: return false
+	repeat_target = target
 	return true
+
+func cycle_repeat_target() -> void:
+	var values := [4,8,12,24]
+	set_repeat_target(int(values[(values.find(repeat_target)+1)%values.size()]))
+
+# Only unstarted batches may be removed/reordered. Active/escrowed work
+# must finish or be cancelled through the existing refund transaction.
+func remove_next() -> bool:
+	if _locked():
+		if queued > 1:
+			queued -= 1
+			return true
+		if pending.is_empty(): return false
+		pending.pop_front()
+		return true
+	_advance_queue()
+	if queued == 0: return false
+	queued -= 1
+	_advance_queue()
+	return true
+
+func defer_next_recipe() -> bool:
+	if _locked() or queued <= 0 or pending.is_empty(): return false
+	for i in range(queued): pending.append(recipe_id)
+	queued = 0
+	_advance_queue()
+	return true
+
+func queue_label() -> String:
+	var entries := PackedStringArray()
+	if queued > 0: entries.append("%s ×%d" % [output_name(),queued])
+	var last := 0
+	var count := 0
+	for id in pending:
+		if count > 0 and id != last:
+			entries.append("%s ×%d" % [Resources.display_name(int(Recipes.recipe(last)["output"])),count])
+			count = 0
+		last = id
+		count += 1
+	if count > 0: entries.append("%s ×%d" % [Resources.display_name(int(Recipes.recipe(last)["output"])),count])
+	return "Empty" if entries.is_empty() else " → ".join(entries)
+
+func repeat_label() -> String:
+	var id := repeat_recipe_id if _valid_recipe(repeat_recipe_id) else recipe_id
+	return "OFF" if not repeat else "%s to %d" % [Resources.display_name(int(Recipes.recipe(id)["output"])),repeat_target]
 
 func has_assignment(id: int) -> bool:
 	return worker_id != 0 and worker_id == id
@@ -64,7 +148,11 @@ func release(id: int) -> void:
 func cancel() -> void:
 	if worker_id != 0: release(worker_id)
 	queued = 0
+	pending.clear()
+	paused = false
 	repeat = false
+	repeat_recipe_id = 0
+	repeat_target = STOCK_TARGET
 	_refund_buffer()
 
 func _refund_buffer() -> void:
@@ -96,6 +184,7 @@ func tick() -> void:
 	if station != null and not valid_station(station):
 		if worker_id != 0: release(worker_id)
 		_refund_buffer()
+	_advance_queue()
 
 func _recipe() -> Dictionary:
 	return Recipes.recipe(recipe_id)
@@ -112,9 +201,14 @@ func recipe_label() -> String:
 
 func wants_work() -> bool:
 	if logistics == null: return false
-	return queued > 0 or (repeat and logistics.supply_units(int(_recipe()["output"]))+int(_recipe()["output_count"]) <= STOCK_TARGET)
+	if _locked(): return true
+	if queued > 0 or not pending.is_empty(): return true
+	var id := repeat_recipe_id if _valid_recipe(repeat_recipe_id) else recipe_id
+	var r := Recipes.recipe(id)
+	return repeat and logistics.supply_units(int(r["output"]))+int(r["output_count"]) <= repeat_target
 
 func issue() -> String:
+	if paused and not _locked(): return "Paused — resume to start next batch"
 	if not wants_work(): return "Target reached or no orders"
 	if furnace_mode and station == null: return "Designate a furnace first"
 	if station != null and not valid_station(station): return "Production site blocked — choose another site"
@@ -128,6 +222,8 @@ func issue() -> String:
 	return "Waiting for available Builder with mallet and reachable workshop"
 
 func reserve_delivery(c) -> bool:
+	_advance_queue()
+	if paused: return false
 	if station == null or worker_id != 0 or buffered != 0 or not wants_work() or c.job_role != "Hauler" or logistics.has_job(c.id): return false
 	var r := _recipe()
 	if not c.allows_work_at(station) or not valid_station(station) or logistics._occupied(station,c.id) or not logistics.accepts(int(r["output"])): return false
@@ -181,6 +277,9 @@ func _finish_delivery(c) -> bool:
 	return true
 
 func reserve(c) -> bool:
+	_advance_queue()
+	# Paused queues finish already delivered batches, but start no new ones.
+	if paused and buffered == 0: return false
 	if worker_id != 0 or not wants_work() or logistics.terrain == null or logistics.has_job(c.id): return false
 	if furnace_mode and (station == null or not fuel_paid): return false
 	var r := _recipe()
@@ -247,10 +346,11 @@ func progress(c, seconds: float) -> bool:
 	c.award_work("Building",6)
 	c.activity = output_name() + " ready for hauling"
 	c.wear_tool()
+	_advance_queue()
 	return true
 
 func snapshot() -> Dictionary:
-	var data := {"recipe":recipe_id,"queued":queued,"repeat":repeat,"buffered":buffered,"transit":in_transit,"fuel_paid":fuel_paid}
+	var data := {"recipe":recipe_id,"queued":queued,"repeat":repeat,"buffered":buffered,"transit":in_transit,"fuel_paid":fuel_paid,"pending":pending.duplicate(),"paused":paused,"repeat_recipe":repeat_recipe_id,"repeat_target":repeat_target}
 	if station != null: data["station"] = [station.x,station.y,station.z]
 	return data
 
@@ -265,6 +365,19 @@ func restore(data: Dictionary) -> void:
 		queued = clampi(int(count),0,MAX_QUEUE)
 	var saved_repeat = data.get("repeat",false)
 	repeat = saved_repeat is bool and saved_repeat
+	var repeat_id = data.get("repeat_recipe",recipe_id)
+	if (repeat_id is int or repeat_id is float) and is_finite(float(repeat_id)) and float(repeat_id) == floor(float(repeat_id)) and float(repeat_id) >= 1.0 and float(repeat_id) <= 2147483647.0 and _valid_recipe(int(repeat_id)):
+		repeat_recipe_id = int(repeat_id)
+	else: repeat_recipe_id = recipe_id
+	var target = data.get("repeat_target",STOCK_TARGET)
+	if (target is int or target is float) and target in [4,8,12,24]: set_repeat_target(int(target))
+	paused = data.get("paused",false) == true
+	var tail = data.get("pending",[])
+	if tail is Array:
+		for value in tail:
+			if queue_size() >= MAX_QUEUE: break
+			if (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= 1.0 and float(value) <= 2147483647.0 and _valid_recipe(int(value)):
+				pending.append(int(value))
 	var coords = data.get("station",[])
 	if coords is Array and coords.size() == 3:
 		var valid := true
@@ -282,3 +395,4 @@ func restore(data: Dictionary) -> void:
 	if travelling:
 		_refund_input(1)
 		_refund_fuel()
+	_advance_queue()

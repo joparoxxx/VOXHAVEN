@@ -985,8 +985,8 @@ func _management_command(command: String) -> void:
 		"craft_site": select_action("Workshop")
 		"furnace_site": select_action("Furnace")
 		"furnace_repeat":
-			colony.furnace.repeat = not colony.furnace.repeat
-			status.text = "Furnace repeat " + ("enabled" if colony.furnace.repeat else "disabled")
+			colony.furnace.toggle_repeat()
+			status.text = "Furnace repeat: " + colony.furnace.repeat_label()
 		"furnace_cancel":
 			colony.furnace.cancel()
 			status.text = "Furnace queue cancelled; unused ore and fuel returned"
@@ -1000,10 +1000,22 @@ func _management_command(command: String) -> void:
 			elif command == "craft_diamond": recipe = Recipes.CUT_DIAMOND
 			elif command == "craft_heavensteel": recipe = Recipes.REFINE_HEAVENSTEEL
 			var processor = colony.furnace if Recipes.requires_furnace(recipe) else colony.craft
-			status.text = "Production order queued" if processor.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
+			status.text = "Production order queued" if processor.enqueue_recipe(recipe) else "Queue full (16 batches) or invalid recipe"
 		"craft_repeat":
-			colony.craft.repeat = not colony.craft.repeat
-			status.text = "%s repeat %s" % [colony.craft.output_name(),"enabled" if colony.craft.repeat else "disabled"]
+			colony.craft.toggle_repeat()
+			status.text = "Workshop repeat: " + colony.craft.repeat_label()
+		"craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target":
+			var processor = colony.furnace if command.begins_with("furnace") else colony.craft
+			if command.ends_with("_pause"):
+				processor.paused = not processor.paused
+				status.text = "Paused after committed batch" if processor.paused else "Production resumed"
+			elif command.ends_with("_defer"):
+				status.text = "Recipe moved to end of queue" if processor.defer_next_recipe() else "No unstarted recipe to defer"
+			elif command.ends_with("_remove_next"):
+				status.text = "Unstarted batch removed" if processor.remove_next() else "No unstarted batch to remove"
+			else:
+				processor.cycle_repeat_target()
+				status.text = "Repeat stock target: %d" % processor.repeat_target
 		"craft_cancel":
 			colony.craft.cancel()
 			status.text = "Craft queue cancelled; inputs released"
@@ -1084,8 +1096,10 @@ func _refresh_management() -> void:
 			var recipe := Recipes.recipe(colony.craft.recipe_id)
 			var input := int(recipe["input"])
 			var output := int(recipe["output"])
-			result = "%s | Builder with mallet\n%s\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable %s: %d | Stored %s: %d | Total output: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered %s: %d" % [str(colony.craft.station),colony.craft.input_name(),colony.craft.buffered],colony.craft.recipe_label(),colony.craft.queued,"ON" if colony.craft.repeat else "OFF",colony.craft.input_name(),logistics.available_units(input),colony.craft.output_name(),int(logistics.inventory.get(output,0)),logistics.supply_units(output),colony.craft.issue()]
-			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queued,"ON" if colony.furnace.repeat else "OFF",colony.furnace.issue()]
+			result = "%s | Builder with mallet\n%s\nQueued batches: %d / 16 | Repeat: %s\nAvailable %s: %d | Stored %s: %d | Total output: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered %s: %d" % [str(colony.craft.station),colony.craft.input_name(),colony.craft.buffered],colony.craft.recipe_label(),colony.craft.queue_size(),colony.craft.repeat_label(),colony.craft.input_name(),logistics.available_units(input),colony.craft.output_name(),int(logistics.inventory.get(output,0)),logistics.supply_units(output),colony.craft.issue()]
+			result += "\nQueue: " + colony.craft.queue_label() + (" | PAUSED" if colony.craft.paused else "")
+			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queue_size(),colony.furnace.repeat_label(),colony.furnace.issue()]
+			result += "\nQueue: " + colony.furnace.queue_label() + (" | PAUSED" if colony.furnace.paused else "")
 		"Construction":
 			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks.\nDressed Stone: %d | 1 per Stone block." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS),logistics.available_units(ResourceTypes.DRESSED_STONE)]
 		"Zones":

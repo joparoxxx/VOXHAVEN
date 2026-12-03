@@ -16,11 +16,13 @@ func _initialize() -> void:
 	var generation := _world_versions()
 	var enhancement := _enhancement()
 	var fuel := _furnace_escrow()
+	var queues := _mixed_production()
+	print("Mixed production queue, pause, targets and persistence: ","PASS" if queues else "FAIL")
 	print("Furnace fuel escrow and legacy migration: ","PASS" if fuel else "FAIL")
 	print("Tool enhancement transactions, timing and persistence: ","PASS" if enhancement else "FAIL")
 	print("Advanced equipment transactions and recipes: ","PASS" if equipment else "FAIL")
 	print("Versioned ore generation and persistence: ","PASS" if generation else "FAIL")
-	quit(0 if equipment and generation and enhancement and fuel else 1)
+	quit(0 if equipment and generation and enhancement and fuel and queues else 1)
 
 func _tools_and_recipes() -> bool:
 	var world := FlatWorld.new()
@@ -207,3 +209,67 @@ func _furnace_escrow() -> bool:
 	stock.inventory.clear()
 	colony.restore_production({"recipe":Recipes.SMELT_IRON,"queued":2,"station":[4,50,0],"buffered":1})
 	return colony.furnace.queued == 2 and colony.furnace.buffered == 0 and stock.available_units(World.Block.IRON_ORE) == 1 and stock.available_units(Resources.WOOD) == 0 and colony.craft.queued == 0
+
+func _mixed_production() -> bool:
+	var world := FlatWorld.new()
+	for x in range(9):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.logistics.terrain = world
+	colony.mining.terrain = world
+	var stock = colony.logistics
+	var workshop = colony.craft
+	var furnace = colony.furnace
+	var c = colony.colonists[0]
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	if not workshop.enqueue_recipe(Recipes.SAW_PLANKS) or not workshop.enqueue_recipe(Recipes.DRESS_STONE) or not workshop.enqueue_recipe(Recipes.SAW_PLANKS): return false
+	if workshop.queue_size() != 3 or workshop.pending != [Recipes.DRESS_STONE,Recipes.SAW_PLANKS]: return false
+	if not workshop.defer_next_recipe() or workshop.recipe_id != Recipes.DRESS_STONE: return false
+	if not workshop.remove_next() or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.queued != 2: return false
+	workshop.toggle_repeat()
+	if not workshop.set_repeat_target(4) or workshop.set_repeat_target(7): return false
+	if not workshop.enqueue_recipe(Recipes.DRESS_STONE): return false
+	workshop.paused = true
+	stock.inventory[Resources.WOOD] = 2
+	stock.inventory[World.Block.STONE] = 1
+	if workshop.reserve(c): return false
+	var saved := colony.production_snapshot()
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.restore_production(JSON.parse_string(JSON.stringify(saved)))
+	if copy.craft.queue_size() != 3 or not copy.craft.paused or copy.craft.repeat_target != 4 or copy.craft.repeat_recipe_id != Recipes.SAW_PLANKS: return false
+	workshop.paused = false
+	for i in range(3):
+		c.position = stock.depot
+		c.route.clear()
+		if not workshop.reserve(c) or workshop.defer_next_recipe(): return false
+		if not c.route.is_empty(): c.position = c.route[-1]
+		c.route.clear()
+		for tick in range(60):
+			if not workshop.has_assignment(c.id): break
+			workshop.progress(c,Colony.STEP)
+		if workshop.has_assignment(c.id): return false
+	if workshop.queue_size() != 0 or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.wants_work(): return false
+	if stock.supply_units(Resources.PLANKS) != 4 or stock.supply_units(Resources.DRESSED_STONE) != 1: return false
+	# Independent metal queue and immutable escrow recipe.
+	if not furnace.set_station(Vector3i(4,50,0)) or not furnace.enqueue_recipe(Recipes.SMELT_IRON) or not furnace.enqueue_recipe(Recipes.SMELT_GOLD): return false
+	var h = colony.colonists[1]
+	h.health = 100.0
+	h.job_role = "Hauler"
+	h.position = Vector3i(0,50,1)
+	stock.inventory[World.Block.IRON_ORE] = 1
+	stock.inventory[Resources.WOOD] = 1
+	if not furnace.reserve_delivery(h): return false
+	if not h.route.is_empty(): h.position = h.route[-1]
+	h.route.clear()
+	if not furnace.progress(h,Colony.STEP) or not furnace.fuel_paid: return false
+	if furnace.defer_next_recipe() or furnace.recipe_id != Recipes.SMELT_IRON: return false
+	if not furnace.remove_next() or furnace.queue_size() != 1 or not furnace.fuel_paid: return false
+	furnace.cancel()
+	if stock.available_units(World.Block.IRON_ORE) != 1 or stock.available_units(Resources.WOOD) != 1: return false
+	# Old scalar counts survive; malformed/mismatched tail entries are ignored.
+	copy.craft.restore({"recipe":Recipes.DRESS_STONE,"queued":15,"pending":[Recipes.SMELT_IRON,"bad",Recipes.SAW_PLANKS,Recipes.CUT_DIAMOND]})
+	return copy.craft.queue_size() == 16 and copy.craft.pending == [Recipes.SAW_PLANKS] and not copy.craft.enqueue_recipe(Recipes.DRESS_STONE)

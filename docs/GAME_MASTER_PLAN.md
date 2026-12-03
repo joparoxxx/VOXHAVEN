@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 mixed production queues
+
+Furnace/fuel economy CI PASS on f3a9744. Both stations now queue mixed recipe batches (16 per station), support pause after committed work, defer/remove unstarted orders and repeat a selected recipe to 4/8/12/24 stock. Active ore/fuel stays locked; existing animated furnace preserved. Economy CI pending for final Phase 2 slice. Physical Android acceptance remains open.
+
 ## 2026-12-03 — Phase 2 furnace and fuel
 
 Automatic balancing economy CI PASS on 4806107. Separate furnace station and queue for copper, iron, gold and Heavensteel; one Wood fuel per ore, real delivery, escrow and output hauling. Workshop retains planks, dressed stone and diamond cutting. Optional nested save state and legacy queue migration. Focused economy CI pending. Advanced production queues remain next.

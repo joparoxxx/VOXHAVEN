@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Advanced production queues
+
+Production orders append mixed recipes to independent 16-batch Workshop and Furnace queues. Explicit orders run FIFO; defer moves unstarted recipe group to end, remove deletes one unstarted batch, pause finishes committed work before holding new starts. Repeat maintains the recipe selected when enabled after explicit batches, with selectable 4/8/12/24 output target (including drops and cargo). Active materials/fuel cannot be reinterpreted by queue edits. Save/load supports old scalar queues and optional mixed tails. Existing animated furnace presentation is retained. Focused economy validation pending.
+
 ## Furnace and fuel
 
 Production → Designate furnace on clear reachable ground. Queue copper, iron, gold or Heavensteel smelting; each batch uses one ore and one Wood fuel. A Hauler delivers both inputs, a Builder processes, and the output is hauled normally. Workshop has an independent queue for planks, dressed stone and diamond cutting. Unused input and fuel return on cancel; legacy metal queues migrate to furnace. Separate repeat/cancel controls. Furnace uses the existing stone-brick library mesh with procedural chimney and animated hearth fire while processing paid ore/fuel. Compact visual display preserves the existing work stand. High/Custom shadows permits a small shadowless glow. Visual validation pending; no new GLB.
