@@ -68,7 +68,19 @@ func stair_issue(plan: Dictionary) -> String:
   var floor_cell := Vector3i(key.x,int(treads[key])-1,key.y)
   if mining.is_tree_above(floor_cell): return "Cut trees on the stair path first"
   if terrain.furniture_support(floor_cell): return "Furniture on stair path"
+  if bounds.has(key):
+   var limits: Dictionary = bounds[key]
+   if _cuts_stockpile(key,int(limits["bottom"]),int(limits["top"])):
+    return "Stair would remove a stockpile floor at " + str(key)
  return ""
+
+func _cuts_stockpile(key: Vector2i, bottom: int, top: int) -> bool:
+ if mining.storage_protection.is_empty(): return false
+ for y in range(bottom,top+1):
+  var cell := Vector3i(key.x,y,key.y)
+  if mining.storage_protection.has(cell) and terrain.block_at(cell) not in [World.Block.AIR,World.Block.WATER]:
+   return true
+ return false
 
 func request_stairs(plan: Dictionary) -> int:
  if not stair_issue(plan).is_empty(): return 0
@@ -96,7 +108,7 @@ func request_bounds(bounds: Dictionary, revise_depth: bool = false) -> int:
   var stage := int(limits.get("stage",-1))
   if top < 1 or top >= World.HEIGHT-1 or bottom < 1 or bottom > top or top-bottom+1 > MAX_DEPTH: continue
   var point := Vector3i(key.x,top,key.y)
-  if mining.is_tree_above(point): continue
+  if mining.is_tree_above(point) or _cuts_stockpile(key,bottom,top): continue
   var valid := true
   var solid := false
   for y in range(bottom,top+1):
@@ -194,7 +206,7 @@ func schedule(rotate_pending: bool = false) -> void:
    var group := int(sequences[key]["group"])
    var stage := int(sequences[key]["stage"])
    sequence_heads[group] = mini(int(sequence_heads.get(group,stage)),stage)
-  elif not paused_columns.has(key):
+  elif not paused_columns.has(key) and not mining.storage_protection.has(next):
    highest_remaining = maxi(highest_remaining,next.y)
   pending.append({"key":key,"next":next})
  for entry in pending:
@@ -258,7 +270,7 @@ func schedule(rotate_pending: bool = false) -> void:
    queued.emit(next)
 
 func _eligible(key: Vector2i,target: Vector3i,highest: int,heads: Dictionary) -> bool:
- if paused_columns.has(key): return false
+ if paused_columns.has(key) or mining.storage_protection.has(target): return false
  if not sequences.has(key): return target.y == highest
  var group := int(sequences[key]["group"])
  return int(sequences[key]["stage"]) == int(heads.get(group,-1))
@@ -327,6 +339,7 @@ func column_status(key: Vector2i) -> String:
    if other != key and columns.has(other) and int(sequences[other]["group"]) == int(seq["group"]) and int(sequences[other]["stage"]) < int(seq["stage"]):
     return "Waiting for earlier tunnel stage"
  if active.has(key) and int(mining.designations.get(active[key],0)) > 0: return "Worker assigned"
+ if mining.storage_protection.has(p): return "Blocked by stockpile: remove the storage site or cancel this excavation"
  if mining.is_protected(p): return "Waiting for safe clearance or protected block"
  if not clearance_targets.has(key): return "Waiting for upper excavation layer"
  if active.has(key): return "Ready: waiting for eligible worker or route"

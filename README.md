@@ -20,7 +20,7 @@ Builders can plan one bounded temporary Dirt staircase when an otherwise support
 
 ## Mine stairs and ramps
 
-Select the entrance first and a farther end point second, choose Mine Area → Mine stairs (tunnel) or Mine ramp (tunnel), set depth and confirm. Stairs descend one block per cell; ramps one per two cells. Extra cells form a level passage. The excavation preserves the roof and floor and clears two-block body space plus jump headroom where required. Too-short lines, water, missing floors, protected trees/furniture and existing plans are rejected. Work progresses entrance-first; cancelling an unfinished tread also cancels its dependent suffix. Focused terrain regression pending.
+Select the entrance first and a farther end point second, choose Mine Area → Mine stairs (tunnel) or Mine ramp (tunnel), set depth and confirm. Stairs descend one block per cell; ramps one per two cells. Extra cells form a level passage. The excavation preserves the roof and floor and clears two-block body space plus jump headroom where required. Too-short lines, water, missing floors, protected trees/furniture, satellite stockpile floors and existing plans are rejected. Ordinary area mining skips columns that would remove a satellite stockpile floor. Work progresses entrance-first; cancelling an unfinished tread also cancels its dependent suffix. Focused terrain regression pending.
 
 ## Short rescue access
 

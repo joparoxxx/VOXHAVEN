@@ -141,6 +141,7 @@ func _initialize() -> void:
  var sequence_ok := _check_tunnel_controls()
  var stair_ok := _check_real_stairs()
  var stair_guard_ok := _check_stair_guards()
+ var storage_ok := _check_stockpile_excavation()
  var world := World.new(912)
  for x in range(1,5):
   for z in range(1,5):
@@ -213,11 +214,42 @@ func _initialize() -> void:
  var removed := another.dig.cancel_area(Vector3i(2,49,2),Vector3i(3,49,3))
  ok = ok and removed == 4 and another.dig.columns.is_empty()
  DirAccess.remove_absolute(path)
- ok = ok and deep_ok and actual_deep_ok and fair_ok and sequence_ok and stair_ok and stair_guard_ok
+ ok = ok and deep_ok and actual_deep_ok and fair_ok and sequence_ok and stair_ok and stair_guard_ok and storage_ok
  if not ok:
   print("Dig diagnostic: columns=",colony.dig.columns," jobs=",colony.mining.designations," restored=",another.dig.columns," removed=",removed)
  print("Area selection excavation depth and persistence: ","PASS" if ok else "FAIL")
  quit(0 if ok else 1)
+
+func _check_stockpile_excavation() -> bool:
+ var world := FlatWorld.new(42)
+ for x in range(5):
+  for y in range(44,50): world.set_block(Vector3i(x,y,0),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(-1,50,0))
+ colony.mining.terrain = world
+ colony.dig.terrain = world
+ colony.logistics.terrain = world
+ var floor_cell := Vector3i(2,49,0)
+ var site := colony.logistics.add_satellite(floor_cell + Vector3i.UP)
+ if site == 0: return false
+ var first := Vector3i(0,49,0)
+ var keys := Plan.columns(first,Vector3i(4,49,0),Plan.Shape.LINE)
+ var stairs := Plan.excavation(world,keys,first,Plan.MineMode.STAIR,5)
+ var ok := "stockpile" in colony.dig.stair_issue(stairs).to_lower()
+ ok = colony.dig.request_stairs(stairs) == 0 and colony.dig.columns.is_empty() and colony.mining.manual_bottoms.is_empty() and ok
+ var adjacent := floor_cell + Vector3i.RIGHT
+ ok = colony.dig.request_area(floor_cell,adjacent,2) == 1 and not colony.dig.columns.has(Vector2i(2,0)) and ok
+ # An old save can contain an already accepted but permanently blocked upper
+ # layer. Its neighbor must still mine the lower layer and its own floor stays safe.
+ world.set_block(adjacent,World.Block.AIR)
+ colony.dig.restore({"columns":[[2,0,49,48],[3,0,49,48]]})
+ ok = colony.mining.designations.has(adjacent + Vector3i.DOWN) and not colony.dig.clearance_targets.has(Vector2i(2,0)) and ok
+ ok = "stockpile" in colony.dig.column_status(Vector2i(2,0)).to_lower() and ok
+ if not colony.logistics.remove_satellite(site): return false
+ colony.dig.schedule()
+ ok = colony.mining.designations.has(floor_cell) and ok
+ if not ok: printerr("FAIL: stockpile excavation preflight, isolated blocked jobs or recovery")
+ return ok
 
 func _check_tunnel_controls() -> bool:
  var world := FlatWorld.new(42)

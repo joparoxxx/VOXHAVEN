@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Excavation around satellite stockpiles (P0-2/P0-3)
+
+- Reproduced a stair being accepted through a satellite floor and a saved protected upper target preventing the next lower job in a neighboring column. New ordinary areas skip the conflicting column. Stair and ramp previews report the conflict before any order or depth authorization is created. Stored goods and protected floors remain intact.
+- Previously saved conflicting jobs remain available to cancel or resume when the empty satellite is removed. Their protected target no longer requests worker clearance or holds up unrelated ordinary excavation. Ordered tunnel stages keep their original dependencies.
+- Godot 4.5.1 local terrain suite 11/11 PASS, including mixed-area acceptance, atomic stair rejection and recovery of a blocked saved plan. Previous repair commit `6338b72` covers oak atlas and felled-tree job replay. Combined gameplay CI and physical Android acceptance are tracked separately.
+
 ## 2026-12-03 — Oak atlas regression and mining order recovery (P0-2/P0-5)
 
 - Reproduced the wooden voxel failure on `7abcb02` with pinned Godot 4.5.1. The V3 ores added 18 valid face entries (174 → 192). The oak test now checks all six face UVs against tile 84. The atlas-wide test still checks the complete lookup. Registered the wood regression in terrain, worldgen and all gameplay groups, with atlas and save coverage in terrain.
