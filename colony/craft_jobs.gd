@@ -89,6 +89,8 @@ func cycle_repeat_target() -> void:
 # must finish or be cancelled through the existing refund transaction.
 func remove_next() -> bool:
 	if _locked():
+		# An automatic repeat can own a batch without an explicit head.
+		# The tail is still unstarted and safe to edit.
 		if queued > 1:
 			queued -= 1
 			return true
@@ -370,7 +372,10 @@ func restore(data: Dictionary) -> void:
 		repeat_recipe_id = int(repeat_id)
 	else: repeat_recipe_id = recipe_id
 	var target = data.get("repeat_target",STOCK_TARGET)
-	if (target is int or target is float) and target in [4,8,12,24]: set_repeat_target(int(target))
+	# JSON numbers may be floats. Normalize only finite integral values;
+	# membership checks against integer variants must not reject valid saves.
+	if (target is int or target is float) and is_finite(float(target)) and float(target) == floor(float(target)) and float(target) >= 4.0 and float(target) <= 24.0:
+		set_repeat_target(int(target))
 	paused = data.get("paused",false) == true
 	var tail = data.get("pending",[])
 	if tail is Array:

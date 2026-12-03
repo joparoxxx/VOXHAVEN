@@ -225,51 +225,87 @@ func _mixed_production() -> bool:
 	colony.set_role(1,"Builder")
 	colony.colonists[1].health = 0.0
 	colony.colonists[2].health = 0.0
-	if not workshop.enqueue_recipe(Recipes.SAW_PLANKS) or not workshop.enqueue_recipe(Recipes.DRESS_STONE) or not workshop.enqueue_recipe(Recipes.SAW_PLANKS): return false
-	if workshop.queue_size() != 3 or workshop.pending != [Recipes.DRESS_STONE,Recipes.SAW_PLANKS]: return false
-	if not workshop.defer_next_recipe() or workshop.recipe_id != Recipes.DRESS_STONE: return false
-	if not workshop.remove_next() or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.queued != 2: return false
+	if not workshop.enqueue_recipe(Recipes.SAW_PLANKS) or not workshop.enqueue_recipe(Recipes.DRESS_STONE) or not workshop.enqueue_recipe(Recipes.SAW_PLANKS):
+		printerr("FAIL: mixed queue stage 1; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if workshop.queue_size() != 3 or workshop.pending.size() != 2 or workshop.pending[0] != Recipes.DRESS_STONE or workshop.pending[1] != Recipes.SAW_PLANKS:
+		printerr("FAIL: mixed queue stage 2; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if not workshop.defer_next_recipe() or workshop.recipe_id != Recipes.DRESS_STONE:
+		printerr("FAIL: mixed queue stage 3; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if not workshop.remove_next() or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.queued != 2:
+		printerr("FAIL: mixed queue stage 4; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	workshop.toggle_repeat()
-	if not workshop.set_repeat_target(4) or workshop.set_repeat_target(7): return false
-	if not workshop.enqueue_recipe(Recipes.DRESS_STONE): return false
+	if not workshop.set_repeat_target(4) or workshop.set_repeat_target(7):
+		printerr("FAIL: mixed queue stage 5; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if not workshop.enqueue_recipe(Recipes.DRESS_STONE):
+		printerr("FAIL: mixed queue stage 6; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	workshop.paused = true
 	stock.inventory[Resources.WOOD] = 2
 	stock.inventory[World.Block.STONE] = 1
-	if workshop.reserve(c): return false
+	if workshop.reserve(c):
+		printerr("FAIL: mixed queue stage 7; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	var saved := colony.production_snapshot()
 	var copy := Colony.new()
 	copy.initialize(Vector3i(0,50,0))
 	copy.restore_production(JSON.parse_string(JSON.stringify(saved)))
-	if copy.craft.queue_size() != 3 or not copy.craft.paused or copy.craft.repeat_target != 4 or copy.craft.repeat_recipe_id != Recipes.SAW_PLANKS: return false
+	if copy.craft.queue_size() != 3 or not copy.craft.paused or copy.craft.repeat_target != 4 or copy.craft.repeat_recipe_id != Recipes.SAW_PLANKS:
+		printerr("FAIL: mixed queue stage 8; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	workshop.paused = false
 	for i in range(3):
 		c.position = stock.depot
 		c.route.clear()
-		if not workshop.reserve(c) or workshop.defer_next_recipe(): return false
+		if not workshop.reserve(c) or workshop.defer_next_recipe():
+			printerr("FAIL: mixed queue stage 9; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+			return false
 		if not c.route.is_empty(): c.position = c.route[-1]
 		c.route.clear()
 		for tick in range(60):
 			if not workshop.has_assignment(c.id): break
 			workshop.progress(c,Colony.STEP)
-		if workshop.has_assignment(c.id): return false
-	if workshop.queue_size() != 0 or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.wants_work(): return false
-	if stock.supply_units(Resources.PLANKS) != 4 or stock.supply_units(Resources.DRESSED_STONE) != 1: return false
+		if workshop.has_assignment(c.id):
+			printerr("FAIL: mixed queue stage 10; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+			return false
+	if workshop.queue_size() != 0 or workshop.recipe_id != Recipes.SAW_PLANKS or workshop.wants_work():
+		printerr("FAIL: mixed queue stage 11; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if stock.supply_units(Resources.PLANKS) != 4 or stock.supply_units(Resources.DRESSED_STONE) != 1:
+		printerr("FAIL: mixed queue stage 12; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	# Independent metal queue and immutable escrow recipe.
-	if not furnace.set_station(Vector3i(4,50,0)) or not furnace.enqueue_recipe(Recipes.SMELT_IRON) or not furnace.enqueue_recipe(Recipes.SMELT_GOLD): return false
+	if not furnace.set_station(Vector3i(4,50,0)) or not furnace.enqueue_recipe(Recipes.SMELT_IRON) or not furnace.enqueue_recipe(Recipes.SMELT_GOLD):
+		printerr("FAIL: mixed queue stage 13; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	var h = colony.colonists[1]
 	h.health = 100.0
 	h.job_role = "Hauler"
 	h.position = Vector3i(0,50,1)
 	stock.inventory[World.Block.IRON_ORE] = 1
 	stock.inventory[Resources.WOOD] = 1
-	if not furnace.reserve_delivery(h): return false
+	if not furnace.reserve_delivery(h):
+		printerr("FAIL: mixed queue stage 14; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	if not h.route.is_empty(): h.position = h.route[-1]
 	h.route.clear()
-	if not furnace.progress(h,Colony.STEP) or not furnace.fuel_paid: return false
-	if furnace.defer_next_recipe() or furnace.recipe_id != Recipes.SMELT_IRON: return false
-	if not furnace.remove_next() or furnace.queue_size() != 1 or not furnace.fuel_paid: return false
+	if not furnace.progress(h,Colony.STEP) or not furnace.fuel_paid:
+		printerr("FAIL: mixed queue stage 15; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if furnace.defer_next_recipe() or furnace.recipe_id != Recipes.SMELT_IRON:
+		printerr("FAIL: mixed queue stage 16; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
+	if not furnace.remove_next() or furnace.queue_size() != 1 or not furnace.fuel_paid:
+		printerr("FAIL: mixed queue stage 17; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	furnace.cancel()
-	if stock.available_units(World.Block.IRON_ORE) != 1 or stock.available_units(Resources.WOOD) != 1: return false
+	if stock.available_units(World.Block.IRON_ORE) != 1 or stock.available_units(Resources.WOOD) != 1:
+		printerr("FAIL: mixed queue stage 18; workshop=",workshop.snapshot()," furnace=",furnace.snapshot()," stock=",stock.inventory," drops=",colony.mining.drops)
+		return false
 	# Old scalar counts survive; malformed/mismatched tail entries are ignored.
 	copy.craft.restore({"recipe":Recipes.DRESS_STONE,"queued":15,"pending":[Recipes.SMELT_IRON,"bad",Recipes.SAW_PLANKS,Recipes.CUT_DIAMOND]})
-	return copy.craft.queue_size() == 16 and copy.craft.pending == [Recipes.SAW_PLANKS] and not copy.craft.enqueue_recipe(Recipes.DRESS_STONE)
+	return copy.craft.queue_size() == 16 and copy.craft.pending.size() == 1 and copy.craft.pending[0] == Recipes.SAW_PLANKS and not copy.craft.enqueue_recipe(Recipes.DRESS_STONE)

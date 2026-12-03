@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — mixed production queue regression recovery
+
+- [Economy CI 47087730242](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47087730242) FAIL 8/9; equipment_progression_test reported only mixed production fixture FAIL, fuel escrow/advanced equipment/ore generation passed. Import succeeded. Normalize finite integral JSON stock targets before integer membership checks; compare queue IDs explicitly in fixture and add per-stage ledger diagnostics to isolate any remaining failure. Exact failing assertion unavailable from original logs; focused rerun required. No full Godot/APK/device run.
+- [Visual CI 47088440839](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47088440839) PASS on 6242eb1 after furnace mesh channel fix; presentation retained.
+
+
 ## 2026-12-03 — furnace mesh repair
 - Visual 47086829363 FAILED only furnace fixture: stale tangent channel from original surface after chimney vertices appended caused invalid array format and empty body. Other visual steps including atmosphere PASS. Build fresh attribute arrays, validate vertex channels and indices, guard surface creation, preserve original fallback on error. Stronger fixture requires actual visible idle body, exact geometry and four evidence PNGs; new visual CI pending. No gameplay/GLB/APK changes, Android NOT RUN.
 
