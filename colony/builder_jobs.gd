@@ -344,7 +344,7 @@ func order_status(p: Vector3i) -> String:
 	if is_wood_job(int(orders[p])):
 		if delivered_wood.has(p): return "%s delivered; waiting for Builder or accessible route" % Resources.display_name(int(delivered_material.get(p,Resources.WOOD)))
 		if logistics.blueprint_reservations.has(p): return "Hauler assigned to deliver building materials"
-		if logistics.available_units(Resources.WOOD) < WOOD_COST and logistics.available_units(Resources.PLANKS) < PLANK_COST: return "Waiting for 2 Wood or 4 Planks in stockpile"
+		if not logistics.has_blueprint_recipe(): return "Waiting for 2 Wood or 4 Planks in stockpile"
 		return "Waiting for Hauler or accessible route"
 	var item := stock_item(int(orders[p]))
 	if logistics.available_units(item) < 1: return "Waiting for 1 %s in stockpile" % Resources.display_name(item)

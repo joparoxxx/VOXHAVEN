@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 direct building material supply
+
+Direct stockpile exports economy CI PASS on 0d59429. Haulers may now supply wood/furniture blueprints from a receiving satellite when main-stock pickup cannot be reserved; complete recipes, source reservations and actual pickup remain required. Save recovery and cancellation preserve existing main-ledger refund semantics. Other consumers still require main stock. Economy CI pending; automatic balancing remains next.
+
 ## 2026-12-03 — Phase 2 direct stockpile transfers
 
 Collection priority economy CI PASS on 1452d7d. Explicit one-way exports can now choose another receiving satellite or main, with real cargo trips, stable save references and existing source/destination reservations. Direct consumer access and automatic balancing remain pending. Focused economy CI pending.

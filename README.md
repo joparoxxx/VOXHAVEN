@@ -40,7 +40,7 @@ With Camera OFF and no terrain work tool active, tap a visible colonist to selec
 
 ## Stockpile export destinations
 
-Open Stockpile, select a satellite, choose Export to main depot or a receiving satellite, then enable Export stored goods. Haulers physically carry goods to the chosen destination using bag capacity, destination filters and space. Exporting sites do not accept new deliveries; a removed destination disables its source route. Existing cargo keeps its promised destination. Old saves default to main exports. Consumers still use main stock. Focused economy validation pending.
+Open Stockpile, select a satellite, choose Export to main depot or a receiving satellite, then enable Export stored goods. Haulers physically carry goods to the chosen destination using bag capacity, destination filters and space. Exporting sites do not accept new deliveries; a removed destination disables its source route. Existing cargo keeps its promised destination. Old saves default to main exports. Wood and Planks can also supply construction blueprints directly from receiving satellites when main pickup cannot be reserved. Other consumers still use main stock. Unpicked claims reset on save; carried blueprint recipes recover to main under existing save semantics. Focused economy validation pending.
 
 ## Resource collection priority
 

@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 direct satellite blueprint delivery
+
+- Direct stockpile exports [economy CI 47075120405](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47075120405) PASS on 0d59429. Added main-first fallback to receiving satellites for complete Wood/Planks recipes, real pickup and delivery, bounded by existing four satellite limit and blueprint batch size. Source reservations share accounting with export transfers, release on cancel, and consume only at pickup. Existing promised pickup survives configuration changes. Building order shortage status includes eligible satellite recipes.
+- No new save schema: unpicked reservations reset without removing goods; picked undelivered recipes recover to main ledger exactly once under existing policy; delivered escrow uses normal construction and cancellation refund. Dirt/Stone construction and other consumers retain main-stock transactions.
+- Added hauling regression covering competing Haulers/exports, cancellation, before/after pickup saves, direct delivery and refund. Focused economy CI pending; full Godot, APK, physical Android NOT RUN. Next: verify economy then automatic stockpile balancing.
+
+
 ## 2026-12-03 — Phase 2 direct stockpile export routes
 
 - Collection priority economy [CI 47072675253](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47072675253) PASS on 1452d7d. Added selectable main/satellite export destination in Stockpile dialog. Real Hauler transfers reserve source quantity and destination capacity; receiving-only targets prevent autonomous cycles, filters and work zones apply. In-flight promises remain unchanged by reconfiguration. Removing empty destination disables referring exports. Save v1 optional stable export_target defaults to main for legacy saves; invalid explicit routes stop.

@@ -1230,7 +1230,7 @@ func _refresh_storage_dialog() -> void:
 	else:
 		var row: Dictionary = logistics.satellites[selected_storage_id]
 		var stored: int = logistics.satellite_stored(selected_storage_id)
-		storage_summary.text = "Satellite %d at %s\nStored: %d / %d | Incoming: %d | Free: %d\nGoods can be exported to another receiving satellite or main depot. Consumers still use main stock." % [selected_storage_id,str(row["position"]),stored,int(row["capacity"]),logistics.incoming_units(selected_storage_id),logistics.satellite_free(selected_storage_id)]
+		storage_summary.text = "Satellite %d at %s\nStored: %d / %d | Incoming: %d | Free: %d\nGoods can be exported to another receiving satellite or main depot. Wood and Planks can be supplied directly to building orders. Other consumers use main stock." % [selected_storage_id,str(row["position"]),stored,int(row["capacity"]),logistics.incoming_units(selected_storage_id),logistics.satellite_free(selected_storage_id)]
 		storage_expand.disabled = int(row["capacity"]) >= logistics.MAX_CAPACITY
 		storage_filter.select(storage_filter.get_item_index(int(row["filter"])))
 		storage_priority.select(int(row["priority"])+1)

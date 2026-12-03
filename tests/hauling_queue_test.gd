@@ -35,6 +35,9 @@ func _initialize() -> void:
 	ok = ok and _bag_transport() and tier_ok
 	var satellite_ok := _satellite_storage()
 	var transfer_ok := _direct_satellite_transfer()
+	var blueprint_ok := _satellite_blueprints()
+	ok = ok and blueprint_ok
+	print("Satellite blueprint delivery: ","PASS" if blueprint_ok else "FAIL")
 	ok = ok and transfer_ok
 	print("Direct satellite transfers: ","PASS" if transfer_ok else "FAIL")
 	print("Satellite inventory, hauling, transfer and save conservation: ","PASS" if satellite_ok else "FAIL")
@@ -327,3 +330,55 @@ func _direct_satellite_transfer() -> bool:
 	stock.satellites[target]["inventory"].clear()
 	if not stock.remove_satellite(target): return false
 	return not bool(stock.satellites[source]["export"]) and int(stock.satellites[source]["export_target"]) == 0
+
+# Direct building supply is not a main-depot delivery claim. Share source
+# stock with export reservations; restore unpicked stock and carried recipes
+# exactly once using the existing ledger recovery rules.
+func _satellite_blueprints() -> bool:
+	var world := FlatWorld.new()
+	for x in range(14):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.logistics.terrain = world
+	colony.builder.terrain = world
+	var stock = colony.logistics
+	var jobs = colony.builder
+	var first = colony.colonists[0]
+	var second = colony.colonists[1]
+	colony.set_role(1,"Hauler")
+	colony.set_role(2,"Hauler")
+	colony.colonists[2].health = 0.0
+	first.position = Vector3i(3,50,0)
+	second.position = Vector3i(4,50,1)
+	var source: int = stock.add_satellite(Vector3i(4,50,0))
+	if source <= 0: return false
+	stock.satellites[source]["inventory"][Resources.PLANKS] = 4
+	var a := Vector3i(9,50,0)
+	var b := Vector3i(10,50,1)
+	if not jobs.designate(a,World.Block.OAK_PLANK) or not jobs.designate(b,World.Block.OAK_PLANK): return false
+	if not stock.has_blueprint_recipe() or not stock.reserve_blueprint(first): return false
+	if stock.reserve_blueprint(second) or stock._transfer_reserved(source,Resources.PLANKS) != 4: return false
+	var chosen: Vector3i = stock.blueprint_assignments[first.id]
+	if not stock.configure_satellite(source,0,0,true) or stock.reserve_transfer(second): return false
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	restored.logistics.terrain = world
+	restored.builder.terrain = world
+	restored.logistics.restore(stock.snapshot())
+	if restored.logistics.satellite_stored(source) != 4 or not restored.logistics.blueprint_source_claims.is_empty(): return false
+	if not jobs.cancel(chosen) or stock.has_job(first.id) or stock._transfer_reserved(source,Resources.PLANKS) != 0: return false
+	if not stock.configure_satellite(source,0,0,false) or not stock.reserve_blueprint(first): return false
+	if not stock.progress(first) or stock.satellite_stored(source) != 0 or int(stock.carried[first.id]["count"]) != 4: return false
+	if not stock.blueprint_source_claims.is_empty() or stock.stored_units() != 0 or stock.incoming_units() != 0: return false
+	restored.logistics.restore(stock.snapshot())
+	if restored.logistics.available_units(Resources.PLANKS) != 4 or restored.logistics.satellite_stored(source) != 0: return false
+	if not first.route.is_empty(): first.position = first.route[-1]
+	first.route.clear()
+	chosen = stock.blueprint_assignments[first.id]
+	if not stock.progress(first) or jobs.delivered_material.get(chosen,0) != Resources.PLANKS or stock.carried.has(first.id): return false
+	if stock.stored_units() != 0 or stock.satellite_stored(source) != 0 or stock.has_job(first.id): return false
+	# Escrow is refunded exactly once through the existing cancellation path.
+	return jobs.cancel(chosen) and stock.available_units(Resources.PLANKS) == 4 and not jobs.cancel(chosen)

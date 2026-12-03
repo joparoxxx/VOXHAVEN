@@ -35,6 +35,7 @@ var blueprint_assignments: Dictionary = {} # worker ID -> current target
 var blueprint_queues: Dictionary = {} # worker ID -> nearby reserved targets
 var blueprint_reservations: Dictionary = {} # target -> worker ID
 var blueprint_scan_cursor := 0
+var blueprint_source_claims: Dictionary = {} # worker -> {site,block,count} before satellite pickup
 var depot := Vector3i.ZERO
 # Depot 0 retains the legacy main ledger. Satellite ledgers are physical
 # buffers; only hauled transfers make their goods available to consumers.
@@ -62,6 +63,7 @@ func reset(spawn: Vector3i) -> void:
  blueprint_assignments.clear()
  blueprint_queues.clear()
  blueprint_reservations.clear()
+ blueprint_source_claims.clear()
  blueprint_scan_cursor = 0
  inventory.clear()
  capacity = DEFAULT_CAPACITY
@@ -276,6 +278,8 @@ func _transfer_reserved(id: int,item: int) -> int:
   if int(transfer_sources[worker]) != id: continue
   var claim: Dictionary = delivery_claims.get(worker,{})
   if int(claim.get("block",0)) == item: total += int(claim.get("count",0))
+ for claim in blueprint_source_claims.values():
+  if int(claim["site"]) == id and int(claim["block"]) == item: total += int(claim["count"])
  return total
 
 func reserve_transfer(c: Colonist) -> bool:
@@ -372,6 +376,7 @@ func _occupied(p: Vector3i, worker_id: int) -> bool:
 
 func release(worker: int, position: Vector3i) -> void:
  transfer_sources.erase(worker)
+ blueprint_source_claims.erase(worker)
  if blueprint_assignments.has(worker):
   for site in blueprint_queues.get(worker,[]):
    if int(blueprint_reservations.get(site,0)) == worker: blueprint_reservations.erase(site)
@@ -456,20 +461,47 @@ func _blueprint_route(start: Vector3i, site: Vector3i, worker_id: int) -> Array[
  if route.is_empty(): route.append(start)
  return route
 
+func _blueprint_available(source: int,item: int) -> int:
+ if source == 0: return available_units(item)
+ if not satellites.has(source) or bool(satellites[source]["export"]): return 0
+ return maxi(0,int(satellites[source]["inventory"].get(item,0))-_transfer_reserved(source,item))
+
+func has_blueprint_recipe() -> bool:
+ var ids := [0]
+ ids.append_array(satellites.keys())
+ var builder = builder_ref.get_ref() if builder_ref != null else null
+ if builder == null: return false
+ for raw_id in ids:
+  var id := int(raw_id)
+  if _blueprint_available(id,Resources.WOOD) >= builder.WOOD_COST or _blueprint_available(id,Resources.PLANKS) >= builder.PLANK_COST: return true
+ return false
+
 func reserve_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
- if builder == null or terrain == null or has_job(c.id) or not Nav.standable(terrain,c.position): return false
- # Prefer processed stock, but use raw Wood if a complete plank recipe is unavailable.
- var material := Resources.PLANKS if available_units(Resources.PLANKS) >= builder.PLANK_COST else Resources.WOOD
+ if builder == null or terrain == null or has_job(c.id) or stock_claims.has(c.id) or not Nav.standable(terrain,c.position): return false
+ # Preserve main-depot preference; fall back to receiving satellites with
+ # a complete recipe and reachable source/site. At most four extra sources.
+ if _reserve_blueprint_from(c,builder,0): return true
+ for id in satellites:
+  if _reserve_blueprint_from(c,builder,int(id)): return true
+ return false
+
+func _reserve_blueprint_from(c: Colonist,builder,source: int) -> bool:
+ var material := Resources.PLANKS if _blueprint_available(source,Resources.PLANKS) >= builder.PLANK_COST else Resources.WOOD
  var cost: int = builder.material_cost(material)
- var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(available_units(material))/float(cost)))
+ var limit: int = mini(MAX_BLUEPRINT_BATCH,floori(float(_blueprint_available(source,material))/float(cost)))
  if limit <= 0: return false
  var keys: Array = builder.ordered_sites()
  var checked := 0
  var chosen: Array[Vector3i] = []
  var depot_path: Array[Vector3i] = []
- if not _near_depot(c.position): depot_path = _depot_route(c.position,c.id)
- if depot_path.is_empty() and not _near_depot(c.position): return false
+ if source == 0:
+  if not _near_depot(c.position): depot_path = _depot_route(c.position,c.id)
+  if depot_path.is_empty() and not _near_depot(c.position): return false
+ else:
+  var pickup := _site_route(c.position,c.id,source)
+  if pickup.is_empty(): return false
+  depot_path.assign(pickup["route"])
  var depot_stand: Vector3i = c.position if depot_path.is_empty() else depot_path[-1]
  for offset in mini(keys.size(),builder.MAX_SCAN):
   var p: Vector3i = keys[(blueprint_scan_cursor + offset) % keys.size()]
@@ -481,13 +513,19 @@ func reserve_blueprint(c: Colonist) -> bool:
   chosen.append(p)
   if chosen.size() >= limit: break
  if not keys.is_empty(): blueprint_scan_cursor = (blueprint_scan_cursor + checked) % keys.size()
- if chosen.is_empty() or not reserve_stock(c.id,material,cost*chosen.size()): return false
+ if chosen.is_empty(): return false
+ var count := cost*chosen.size()
+ if source == 0:
+  if not reserve_stock(c.id,material,count): return false
+ else:
+  if _blueprint_available(source,material) < count: return false
+  blueprint_source_claims[c.id] = {"site":source,"block":material,"count":count}
  for p in chosen: blueprint_reservations[p] = c.id
  blueprint_assignments[c.id] = chosen[0]
  blueprint_queues[c.id] = chosen
  c.route = depot_path
  c.actions.clear()
- c.activity = "Getting wood for building" if material == Resources.WOOD else "Getting planks for building"
+ c.activity = "Getting satellite building materials" if source != 0 else ("Getting wood for building" if material == Resources.WOOD else "Getting planks for building")
  return true
 func _progress_blueprint(c: Colonist) -> bool:
  var builder = builder_ref.get_ref() if builder_ref != null else null
@@ -496,19 +534,46 @@ func _progress_blueprint(c: Colonist) -> bool:
   release(c.id,c.position)
   return false
  if not carried.has(c.id):
-  if not _near_depot(c.position):
+  var satellite_claim: Dictionary = blueprint_source_claims.get(c.id,{})
+  var source := int(satellite_claim.get("site",0))
+  if source != 0:
+   if not satellites.has(source) or not Nav.standable(terrain,_site_position(source)):
+    release(c.id,c.position)
+    return false
+   if not _near_site(c.position,source):
+    var pickup := _site_route(c.position,c.id,source)
+    if pickup.is_empty():
+     release(c.id,c.position)
+     return false
+    c.route.assign(pickup["route"])
+    return not c.route.is_empty()
+  elif not _near_depot(c.position):
    c.route = _depot_route(c.position,c.id)
    if c.route.is_empty(): release(c.id,c.position)
    return not c.route.is_empty()
-  var claim: Dictionary = stock_claims.get(c.id,{})
+  var claim: Dictionary = satellite_claim if source != 0 else stock_claims.get(c.id,{})
   var material := int(claim.get("block",0))
   if material not in [Resources.WOOD,Resources.PLANKS]:
    release(c.id,c.position)
    return false
   var count: int = builder.material_cost(material) * blueprint_queues.get(c.id,[]).size()
-  if count <= 0 or not consume_stock(c.id,material,count):
+  if count <= 0 or int(claim.get("count",0)) != count:
    release(c.id,c.position)
    return false
+  if source == 0:
+   if not consume_stock(c.id,material,count):
+    release(c.id,c.position)
+    return false
+  else:
+   # Honor the reservation even if the source was reconfigured meanwhile.
+   var ledger: Dictionary = satellites[source]["inventory"]
+   if int(ledger.get(material,0)) < _transfer_reserved(source,material):
+    release(c.id,c.position)
+    return false
+   var left := int(ledger[material])-count
+   if left == 0: ledger.erase(material)
+   else: ledger[material] = left
+   blueprint_source_claims.erase(c.id)
   carried[c.id] = {"block":material,"count":count}
   # Pickup and delivery are separate simulation phases, even within reach.
   var outbound := _blueprint_route(c.position,p,c.id)
@@ -804,6 +869,7 @@ func restore(data: Dictionary) -> void:
  blueprint_assignments.clear()
  blueprint_queues.clear()
  blueprint_reservations.clear()
+ blueprint_source_claims.clear()
  blueprint_scan_cursor = 0
  inventory.clear()
  capacity = DEFAULT_CAPACITY
