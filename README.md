@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Resource collection priority
+
+Haulers select from the existing bounded rotating drop window: low food/water first, missing build materials second, nearest routine materials otherwise. Incoming deliveries to the main depot reduce shortages; satellite goods remain separate. Every fourth successful drop assignment uses queue order. New reservations check storage capacity, filters and reachable destination. Existing cargo is preserved. Focused economy validation pending.
+
 ## Hauler bag material progression
 
 Profile → select a Hauler → Enhance bag or Upgrade material. Wood, Stone, Copper, Iron, Diamond and Heavensteel increase base trip capacity from 16 to 56; retained +0–10 rank adds 2 units each and Strength adds up to 4. Material upgrade costs 4 matching next-tier items; enhancement costs 2 current-tier items. Only unreserved main-depot stock is used, existing cargo is unchanged, and old saves retain rank. See [bag rules](docs/HAULER_BAG.md). Focused progression validation pending.

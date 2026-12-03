@@ -35,7 +35,8 @@ func _initialize() -> void:
 	ok = ok and _bag_transport() and tier_ok
 	var satellite_ok := _satellite_storage()
 	print("Satellite inventory, hauling, transfer and save conservation: ","PASS" if satellite_ok else "FAIL")
-	ok = ok and satellite_ok
+	var priority_ok := _collection_priority()
+	ok = ok and satellite_ok and priority_ok
 	print("Hauling queue fairness: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
@@ -220,3 +221,49 @@ func _bag_material_progression() -> bool:
 	worker.job_role = "Hauler"
 	worker.health = 0.0
 	return not colony.upgrade_hauling_bag(worker.id) and stock.available_units(Resources.HEAVENSTEEL_INGOT) == 2
+
+# Survival > missing construction stock > nearest routine material;
+# the fourth successful assignment uses the rotating queue instead.
+func _collection_priority() -> bool:
+	var world := FlatWorld.new()
+	for x in range(10):
+		for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.mining.terrain = world
+	colony.logistics.terrain = world
+	colony.builder.terrain = world
+	var worker = colony.colonists[0]
+	worker.job_role = "Hauler"
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var stock = colony.logistics
+	var routine := Vector3i(1,49,0)
+	var building := Vector3i(4,49,0)
+	var food := Vector3i(7,49,0)
+	if not colony.builder.designate(Vector3i(8,50,1),World.Block.DIRT): return false
+	colony.mining.drops[routine] = {"block":World.Block.STONE,"count":2}
+	colony.mining.drops[building] = {"block":World.Block.DIRT,"count":2}
+	colony.mining.drops[food] = {"block":Resources.FOOD,"count":2}
+	if not stock.reserve(worker) or stock.assignments.get(worker.id) != food:
+		printerr("FAIL: low food collection priority")
+		return false
+	if stock._collection_demand().has(Resources.FOOD): return false
+	stock.release(worker.id,worker.position)
+	stock.inventory[Resources.FOOD] = 1
+	if not stock.reserve(worker) or stock.assignments.get(worker.id) != building:
+		printerr("FAIL: missing construction material priority")
+		return false
+	if stock._collection_demand().has(World.Block.DIRT): return false
+	stock.release(worker.id,worker.position)
+	stock.inventory[World.Block.DIRT] = 1
+	if not stock.reserve(worker) or stock.assignments.get(worker.id) != routine: return false
+	stock.release(worker.id,worker.position)
+	stock.inventory.clear()
+	if not stock.reserve(worker) or stock.assignments.get(worker.id) != routine:
+		printerr("FAIL: rotating ordinary-resource fairness")
+		return false
+	stock.release(worker.id,worker.position)
+	if stock.priority_streak != 0 or not stock.delivery_claims.is_empty() or not stock.reservations.is_empty(): return false
+	return stock.supply_units(World.Block.DIRT) == 2 and stock.supply_units(Resources.FOOD) == 2

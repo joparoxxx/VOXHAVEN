@@ -6,8 +6,11 @@ const Nav = preload("res://colony/navigation.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
 const MiningJobs = preload("res://colony/mining_jobs.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const Balance = preload("res://colony/needs_balance.gd")
 
 const MAX_DROPS_SCAN := 8
+# Reserve one of every four successful drop assignments for queue fairness.
+const PRIORITY_BURST := 3
 const MAX_BLUEPRINT_BATCH := 2
 const MAX_SATELLITES := 4
 const SATELLITE_CAPACITY := 256
@@ -48,6 +51,7 @@ var reservations: Dictionary = {} # drop cell -> assigned colonist ID
 var assignments: Dictionary = {} # colonist ID -> drop cell
 var carried: Dictionary = {} # colonist ID -> {block, count}
 var scan_cursor := 0
+var priority_streak := 0
 
 func reset(spawn: Vector3i) -> void:
  depot = spawn
@@ -68,6 +72,7 @@ func reset(spawn: Vector3i) -> void:
  assignments.clear()
  carried.clear()
  scan_cursor = 0
+ priority_streak = 0
 
 # Stockpile cell is always traversable; inventory stays in place on relocation.
 func set_depot(p: Vector3i) -> bool:
@@ -523,11 +528,59 @@ func _progress_blueprint(c: Colonist) -> bool:
  c.route = route
  c.activity = "Carrying wood to build"
  return true
+# Demand is bounded by the existing build queue and worker list. Incoming
+# main-depot claims count toward supply so several Haulers do not all chase
+# the same shortfall. Satellite goods are not available to main consumers.
+func _main_incoming(item: int) -> int:
+ var count := 0
+ for claim in delivery_claims.values():
+  if int(claim.get("site",0)) == 0 and int(claim.get("block",0)) == item:
+   count += int(claim.get("count",0))
+ return count
+
+func _collection_demand() -> Dictionary:
+ var priority := {}
+ var living := 0
+ if mining != null:
+  for worker in mining.workers:
+   if worker.health > 0.0: living += 1
+ for item in [Resources.FOOD,Resources.DRINKING_WATER]:
+  if available_units(item)+_main_incoming(item) < living*Balance.LOW_PER_WORKER:
+   priority[item] = 2
+ var builder = builder_ref.get_ref() if builder_ref != null else null
+ if builder == null: return priority
+ var demand := {}
+ var wood_jobs := 0
+ for p in builder.orders:
+  if builder.paused_orders.has(p): continue
+  var block := int(builder.orders[p])
+  if builder.is_direct_job(block):
+   # Existing reservations already cover their individual orders.
+   if builder.reservations.has(p): continue
+   var item := int(builder.stock_item(block))
+   demand[item] = int(demand.get(item,0))+1
+  elif builder.is_wood_job(block) and not builder.delivered_wood.has(p) and not blueprint_reservations.has(p):
+   wood_jobs += 1
+ for item in demand:
+  if available_units(int(item))+_main_incoming(int(item)) < int(demand[item]):
+   priority[item] = 1
+ if wood_jobs > 0:
+  var wood := available_units(Resources.WOOD)+_main_incoming(Resources.WOOD)
+  var planks := available_units(Resources.PLANKS)+_main_incoming(Resources.PLANKS)
+  var covered := floori(float(wood)/float(builder.WOOD_COST))+floori(float(planks)/float(builder.PLANK_COST))
+  if covered < wood_jobs:
+   priority[Resources.WOOD] = 1
+   priority[Resources.PLANKS] = 1
+ return priority
+
 func reserve(c: Colonist) -> bool:
  if mining == null or terrain == null or has_job(c.id) or not Nav.standable(terrain, c.position) or (free_units() <= 0 and satellites.is_empty()):
   return false
  var checked := 0
  var best_length := 1000000
+ var best_priority := -1
+ var demand := _collection_demand()
+ var fair_turn := priority_streak >= PRIORITY_BURST
  var best_drop := Vector3i.ZERO
  var best_route: Array[Vector3i] = []
  var best_site := {}
@@ -543,7 +596,8 @@ func reserve(c: Colonist) -> bool:
   var item: Dictionary = mining.drops[p]
   if int(item.get("count", 0)) <= 0 or not _has_delivery_space(int(item.get("block",0))):
    continue
-  var pickup_length := best_length
+  # A farther resource can be more urgent than the current best.
+  var pickup_length := 1000000
   var pickup_path: Array[Vector3i] = []
   var pickup_stand := Vector3i.ZERO
   var pickup_found := false
@@ -562,18 +616,24 @@ func reserve(c: Colonist) -> bool:
    if pickup_length == 0: break
   if pickup_found:
    # Evaluate storage routes once per drop, not for every pickup stand.
-   var site := {"site":0,"count":mini(c.hauling_capacity(),mini(free_units(),int(item["count"])))} if satellites.is_empty() else _delivery_site(pickup_stand,c.id,int(item["block"]),mini(c.hauling_capacity(),int(item["count"])))
+   var site := _delivery_site(pickup_stand,c.id,int(item["block"]),mini(c.hauling_capacity(),int(item["count"])))
    if not site.is_empty():
-    best_site = site
-    best_length = pickup_length
-    best_drop = p
-    best_route = pickup_path
-    found = true
-  if best_length == 0: break
+    # Only main-depot deliveries actually satisfy main-consumer demand.
+    var priority := int(demand.get(int(item["block"]),0)) if int(site["site"]) == 0 else 0
+    if fair_turn or priority > best_priority or (priority == best_priority and pickup_length < best_length):
+     best_site = site
+     best_length = pickup_length
+     best_priority = priority
+     best_drop = p
+     best_route = pickup_path
+     found = true
+    if fair_turn: break
+  if best_priority == 2 and best_length == 0: break
  if not keys.is_empty():
   scan_cursor = (scan_cursor + checked) % keys.size()
  if not found:
   return false
+ priority_streak = 0 if fair_turn else priority_streak+1
  var chosen: Dictionary = mining.drops[best_drop]
  delivery_claims[c.id] = {"block":int(chosen["block"]),"count":int(best_site["count"]),"site":int(best_site["site"])}
  reservations[best_drop] = c.id
@@ -739,6 +799,7 @@ func restore(data: Dictionary) -> void:
  assignments.clear()
  carried.clear()
  scan_cursor = 0
+ priority_streak = 0
  if mining == null:
   return
  mining.drops.clear()

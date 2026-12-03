@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 collection priority
+
+- Bag progression [focused gameplay CI 47033189470](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47033189470) PASS on 8bf47e4; full Godot baseline 20dd832 PASS remains separate.
+- Implemented bounded drop selection: low food/water stock first, then missing active build materials, then nearest routine cargo. Main-depot incoming claims reduce outstanding demand; satellite stock is not counted as main supply. Every fourth successful drop assignment uses the rotating queue to prevent priority starvation. Existing eight-drop scan, work zones, filter/capacity and claim ownership retained. New drop claims require a reachable delivery site including main depot. No changes to in-flight cargo, save schema, assets or existing higher-level job dispatch.
+- Extended hauling_queue_test (existing economy/progression/full registrations) with survival, construction, incoming reservation, fairness and conservation checks. Focused economy workflow requested; result pending. Full Godot, APK, visual and Android NOT RUN for this batch. Next: verify economy; then explicit satellite-to-satellite transfers.
+
+
 ## 2026-12-03 — Phase 2 bag material progression
 
 - Owner authorized Phase 2 after successful [full Godot 47028439225](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47028439225) on 20dd832. Phase 1 automated integration gate PASS; physical touch/offline/FPS and broader access stress acceptance remain open. Restored manual-only full Godot trigger.

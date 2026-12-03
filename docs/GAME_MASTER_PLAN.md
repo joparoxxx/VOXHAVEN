@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 collection priority
+
+Bag progression focused CI PASS. Drop collection now prioritizes low survival stock and missing construction materials, considers incoming main-depot claims, and reserves every fourth successful assignment for the rotating queue. Existing job routing and storage constraints remain. Focused economy validation pending; automatic direct inter-satellite transfers and consumer delivery remain future work.
+
 ## 2026-12-03 — Phase 2 authorized transition
 
 [Full Godot validation 47028439225](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47028439225) PASS on 20dd832. Owner authorized proceeding to storage/logistics after this integrated gate. Physical Android QA and remaining broad P0 acceptance are not waived. First Phase 2 slice: bag material tiers with retained rank, costs, carrying capacity, profile and legacy persistence. See [Hauler bags](HAULER_BAG.md). [Focused progression gameplay CI 47033189470](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47033189470) PASS on the bag progression batch (8bf47e4): asset import and focused gameplay regression steps succeeded. Phase 2 bag progression is automated-verified within this scope; collection priority, satellite-to-satellite hauling and logistics balancing remain pending. Full Godot on the bag batch, APK and physical Android offline/touch/FPS/memory acceptance remain NOT RUN.
