@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Protected excavation clearance integration (P0-3)
+
+- Fixed the simulation-level clearance merge reintroducing saved excavation columns blocked by satellite floors, even after the dig planner excluded them. Probe only the bounded storage footprint; ignore protected stale individual designations. Neighboring legal excavation still requests clearance and the protected column resumes after empty satellite removal.
+- Extended the existing dig depth regression (already registered in focused terrain and full Godot suites) to check the actual simulation clearance map, stale individual target and recovery. Focused terrain workflow selected for this batch; results pending/not yet verified. Full Godot, APK and physical Android NOT RUN. No asset or save schema changes.
+- Next: inspect focused terrain CI outcome and fix failures, run focused economy when authorized tooling permits, then continue P0 placement/clearance acceptance.
+
 ## 2026-12-03 — Excavation around satellite stockpiles (P0-2/P0-3)
 
 - Reproduced a stair being accepted through a satellite floor and a saved protected upper target preventing the next lower job in a neighboring column. New ordinary areas skip the conflicting column. Stair and ramp previews report the conflict before any order or depth authorization is created. Stored goods and protected floors remain intact.

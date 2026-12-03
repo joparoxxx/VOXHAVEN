@@ -315,12 +315,25 @@ func advance(delta: float) -> void:
 ## Pending designations plus excavation columns awaiting their current top layer.
 func _mining_clearance_targets() -> Dictionary:
 	var targets: Dictionary = dig.clearance_targets.duplicate()
+	# A saved excavation can be blocked by a satellite floor. Do not
+	# resurrect its clearance request when expanding future column depths.
+	# Probe only the bounded storage protection footprint, not every column.
+	var protected_columns := {}
+	for p in mining.storage_protection:
+		var key := Vector2i(p.x,p.z)
+		if not dig.columns.has(key): continue
+		var limits: Dictionary = dig.columns[key]
+		if p.y < int(limits["bottom"]) or p.y > int(limits["top"]): continue
+		if dig._next_solid(key) != p: continue
+		protected_columns[key] = true
+		targets.erase(key)
 	# Avoid entering a future excavation floor, not just this tick's active layer.
 	for key in dig.columns:
-		if dig.paused_columns.has(key): continue
+		if dig.paused_columns.has(key) or protected_columns.has(key): continue
 		var bottom := int(dig.columns[key]["bottom"])
 		targets[key] = mini(int(targets.get(key,bottom)),bottom)
 	for p in mining.designations:
+		if mining.storage_protection.has(p): continue
 		var key := Vector2i(p.x,p.z)
 		targets[key] = mini(int(targets.get(key,p.y)),p.y)
 	return targets

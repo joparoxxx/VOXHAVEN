@@ -245,9 +245,18 @@ func _check_stockpile_excavation() -> bool:
  colony.dig.restore({"columns":[[2,0,49,48],[3,0,49,48]]})
  ok = colony.mining.designations.has(adjacent + Vector3i.DOWN) and not colony.dig.clearance_targets.has(Vector2i(2,0)) and ok
  ok = "stockpile" in colony.dig.column_status(Vector2i(2,0)).to_lower() and ok
+ # The simulation merges future layers and individual designations into
+ # its own clearance map; neither may resurrect this protected floor.
+ var targets: Dictionary = colony._mining_clearance_targets()
+ ok = not Nav.threatened(floor_cell+Vector3i.UP,targets) and Nav.threatened(adjacent+Vector3i.UP,targets) and ok
+ # Defensive stale-job fixture: even a leftover individual designation must
+ # not evacuate a worker from a floor that mining cannot legally remove.
+ colony.mining.designations[floor_cell] = 0
+ ok = not Nav.threatened(floor_cell+Vector3i.UP,colony._mining_clearance_targets()) and ok
+ colony.mining.designations.erase(floor_cell)
  if not colony.logistics.remove_satellite(site): return false
  colony.dig.schedule()
- ok = colony.mining.designations.has(floor_cell) and ok
+ ok = colony.mining.designations.has(floor_cell) and Nav.threatened(floor_cell+Vector3i.UP,colony._mining_clearance_targets()) and ok
  if not ok: printerr("FAIL: stockpile excavation preflight, isolated blocked jobs or recovery")
  return ok
 
