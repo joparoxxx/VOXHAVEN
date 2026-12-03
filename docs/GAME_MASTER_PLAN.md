@@ -465,3 +465,33 @@ See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing c
 5. Advance Phase 5–8 one complete vertical slice at a time after dependency gates. Major optional mechanics remain gated by owner approval. Record each completed ID, commit, test evidence, remaining blocker and exact next task in AGENT_STATE; do not estimate completion percentages from unchecked items.
 
 Status at reconciliation: documentation only; delivered baselines and verified CI are identified in the current implementation matrix; unchecked items retain outstanding acceptance work. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
+
+## Phase 9 — Haven Intelligence: Natural Language Colony Control (owner-requested, deferred)
+
+Added 2026-12-03 at the owner's request. This is the final roadmap milestone, after the existing Phase 1–8 gameplay, stability and Android acceptance gates. **Status: PLANNED / NOT STARTED.** Do not reorder or interrupt current work. The owner requested an in-game chat that causes the game to act on player instructions, not merely an advisory chatbot. This entry authorizes roadmap placement only; the existing offline-only runtime policy remains in force until the owner explicitly approves its optional-online amendment and deployment.
+
+### Goal and player experience
+
+Provide a touch-friendly Haven Intelligence chat panel accepting Tagalog, English and Taglish. The player can issue single or multi-step objectives, ask about actual colony state, refer to selected terrain/colonists, clarify follow-up commands, monitor real progress, pause/cancel and revise objectives. Examples: "Mag-ipon ng 100 wood", "Maghanap ng copper", "Gumawa ng bahay dito", "Pagpahingahin ang mga pagod", "Unahin ang pagkain", and "Bakit walang ginagawa si Juan?". Only supported, implemented capabilities may be offered; never claim an objective has completed without simulation evidence.
+
+### Delivery sequence and acceptance
+
+| ID | Planned slice | Acceptance gate |
+|---|---|---|
+| 9.1 | Local action registry and typed command schema | Allowlisted, versioned actions for supported resource targets, jobs, production, construction, exploration, needs, queries and order control. Validate quantities, target IDs, coordinates, ownership, permissions, reachable terrain and available materials. Reject unknown actions and arbitrary code. |
+| 9.2 | Offline command parser and objective manager | Simple multilingual commands work without internet; persistent objective IDs, dependencies, progress and blocked reasons; bounded queue, idempotency, safe cancellation and save/load without duplicate reservations or consumption. Unsupported instructions give a clear explanation. |
+| 9.3 | Chat UI and contextual feedback | In-game touch chat, current selection and compact colony context, plan preview, clarification, confirmation for costly/destructive actions, real progress and cancel controls. No input conflicts with camera/selection. |
+| 9.4 | Optional secure AI gateway and interpreter | After explicit online-policy approval, use owner-funded Gemini/OpenAI/OpenRouter via authenticated server-side gateway; structured output only, redacted/minimal context, strict schema and request limits. Offline parser remains available. |
+| 9.5 | Multi-step colony planning and replanning | Convert valid intents into existing local work orders and prerequisites (e.g. gather Wood before housing); assign suitable available workers without overriding safety or existing commitments. Bounded retries and transparent blockers, no per-frame/per-colonist API calls. |
+| 9.6 | Context and conversation continuity | Resolve references such as "dito", "si Juan" and "dagdagan mo pa ng dalawa" against selected entities and confirmed prior objectives. Limit context, isolate player sessions, do not retain unnecessary personal data. |
+| 9.7 | Integration, abuse and Android acceptance | Deterministic tests using fake provider responses, unsupported/malformed and hostile input, duplicate requests, insufficient stock, no path, cancellation, save/reload, provider timeout/outage, quota exhaustion and offline behavior. Verify cost limits, secret scanning, physical touch/latency/frame time and resource conservation. |
+
+### Architecture and security
+
+Player chat -> local parser or optional cloud interpreter -> typed intent -> local validator -> bounded objective planner -> existing GDScript job, logistics, terrain and production systems -> simulation-derived progress. The engine remains authoritative; no LLM-generated code execution, direct inventory mutation, teleportation, rule bypass or unsupervised destructive changes. Normal colonist AI, pathfinding, needs, reservations and resource accounting stay deterministic and offline.
+
+Reuse [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md) for provider configuration. The owner reports existing GitHub Actions secrets; their values, rotation, permissions, provisioning and connectivity have not been verified. Rotate previously exposed credentials before use. GitHub Secrets alone are not a live runtime gateway. Store credentials only in the backend secret manager; never bundle provider keys in an APK or send them to clients. Developer-funded access with no player-facing keys or credits; use authentication, quotas, global spending cap, timeouts, permitted provider fallback, cache and minimal event-driven requests. No promise of unlimited cloud usage.
+
+Suggested modules (names provisional): `ai/action_registry.gd`, `ai/action_validator.gd`, `ai/action_executor.gd`, `ai/objective_manager.gd`, `ai/task_planner.gd`, `ai/colony_context.gd`, `ai/offline_command_parser.gd`, `ai/conversation_memory.gd`, `ai/command_interpreter.gd`, `ai/ai_gateway_client.gd` and `world/ai_chat_panel.gd` / `.tscn`. Reuse existing functions rather than replacing the simulation. Follow repository gameplay/visual/full-CI routing; no APK without owner request.
+
+Current evidence: roadmap entry only. Implementation, gateway deployment, API requests, tests and device validation NOT RUN. Existing Phase 1–8 priorities and gates are unchanged.
