@@ -38,6 +38,10 @@ Select a colonist, tap Group OFF to enable Group ON, then tap visible living wor
 
 With Camera OFF and no terrain work tool active, tap a visible colonist to select, then tap walkable terrain to move or redirect. Tap another worker to switch. Green ring marks the selected worker; gold marks its active destination. Profile, Stop move and Deselect appear contextually. Double-tap opens Profile. Deselect preserves accepted moves; Stop move cancels only that worker's manual route and resumes autonomous work. Camera gestures and terrain work modes never issue a manual move. Delivery/rest/occupancy safety remains enforced. One worker selected at a time. New controls await focused runtime/device validation.
 
+## Furnace and fuel
+
+Production → Designate furnace on clear reachable ground. Queue copper, iron, gold or Heavensteel smelting; each batch uses one ore and one Wood fuel. A Hauler delivers both inputs, a Builder processes, and the output is hauled normally. Workshop has an independent queue for planks, dressed stone and diamond cutting. Unused input and fuel return on cancel; legacy metal queues migrate to furnace. Separate repeat/cancel controls. Prototype marker only; no new models. Focused economy validation pending.
+
 ## Automatic stockpile balancing
 
 Enable Auto-balance overflow for a receiving satellite in Stockpile. Idle Haulers may move overflow when unreserved source stock reaches 80% capacity, retaining at least 75% and filling eligible destinations to at most 50% including pending cargo. Main is preferred, then other receiving satellites. Explicit export, blueprint supply and regular collection take precedence. Filters, reachable routes and existing cargo reservations still apply. Old saves default to off. Focused economy validation pending.

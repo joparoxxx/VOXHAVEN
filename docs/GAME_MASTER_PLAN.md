@@ -2,6 +2,10 @@
 
 Current approved design; implementation and balance remain unverified. Historical robot plans are preserved in Git history, not active requirements.
 
+## 2026-12-03 — Phase 2 furnace and fuel
+
+Automatic balancing economy CI PASS on 4806107. Separate furnace station and queue for copper, iron, gold and Heavensteel; one Wood fuel per ore, real delivery, escrow and output hauling. Workshop retains planks, dressed stone and diamond cutting. Optional nested save state and legacy queue migration. Focused economy CI pending. Advanced production queues remain next.
+
 ## 2026-12-03 — Phase 2 automatic stockpile balancing
 
 Direct satellite blueprint supply economy CI PASS on dbf29c2. Optional idle Hauler overflow balancing transfers from satellites at 80% projected fill to main or receiving satellites below 50%, keeping at least 75% at source. Manual exports override; old saves default disabled. Economy CI pending. Dedicated furnace and fuel next.

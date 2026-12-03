@@ -8,6 +8,8 @@ const World = preload("res://world/voxel_world.gd")
 const MAX_QUEUE := 16
 const STOCK_TARGET := 12
 var logistics
+var furnace_mode := false
+var fuel_paid := false # one Wood travels with the ore or remains in the buffer
 var workers: Array = []
 var recipe_id := Recipes.SAW_PLANKS
 var queued := 0
@@ -24,11 +26,12 @@ func reset() -> void:
 	queued = 0
 	repeat = false
 	station = null
-	recipe_id = Recipes.SAW_PLANKS
+	recipe_id = Recipes.SMELT_COPPER if furnace_mode else Recipes.SAW_PLANKS
+	fuel_paid = false
 
 # A station never changes recipe while it owns materials or pending work.
 func enqueue_recipe(id: int) -> bool:
-	if Recipes.recipe(id).is_empty(): return false
+	if Recipes.recipe(id).is_empty() or Recipes.requires_furnace(id) != furnace_mode: return false
 	if id != recipe_id:
 		if queued > 0 or repeat or worker_id != 0 or buffered != 0 or in_transit: return false
 		recipe_id = id
@@ -47,7 +50,9 @@ func release(id: int) -> void:
 	worker_id = 0
 	if logistics != null:
 		logistics.release_stock(id)
-		if in_transit: _refund_input(1)
+		if in_transit:
+			_refund_input(1)
+			_refund_fuel()
 	in_transit = false
 	delivering = false
 	for c in workers:
@@ -65,6 +70,12 @@ func cancel() -> void:
 func _refund_buffer() -> void:
 	_refund_input(buffered)
 	buffered = 0
+	_refund_fuel()
+
+func _refund_fuel() -> void:
+	if fuel_paid and logistics != null:
+		logistics.inventory[Resources.WOOD] = int(logistics.inventory.get(Resources.WOOD,0))+1
+	fuel_paid = false
 
 func _refund_input(count: int) -> void:
 	if count <= 0 or logistics == null: return
@@ -72,7 +83,7 @@ func _refund_input(count: int) -> void:
 	logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
 
 func valid_station(p: Vector3i) -> bool:
-	return logistics != null and logistics.terrain != null and Nav.standable(logistics.terrain,p) and not logistics._near_depot(p)
+	return logistics != null and logistics.terrain != null and Nav.standable(logistics.terrain,p) and not logistics._near_depot(p) and not logistics.storage_occupies(p)
 
 func set_station(p: Variant) -> bool:
 	if p != null and (not p is Vector3i or not valid_station(p)): return false
@@ -97,7 +108,7 @@ func output_name() -> String:
 
 func recipe_label() -> String:
 	var r := _recipe()
-	return "%d %s → %d %s | %.1f simulation seconds" % [r["input_count"],input_name(),r["output_count"],output_name(),r["seconds"]]
+	return ("%d %s → %d %s | %.1f simulation seconds" % [r["input_count"],input_name(),r["output_count"],output_name(),r["seconds"]]) + (" | 1 Wood fuel" if furnace_mode else "")
 
 func wants_work() -> bool:
 	if logistics == null: return false
@@ -105,10 +116,12 @@ func wants_work() -> bool:
 
 func issue() -> String:
 	if not wants_work(): return "Target reached or no orders"
-	if station != null and not valid_station(station): return "Workshop blocked — choose another site"
+	if furnace_mode and station == null: return "Designate a furnace first"
+	if station != null and not valid_station(station): return "Production site blocked — choose another site"
 	if worker_id != 0: return "Hauler delivering " + input_name() if delivering else "Processing assigned"
 	var r := _recipe()
 	if buffered == 0 and logistics.available_units(int(r["input"])) < int(r["input_count"]): return "Waiting for " + input_name()
+	if furnace_mode and buffered == 0 and logistics.available_units(Resources.WOOD) < 1: return "Waiting for Wood fuel"
 	if not logistics.accepts(int(r["output"])): return "Storage filter blocks " + output_name()
 	if logistics.free_units()+(int(r["input_count"]) if buffered == 0 else 0) < int(r["output_count"]): return "Waiting for storage capacity"
 	if station != null and buffered == 0: return "Waiting for " + input_name() + " delivery"
@@ -119,6 +132,7 @@ func reserve_delivery(c) -> bool:
 	var r := _recipe()
 	if not c.allows_work_at(station) or not valid_station(station) or logistics._occupied(station,c.id) or not logistics.accepts(int(r["output"])): return false
 	if logistics.available_units(int(r["input"])) < 1 or logistics.free_units()+1 < int(r["output_count"]): return false
+	if furnace_mode and logistics.available_units(Resources.WOOD) < 1: return false
 	var route: Array[Vector3i] = logistics._depot_route(c.position,c.id)
 	if route.is_empty() and not logistics._near_depot(c.position): return false
 	var from: Vector3i = c.position if route.is_empty() else route[-1]
@@ -143,9 +157,14 @@ func _finish_delivery(c) -> bool:
 			release(c.id)
 			return false
 		var route := Nav.route(logistics.terrain,c.position,station)
-		if route.is_empty() or not logistics.consume_stock(c.id,int(_recipe()["input"]),1):
+		if route.is_empty() or (furnace_mode and logistics.available_units(Resources.WOOD) < 1) or not logistics.consume_stock(c.id,int(_recipe()["input"]),1):
 			release(c.id)
 			return false
+		if furnace_mode:
+			var left := int(logistics.inventory.get(Resources.WOOD,0))-1
+			if left == 0: logistics.inventory.erase(Resources.WOOD)
+			else: logistics.inventory[Resources.WOOD] = left
+			fuel_paid = true
 		in_transit = true
 		c.route = route
 		c.activity = "Carrying workshop " + input_name()
@@ -163,6 +182,7 @@ func _finish_delivery(c) -> bool:
 
 func reserve(c) -> bool:
 	if worker_id != 0 or not wants_work() or logistics.terrain == null or logistics.has_job(c.id): return false
+	if furnace_mode and (station == null or not fuel_paid): return false
 	var r := _recipe()
 	if c.job_role != r["role"] or not c.can_work(str(r["work"])): return false
 	if not logistics.accepts(int(r["output"])): return false
@@ -219,6 +239,7 @@ func progress(c, seconds: float) -> bool:
 		c.activity = "Crafting blocked: output"
 		return false
 	if station != null: buffered = 0
+	fuel_paid = false # successful smelt consumes escrow, never refund it
 	if queued > 0: queued -= 1
 	release(c.id)
 	if station != null: c.route = logistics._depot_route(c.position,c.id)
@@ -229,15 +250,15 @@ func progress(c, seconds: float) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	var data := {"recipe":recipe_id,"queued":queued,"repeat":repeat,"buffered":buffered,"transit":in_transit}
+	var data := {"recipe":recipe_id,"queued":queued,"repeat":repeat,"buffered":buffered,"transit":in_transit,"fuel_paid":fuel_paid}
 	if station != null: data["station"] = [station.x,station.y,station.z]
 	return data
 
 func restore(data: Dictionary) -> void:
 	reset()
-	var saved_recipe = data.get("recipe",Recipes.SAW_PLANKS)
+	var saved_recipe = data.get("recipe",Recipes.SMELT_COPPER if furnace_mode else Recipes.SAW_PLANKS)
 	if not (saved_recipe is int or saved_recipe is float) or not is_finite(float(saved_recipe)) or float(saved_recipe) != floor(float(saved_recipe)) or float(saved_recipe) < 1.0 or float(saved_recipe) > 2147483647.0: return
-	if Recipes.recipe(int(saved_recipe)).is_empty(): return
+	if Recipes.recipe(int(saved_recipe)).is_empty() or Recipes.requires_furnace(int(saved_recipe)) != furnace_mode: return
 	recipe_id = int(saved_recipe)
 	var count = data.get("queued",0)
 	if (count is int or count is float) and is_finite(float(count)) and float(count) == floor(float(count)):
@@ -254,6 +275,10 @@ func restore(data: Dictionary) -> void:
 	var stock = data.get("buffered",0)
 	if (stock is int or stock is float) and float(stock) == 1.0:
 		buffered = 1
-		if station == null: _refund_buffer()
 	var transit = data.get("transit",false)
-	if transit is bool and transit and buffered == 0: _refund_input(1)
+	var travelling: bool = transit is bool and transit and buffered == 0
+	fuel_paid = furnace_mode and (buffered > 0 or travelling) and data.get("fuel_paid",false) == true
+	if buffered > 0 and (station == null or (furnace_mode and not fuel_paid)): _refund_buffer()
+	if travelling:
+		_refund_input(1)
+		_refund_fuel()

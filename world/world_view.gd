@@ -31,6 +31,7 @@ const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 var farm_markers: Dictionary = {}
 var workshop_marker: MeshInstance3D
+var furnace_marker: MeshInstance3D
 var beacon_marker: Node3D
 const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
@@ -319,7 +320,7 @@ func _ready() -> void:
 		colony.clock.restore(Save.restore_clock_ticks(SAVE_PATH))
 		colony.farm.restore(Save.restore_farm(SAVE_PATH))
 		colony.water.restore(Save.restore_water_sites(SAVE_PATH))
-		colony.craft.restore(Save.restore_craft(SAVE_PATH))
+		colony.restore_production(Save.restore_craft(SAVE_PATH))
 		colony.beacon.restore(Save.restore_beacon(SAVE_PATH))
 		colony.restore_worker_positions(Save.restore_worker_settings(SAVE_PATH))
 		for c in colony.colonists:
@@ -825,7 +826,7 @@ func _refresh_layer_objects() -> void:
 	for id in satellite_views:
 		var node: Node3D = satellite_views[id]
 		node.visible = chunks.has(world.chunk_of(Vector3i(node.position))) and (full or node.position.y <= layer_y+1)
-	for node in [stockpile_view,workshop_marker,beacon_marker]:
+	for node in [stockpile_view,workshop_marker,furnace_marker,beacon_marker]:
 		if is_instance_valid(node): node.visible = full or node.position.y <= layer_y+1
 	for c in colony.colonists:
 		if colonist_views.has(c.id):
@@ -980,6 +981,13 @@ func _management_command(command: String) -> void:
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
 		"craft_site": select_action("Workshop")
+		"furnace_site": select_action("Furnace")
+		"furnace_repeat":
+			colony.furnace.repeat = not colony.furnace.repeat
+			status.text = "Furnace repeat " + ("enabled" if colony.furnace.repeat else "disabled")
+		"furnace_cancel":
+			colony.furnace.cancel()
+			status.text = "Furnace queue cancelled; unused ore and fuel returned"
 		"beacon_site": select_action("Beacon")
 		"craft_planks", "craft_stone", "craft_copper", "craft_iron", "craft_gold", "craft_diamond", "craft_heavensteel":
 			var recipe := Recipes.SAW_PLANKS
@@ -989,7 +997,8 @@ func _management_command(command: String) -> void:
 			elif command == "craft_gold": recipe = Recipes.SMELT_GOLD
 			elif command == "craft_diamond": recipe = Recipes.CUT_DIAMOND
 			elif command == "craft_heavensteel": recipe = Recipes.REFINE_HEAVENSTEEL
-			status.text = "Craft order queued" if colony.craft.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
+			var processor = colony.furnace if Recipes.requires_furnace(recipe) else colony.craft
+			status.text = "Production order queued" if processor.enqueue_recipe(recipe) else "Queue full or another recipe active; finish or cancel it first"
 		"craft_repeat":
 			colony.craft.repeat = not colony.craft.repeat
 			status.text = "%s repeat %s" % [colony.craft.output_name(),"enabled" if colony.craft.repeat else "disabled"]
@@ -1074,6 +1083,7 @@ func _refresh_management() -> void:
 			var input := int(recipe["input"])
 			var output := int(recipe["output"])
 			result = "%s | Builder with mallet\n%s\nQueued batches: %d / 16 | Repeat to 12: %s\nAvailable %s: %d | Stored %s: %d | Total output: %d\n%s" % ["Stockpile workshop" if colony.craft.station == null else "Workshop %s | Delivered %s: %d" % [str(colony.craft.station),colony.craft.input_name(),colony.craft.buffered],colony.craft.recipe_label(),colony.craft.queued,"ON" if colony.craft.repeat else "OFF",colony.craft.input_name(),logistics.available_units(input),colony.craft.output_name(),int(logistics.inventory.get(output,0)),logistics.supply_units(output),colony.craft.issue()]
+			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queued,"ON" if colony.furnace.repeat else "OFF",colony.furnace.issue()]
 		"Construction":
 			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks.\nDressed Stone: %d | 1 per Stone block." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS),logistics.available_units(ResourceTypes.DRESSED_STONE)]
 		"Zones":
@@ -1856,6 +1866,7 @@ func _update_daylight() -> void:
 func update_info() -> void:
 	_update_daylight()
 	_refresh_workshop_marker()
+	_refresh_furnace_marker()
 	_refresh_beacon_marker()
 	active_alerts = Alerts.current(colony)
 	if alerts_button != null:
@@ -1892,7 +1903,7 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.craft.snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
+	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.production_snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
 
 func _new_world_with_backup() -> void:
 	if debug_active or _new_world_dialog == null: return
@@ -2326,7 +2337,7 @@ func select_action(action: String) -> void:
 				return
 	if action != "Place": clear_build_preview()
 	if action != "Select": clear_selection()
-	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Add Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Beacon","Move colonist"]:
+	if action in ["Pan","Mine","Select","Place","Place Water","Stockpile","Add Stockpile","Inspect","Cancel","Farm","Collect Water","Workshop","Furnace","Beacon","Move colonist"]:
 		if camera_control_enabled:
 			_on_camera_control_toggled(false)
 			if camera_switch != null:
@@ -2348,9 +2359,9 @@ func select_action(action: String) -> void:
 		"Beacon":
 			clear_selection()
 			status.text = "Beacon: tap clear ground to place (4 Dressed Stone, 2 Copper Ingots); tap again to remove."
-		"Workshop":
+		"Workshop","Furnace":
 			clear_selection()
-			status.text = "Workshop: tap clear reachable ground away from depot; tap current site to remove."
+			status.text = "%s: tap clear reachable ground away from depot; tap current site to remove." % action
 		"Farm":
 			clear_selection()
 			status.text = "Farm: tap grass or dirt to add/remove a plot. Assign Farmer in Profile."
@@ -2430,23 +2441,26 @@ func pick_block(screen: Vector2) -> void:
 			if colony.beacon.position != null and stand == colony.beacon.position:
 				colony.beacon.remove()
 				status.text = "Beacon removed; materials returned"
-			elif hit.normal.y < 0.9 or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.craft.station == stand or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
+			elif hit.normal.y < 0.9 or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.craft.station == stand or colony.furnace.station == stand or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
 				status.text = "Choose clear reachable ground away from other sites"
 			elif colony.beacon.place(stand):
 				status.text = "Beacon active: nearby mining, chopping and construction work is faster"
 			else:
 				status.text = "Place one beacon on clear ground; requires 4 Dressed Stone and 2 Copper Ingots"
 			_refresh_beacon_marker()
-		"Workshop":
+		"Workshop","Furnace":
 			var stand := p+Vector3i.UP
-			if colony.craft.station != null and stand == colony.craft.station:
-				colony.craft.set_station(null)
-				status.text = "Workshop removed; materials returned; stockpile fallback"
-			elif hit.normal.y < 0.9 or not Nav.standable(world,stand) or colony.logistics._near_depot(stand) or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
-				status.text = "Choose clear reachable ground outside stockpile, farms and orders"
-			elif colony.craft.set_station(stand):
-				status.text = "Workshop designated: Hauler delivers inputs; Builder processes"
+			var processor = colony.furnace if action_mode == "Furnace" else colony.craft
+			var other = colony.craft if action_mode == "Furnace" else colony.furnace
+			if processor.station != null and stand == processor.station:
+				processor.set_station(null)
+				status.text = "%s removed; unused materials returned" % action_mode
+			elif hit.normal.y < 0.9 or not Nav.standable(world,stand) or colony.logistics._near_depot(stand) or colony.logistics.storage_occupies(stand) or other.station == stand or colony.beacon.position == stand or colony.farm.plots.has(p) or colony.water.sites.has(stand) or colony.builder.orders.has(stand) or colony.mining.is_tree_above(p) or not _workers_can_reach(stand):
+				status.text = "Choose clear reachable ground outside other sites and orders"
+			elif processor.set_station(stand):
+				status.text = "%s designated: Hauler delivers inputs; Builder processes" % action_mode
 			_refresh_workshop_marker()
+			_refresh_furnace_marker()
 		"Collect Water":
 			var stand := p+Vector3i.UP
 			if colony.water.cancel(stand):
@@ -2471,6 +2485,9 @@ func pick_block(screen: Vector2) -> void:
 			else:
 				status.text = "No free seed allotment (8 plots maximum)"
 		"Inspect":
+			if colony.furnace.station != null and p+Vector3i.UP == colony.furnace.station:
+				status.text = "Furnace: " + colony.furnace.issue()
+				return
 			if colony.craft.station != null and p+Vector3i.UP == colony.craft.station:
 				status.text = "Workshop: " + colony.craft.issue()
 				return
@@ -2553,7 +2570,7 @@ func pick_block(screen: Vector2) -> void:
 			if edit_block(p,World.Block.WATER):
 				status.text = "Still water placed"
 		"Add Stockpile":
-			if hit.normal.y < 0.9 or not Nav.standable(world,p) or not _workers_can_reach(p) or colony.craft.station == p or colony.beacon.position == p or colony.farm.plots.has(p-Vector3i.UP) or colony.water.sites.has(p) or colony.mining.is_tree_above(p-Vector3i.UP):
+			if hit.normal.y < 0.9 or not Nav.standable(world,p) or not _workers_can_reach(p) or colony.craft.station == p or colony.furnace.station == p or colony.beacon.position == p or colony.farm.plots.has(p-Vector3i.UP) or colony.water.sites.has(p) or colony.mining.is_tree_above(p-Vector3i.UP):
 				status.text = "Choose clear reachable ground away from other sites"
 				return
 			var conflict := false
@@ -2904,6 +2921,24 @@ func _refresh_workshop_marker() -> void:
 	workshop_marker.position = Vector3(colony.craft.station)+Vector3(0.5,0.025,0.5)
 	workshop_marker.visible = chunks.has(world.chunk_of(colony.craft.station)) and colony.craft.valid_station(colony.craft.station)
 
+func _refresh_furnace_marker() -> void:
+	if colony.furnace.station == null:
+		if is_instance_valid(furnace_marker): furnace_marker.queue_free()
+		furnace_marker = null
+		return
+	if not is_instance_valid(furnace_marker):
+		furnace_marker = MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.8,0.04,0.8)
+		furnace_marker.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("bb603c")
+		furnace_marker.material_override = mat
+		furnace_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(furnace_marker)
+	furnace_marker.position = Vector3(colony.furnace.station)+Vector3(0.5,0.025,0.5)
+	furnace_marker.visible = chunks.has(world.chunk_of(colony.furnace.station)) and colony.furnace.valid_station(colony.furnace.station)
+
 func _refresh_farm_marker(p: Vector3i) -> void:
 	if farm_markers.has(p):
 		var old: MeshInstance3D = farm_markers[p]
@@ -3028,6 +3063,7 @@ func _wildlife_exclusions() -> Dictionary:
 	for p in colony.builder.orders: result[p] = true
 	for row in colony.logistics.satellites.values(): result[row["position"]] = true
 	if colony.craft.station != null: result[colony.craft.station] = true
+	if colony.furnace.station != null: result[colony.furnace.station] = true
 	return result
 
 func _sync_wildlife_views(seconds: float) -> void:

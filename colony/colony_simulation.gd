@@ -7,6 +7,7 @@ const Clock = preload("res://colony/world_clock.gd")
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const WaterJobs = preload("res://colony/water_jobs.gd")
 const CraftJobs = preload("res://colony/craft_jobs.gd")
+const Recipes = preload("res://colony/recipe_registry.gd")
 const ColonyBeacon = preload("res://colony/colony_beacon.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Names = preload("res://colony/colonist_names.gd")
@@ -43,6 +44,7 @@ var builder := BuilderJobs.new()
 var farm := FarmJobs.new()
 var water := WaterJobs.new()
 var craft := CraftJobs.new()
+var furnace := CraftJobs.new()
 var beacon := ColonyBeacon.new()
 signal auto_mine_queued(position: Vector3i)
 signal auto_tree_queued(position: Vector3i)
@@ -82,6 +84,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	farm.reset()
 	water.reset()
 	craft.reset()
+	furnace.furnace_mode = true
+	furnace.reset()
 	mining.reset()
 	if not mining.mined.is_connected(_on_mining_completed):
 		mining.mined.connect(_on_mining_completed)
@@ -137,6 +141,23 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	water.workers = colonists
 	craft.workers = colonists
 	craft.logistics = logistics
+	furnace.workers = colonists
+	furnace.logistics = logistics
+
+func production_snapshot() -> Dictionary:
+	var saved := craft.snapshot()
+	saved["furnace"] = furnace.snapshot()
+	return saved
+
+func restore_production(saved: Dictionary) -> void:
+	var legacy_recipe = saved.get("recipe",0)
+	var nested = saved.get("furnace",{})
+	if not saved.has("furnace") and (legacy_recipe is int or legacy_recipe is float) and is_finite(float(legacy_recipe)) and float(legacy_recipe) == floor(float(legacy_recipe)) and Recipes.requires_furnace(int(legacy_recipe)):
+		craft.restore({})
+		furnace.restore(saved)
+	else:
+		craft.restore(saved)
+		furnace.restore(nested if nested is Dictionary else {})
 
 # Called once after the playable world's stockpile has been restored.
 # A persisted marker prevents reloading an empty pantry to regenerate supplies.
@@ -178,6 +199,7 @@ func _interrupt_exhausted(c: Colonist) -> void:
 	farm.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
+	furnace.release(c.id)
 	c.route.clear()
 	c.actions.clear()
 	c.work_progress = 0.0
@@ -265,6 +287,7 @@ func advance(delta: float) -> void:
 		farm.tick(STEP)
 		water.tick()
 		craft.tick()
+		furnace.tick()
 		# Existing jobs continue every 0.25 s; only poll for stale external
 		# excavation edits once a second. New mined blocks schedule immediately.
 		if not dig.columns.is_empty():
@@ -300,6 +323,7 @@ func advance(delta: float) -> void:
 				farm.release(colonist.id)
 				water.release(colonist.id)
 				craft.release(colonist.id)
+				furnace.release(colonist.id)
 				logistics.release(colonist.id, colonist.position)
 				colonist.work_progress = 0.0
 		# A worker can remove another worker's floor during this very tick.
@@ -379,6 +403,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	farm.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
+	furnace.release(c.id)
 	logistics.release(c.id,c.position)
 	c.route.clear()
 	c.actions.clear()
@@ -457,6 +482,7 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		farm.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
+		furnace.release(c.id)
 		c.actions.clear()
 		c.route = route
 		c.work_progress = 0.0
@@ -726,6 +752,7 @@ func _abort_route(c: Colonist,reason: String) -> void:
 	farm.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
+	furnace.release(c.id)
 	logistics.release(c.id,c.position)
 	c.route.clear()
 	c.actions.clear()
@@ -743,6 +770,7 @@ func execute(c: Colonist) -> void:
 		farm.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
+		furnace.release(c.id)
 		logistics.release(c.id, c.position)
 		c.activity="Blocked"
 		c.work_progress = 0.0
@@ -811,6 +839,8 @@ func execute(c: Colonist) -> void:
 			c.activity="Walking to water"
 		elif craft.has_assignment(c.id):
 			c.activity="Carrying workshop " + craft.input_name() if craft.in_transit else "Walking to workshop"
+		elif furnace.has_assignment(c.id):
+			c.activity="Carrying ore and fuel" if furnace.in_transit else "Walking to furnace"
 		else:
 			c.activity="Walking"
 		if rising and not logistics.carried.has(c.id): c.activity = "Jumping"
@@ -883,6 +913,9 @@ func execute(c: Colonist) -> void:
 	if craft.has_assignment(c.id):
 		craft.progress(c,STEP)
 		return
+	if furnace.has_assignment(c.id):
+		furnace.progress(c,STEP)
+		return
 	if _finish_rescue(c): return
 	if _try_recover(c): return
 	if _try_rest(c): return
@@ -925,6 +958,9 @@ func execute(c: Colonist) -> void:
 					c.activity = "Searching for trees"
 					return
 			"Builder":
+				if furnace.reserve(c):
+					c.activity = "Going to furnace"
+					return
 				if craft.reserve(c):
 					c.activity = "Going to workshop"
 					return
@@ -950,7 +986,7 @@ func execute(c: Colonist) -> void:
 				if not water.sites.is_empty() and logistics.available_units(Resources.DRINKING_WATER) < living_workers()*Balance.LOW_PER_WORKER and water.reserve(c,logistics):
 					c.activity = "Going to collect water"
 					return
-				if craft.reserve_delivery(c): return
+				if furnace.reserve_delivery(c) or craft.reserve_delivery(c): return
 				if logistics.reserve_blueprint(c) or logistics.reserve_transfer(c) or logistics.reserve(c) or logistics.reserve_balance(c):
 					return
 				if water.reserve(c,logistics):
@@ -1125,7 +1161,7 @@ func _reserve_work(c: Colonist) -> bool:
 
 ## Centralized job ownership. Work reservations may never overlap.
 func active_job_count(worker_id: int) -> int:
-	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id))
+	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
 
 func set_role(worker_id: int, new_role: String) -> bool:
 	if not new_role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"]:
@@ -1144,6 +1180,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		farm.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
+		furnace.release(c.id)
 		logistics.release(c.id,c.position)
 		c.route.clear()
 		c.actions.clear()
@@ -1258,6 +1295,7 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		farm.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
+		furnace.release(c.id)
 		logistics.release(c.id,c.position)
 		c.route.clear()
 		c.actions.clear()
@@ -1530,6 +1568,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 	farm.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
+	furnace.release(c.id)
 	manual_moves.erase(c.id)
 	_route_revisions.erase(c.id)
 	# Drop any carried resources at the landing position, not in mid-air.

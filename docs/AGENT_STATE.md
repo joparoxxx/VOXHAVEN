@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — Phase 2 dedicated furnace and fuel
+
+- Automatic overflow balancing [economy CI 47079396409](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47079396409) PASS on 4806107. Split metal recipes into an independent furnace station and queue; copper, iron, gold and Heavensteel need one Wood fuel per ore. Diamond cutting stays in workshop. Hauler physically delivers ore and fuel together, Builder processes, output enters ordinary drop hauling. Fuel rechecked against available stock at pickup; ore and fuel escrow refunded on cancellation/invalid site, consumed only on successful output. No new resource IDs or asset files; simple ground marker.
+- Existing craft save dictionary gains optional nested furnace state; legacy metal queue/site migrated, unfueled legacy ore escrow returned. Added production controls, focused economy regression registration and equipment/fuel tests. Economy CI pending; full Godot/APK/device NOT RUN. Next: verify and implement mixed production queues.
+
+
 ## 2026-12-03 — Phase 2 automatic stockpile balancing
 
 - Satellite blueprint supply [economy CI 47076985115](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47076985115) PASS on dbf29c2. Added opt-in satellite overflow balancing as idle Hauler work after ordinary collection, explicit exports and blueprint supply. At 80% source fill (minus reserved outgoing stock), reserve real transfers keeping at least 75% source stock and capping destination fill at 50%, including incoming claims. Prefer main then eligible receiving satellites. Filters, work zones, routes and bag capacity apply; explicit export overrides auto mode.

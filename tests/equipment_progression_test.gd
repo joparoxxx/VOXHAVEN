@@ -15,10 +15,12 @@ func _initialize() -> void:
 	var equipment := _tools_and_recipes()
 	var generation := _world_versions()
 	var enhancement := _enhancement()
+	var fuel := _furnace_escrow()
+	print("Furnace fuel escrow and legacy migration: ","PASS" if fuel else "FAIL")
 	print("Tool enhancement transactions, timing and persistence: ","PASS" if enhancement else "FAIL")
 	print("Advanced equipment transactions and recipes: ","PASS" if equipment else "FAIL")
 	print("Versioned ore generation and persistence: ","PASS" if generation else "FAIL")
-	quit(0 if equipment and generation and enhancement else 1)
+	quit(0 if equipment and generation and enhancement and fuel else 1)
 
 func _tools_and_recipes() -> bool:
 	var world := FlatWorld.new()
@@ -46,11 +48,34 @@ func _tools_and_recipes() -> bool:
 		stock.inventory[input] = 1
 		c.position = stock.depot
 		c.route.clear()
-		if not colony.craft.enqueue_recipe(recipe_id) or not colony.craft.reserve(c): return false
+		var processor = colony.furnace if Recipes.requires_furnace(recipe_id) else colony.craft
+		if not processor.enqueue_recipe(recipe_id): return false
+		if Recipes.requires_furnace(recipe_id):
+			if colony.craft.enqueue_recipe(recipe_id) or processor.reserve(c): return false
+			if not processor.set_station(Vector3i(3,50,0)): return false
+			var hauler = colony.colonists[1]
+			hauler.health = 100.0
+			hauler.job_role = "Hauler"
+			hauler.position = Vector3i(0,50,1)
+			hauler.route.clear()
+			if processor.reserve_delivery(hauler): return false
+			stock.inventory[Resources.WOOD] = 1
+			if not processor.reserve_delivery(hauler): return false
+			if not hauler.route.is_empty(): hauler.position = hauler.route[-1]
+			hauler.route.clear()
+			if not processor.progress(hauler,Colony.STEP): return false
+			hauler.position = processor.station
+			hauler.route.clear()
+			if not processor.progress(hauler,Colony.STEP): return false
+			hauler.health = 0.0
+			if stock.available_units(Resources.WOOD) != 0 or not processor.fuel_paid: return false
+		if not processor.reserve(c): return false
+		if not c.route.is_empty(): c.position = c.route[-1]
+		c.route.clear()
 		for i in range(40):
-			if not colony.craft.has_assignment(c.id): break
-			colony.craft.progress(c,Colony.STEP)
-		if stock.available_units(input) != 0 or stock.supply_units(output) != 1 or colony.craft.has_assignment(c.id): return false
+			if not processor.has_assignment(c.id): break
+			processor.progress(c,Colony.STEP)
+		if stock.available_units(input) != 0 or stock.supply_units(output) != 1 or processor.has_assignment(c.id) or processor.fuel_paid: return false
 		colony.mining.drops.clear()
 	# Distinct durability and speed; gold is optional, not required.
 	if Tools.max_durability(Tools.GOLD_PICKAXE) >= Tools.max_durability(Tools.IRON_PICKAXE): return false
@@ -152,3 +177,33 @@ func _world_versions() -> bool:
 		ok = ok and seen.has(block) and lookup.has(Vector2i(block,0))
 	if not ok: printerr("FAIL: ore generation seen=",seen)
 	return ok
+
+func _furnace_escrow() -> bool:
+	var world := FlatWorld.new()
+	for x in range(8):
+		for z in range(-1,2): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.logistics.terrain = world
+	var stock = colony.logistics
+	var furnace = colony.furnace
+	var c = colony.colonists[0]
+	c.job_role = "Hauler"
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	if not furnace.set_station(Vector3i(4,50,0)) or not furnace.enqueue_recipe(Recipes.SMELT_IRON): return false
+	stock.inventory[World.Block.IRON_ORE] = 1
+	stock.inventory[Resources.WOOD] = 1
+	if not furnace.reserve_delivery(c) or not furnace.progress(c,Colony.STEP): return false
+	var saved := colony.production_snapshot()
+	var copy := Colony.new()
+	copy.initialize(Vector3i(0,50,0))
+	copy.logistics.terrain = world
+	copy.logistics.restore(stock.snapshot())
+	copy.restore_production(saved)
+	if copy.logistics.available_units(Resources.WOOD) != 1 or copy.logistics.available_units(World.Block.IRON_ORE) != 1 or copy.furnace.queued != 1: return false
+	furnace.cancel()
+	if stock.available_units(Resources.WOOD) != 1 or stock.available_units(World.Block.IRON_ORE) != 1: return false
+	stock.inventory.clear()
+	colony.restore_production({"recipe":Recipes.SMELT_IRON,"queued":2,"station":[4,50,0],"buffered":1})
+	return colony.furnace.queued == 2 and colony.furnace.buffered == 0 and stock.available_units(World.Block.IRON_ORE) == 1 and stock.available_units(Resources.WOOD) == 0 and colony.craft.queued == 0

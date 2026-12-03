@@ -20,3 +20,6 @@ const RECIPES := {
 }
 static func recipe(id: int) -> Dictionary:
 	return RECIPES.get(id,{})
+
+static func requires_furnace(id: int) -> bool:
+	return id in [SMELT_COPPER,SMELT_IRON,SMELT_GOLD,REFINE_HEAVENSTEEL]
