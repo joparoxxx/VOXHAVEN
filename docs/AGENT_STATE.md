@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — animated furnace presentation
+- Owner approved furnace preview and asked for in-game fire animation. Reused existing BL-R7.2 stone-brick furnace mesh, shared atlas, appended hollow chimney and three bounded flame cuboids. Active fire reads actual processing, paid Wood fuel, buffered ore and worker state. Compact rear-edge display avoids changing the existing traversable station rule; no collision, gameplay, saves or GLB changes. Added furnace visual regression and 4 PNGs to Visual validation. New CI pending; Android and art review NOT RUN.
+
+
 ## 2026-12-03 — Phase 2 dedicated furnace and fuel
 
 - Automatic overflow balancing [economy CI 47079396409](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47079396409) PASS on 4806107. Split metal recipes into an independent furnace station and queue; copper, iron, gold and Heavensteel need one Wood fuel per ore. Diamond cutting stays in workshop. Hauler physically delivers ore and fuel together, Builder processes, output enters ordinary drop hauling. Fuel rechecked against available stock at pickup; ore and fuel escrow refunded on cancellation/invalid site, consumed only on successful output. No new resource IDs or asset files; simple ground marker.

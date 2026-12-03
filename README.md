@@ -40,7 +40,7 @@ With Camera OFF and no terrain work tool active, tap a visible colonist to selec
 
 ## Furnace and fuel
 
-Production → Designate furnace on clear reachable ground. Queue copper, iron, gold or Heavensteel smelting; each batch uses one ore and one Wood fuel. A Hauler delivers both inputs, a Builder processes, and the output is hauled normally. Workshop has an independent queue for planks, dressed stone and diamond cutting. Unused input and fuel return on cancel; legacy metal queues migrate to furnace. Separate repeat/cancel controls. Prototype marker only; no new models. Focused economy validation pending.
+Production → Designate furnace on clear reachable ground. Queue copper, iron, gold or Heavensteel smelting; each batch uses one ore and one Wood fuel. A Hauler delivers both inputs, a Builder processes, and the output is hauled normally. Workshop has an independent queue for planks, dressed stone and diamond cutting. Unused input and fuel return on cancel; legacy metal queues migrate to furnace. Separate repeat/cancel controls. Furnace uses the existing stone-brick library mesh with procedural chimney and animated hearth fire while processing paid ore/fuel. Compact visual display preserves the existing work stand. High/Custom shadows permits a small shadowless glow. Visual validation pending; no new GLB.
 
 ## Automatic stockpile balancing
 

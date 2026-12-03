@@ -66,6 +66,13 @@ jobs:
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/atmosphere_visual_test.gd 2>&1 | tee visual-atmosphere.log
           if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-atmosphere.log; then exit 1; fi
           grep -Fx 'Atmosphere failures: 0' visual-atmosphere.log
+      - name: Furnace ignition, animation and extinguishing
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/furnace_visual_test.gd 2>&1 | tee visual-furnace.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-furnace.log; then exit 1; fi
+          grep -Fx 'Furnace visual failures: 0' visual-furnace.log
       - name: Existing model, texture and animation regressions
         if: steps.import.outcome == 'success' && (success() || failure())
         run: |

@@ -24,6 +24,7 @@ const Developer = preload("res://world/developer_tools.gd")
 const HouseShell = preload("res://colony/house_shell.gd")
 const BuilderJobs = preload("res://colony/builder_jobs.gd")
 const FurnitureVisuals = preload("res://world/props_visual_library.gd")
+const FurnaceView = preload("res://world/furnace_view.gd")
 const ArchitectureVisuals = preload("res://world/architecture_visual_library.gd")
 const HOUSE_SHELL := 1001
 const FarmJobs = preload("res://colony/farm_jobs.gd")
@@ -31,7 +32,7 @@ const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
 var farm_markers: Dictionary = {}
 var workshop_marker: MeshInstance3D
-var furnace_marker: MeshInstance3D
+var furnace_marker: FurnaceView
 var beacon_marker: Node3D
 const WaterJobs = preload("res://colony/water_jobs.gd")
 var water_markers: Dictionary = {}
@@ -826,7 +827,8 @@ func _refresh_layer_objects() -> void:
 	for id in satellite_views:
 		var node: Node3D = satellite_views[id]
 		node.visible = chunks.has(world.chunk_of(Vector3i(node.position))) and (full or node.position.y <= layer_y+1)
-	for node in [stockpile_view,workshop_marker,furnace_marker,beacon_marker]:
+	if is_instance_valid(furnace_marker): furnace_marker.visible = _furnace_visible()
+	for node in [stockpile_view,workshop_marker,beacon_marker]:
 		if is_instance_valid(node): node.visible = full or node.position.y <= layer_y+1
 	for c in colony.colonists:
 		if colonist_views.has(c.id):
@@ -2927,17 +2929,19 @@ func _refresh_furnace_marker() -> void:
 		furnace_marker = null
 		return
 	if not is_instance_valid(furnace_marker):
-		furnace_marker = MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.8,0.04,0.8)
-		furnace_marker.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("bb603c")
-		furnace_marker.material_override = mat
-		furnace_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		furnace_marker = FurnaceView.new()
+		furnace_marker.name = "FurnaceView"
 		add_child(furnace_marker)
-	furnace_marker.position = Vector3(colony.furnace.station)+Vector3(0.5,0.025,0.5)
-	furnace_marker.visible = chunks.has(world.chunk_of(colony.furnace.station)) and colony.furnace.valid_station(colony.furnace.station)
+	# The current station is also the Builder's work stand. Place a compact
+	# display at its rear edge to leave the center accessible visually.
+	furnace_marker.scale = Vector3(0.72,0.85,0.42)
+	furnace_marker.position = Vector3(colony.furnace.station)+Vector3(0.5,0.0,0.21)
+	furnace_marker.visible = _furnace_visible()
+	furnace_marker.set_burning(FurnaceView.active_processing(colony.furnace),bool(graphics_options.get("shadows",false)))
+
+func _furnace_visible() -> bool:
+	if colony.furnace.station == null: return false
+	return chunks.has(world.chunk_of(colony.furnace.station)) and colony.furnace.valid_station(colony.furnace.station) and (layer_y == World.HEIGHT-1 or colony.furnace.station.y <= layer_y+1)
 
 func _refresh_farm_marker(p: Vector3i) -> void:
 	if farm_markers.has(p):
@@ -3107,6 +3111,9 @@ func _process(_delta: float) -> void:
 		_refresh_layer_objects()
 		_update_mining_cracks()
 	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
+	if is_instance_valid(furnace_marker):
+		furnace_marker.set_burning(FurnaceView.active_processing(colony.furnace),bool(graphics_options.get("shadows",false)))
+		furnace_marker.tick(_delta if simulation_speed > 0.0 else 0.0)
 	var full_atmosphere := layer_y == World.HEIGHT-1
 	if sky_atmosphere.active: sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
 	sky_atmosphere.tick(_delta,graphics_options,full_atmosphere)
