@@ -8,4 +8,4 @@ Previous initial Wood bag validation PASS: commit b25a7cab, run 46624046372. Pha
 
 ## Hauler visual prototypes — 2026-12-03
 
-Owner approved a visual progression from hand carry to shoulder sack, carrier frame, wheelbarrow, cart and Haven Sled. Six original prototype GLBs and ten reusable rank badges are documented in `assets/block_library/equipment/hauler/README.md`. None is wired to the Hauler; animations, path clearance, glint and device acceptance remain open. Gameplay tier and rank behavior is unchanged. Local isolated Godot 4.7.2 import and focused structural test PASS; Godot 4.5.1 visual CI pending.
+Owner approved a visual progression from hand carry to shoulder sack, carrier frame, wheelbarrow, cart and Haven Sled. Six original prototype GLBs and ten reusable rank badges are documented in `assets/block_library/equipment/hauler/README.md`. None is wired to the Hauler; animations, path clearance, glint and device acceptance remain open. Gameplay tier and rank behavior is unchanged. Local isolated Godot 4.7.2 import and focused structural test PASS; Godot 4.5.1 visual CI PASS on 0574a7e (run 47096947146).
