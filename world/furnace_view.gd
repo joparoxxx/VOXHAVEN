@@ -84,7 +84,7 @@ func _update_flames() -> void:
 static func body_mesh() -> ArrayMesh:
 	if cached_body != null: return cached_body
 	var original := Props.mesh_for(ASSET_ID)
-	if original == null: return null
+	if original == null or original.get_surface_count() != 1: return null
 	var arrays := original.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -108,13 +108,26 @@ static func body_mesh() -> ArrayMesh:
 		[Vector3(-0.0625,1.25,-0.125),Vector3(0.0625,1.3125,0.0625)]
 	]:
 		_append_box(vertices,normals,uv,indices,box[0],box[1])
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_INDEX] = indices
-	cached_body = ArrayMesh.new()
-	cached_body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	cached_body.surface_set_material(0,original.surface_get_material(0))
+	# Godot may return generated tangent data from surface_get_arrays().
+	# It describes the original vertex count only. Build a fresh array
+	# containing exactly the channels maintained by the chimney builder.
+	# The shared matte atlas material does not use a normal map.
+	var combined := []
+	combined.resize(Mesh.ARRAY_MAX)
+	combined[Mesh.ARRAY_VERTEX] = vertices
+	combined[Mesh.ARRAY_NORMAL] = normals
+	combined[Mesh.ARRAY_TEX_UV] = uv
+	combined[Mesh.ARRAY_INDEX] = indices
+	if vertices.is_empty() or normals.size() != vertices.size() or uv.size() != vertices.size() or indices.is_empty() or indices.size()%3 != 0:
+		push_error("Furnace geometry has inconsistent attribute counts")
+		return original
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,combined)
+	if result.get_surface_count() != 1:
+		push_error("Furnace chimney mesh assembly failed")
+		return original
+	result.surface_set_material(0,original.surface_get_material(0))
+	cached_body = result
 	return cached_body
 
 static func _append_box(v: PackedVector3Array,n: PackedVector3Array,uv: PackedVector2Array,idx: PackedInt32Array,lo: Vector3,hi: Vector3) -> void:

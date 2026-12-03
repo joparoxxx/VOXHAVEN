@@ -41,8 +41,24 @@ func _run() -> void:
 		quit(1)
 		return
 	check(mesh.get_surface_count() == 1,"one body surface and shared atlas")
-	check(mesh.surface_get_array_index_len(0)/3+Furnace.FLAME_COUNT*12 <= 200,"body and flame triangle budget")
-	check(absf(mesh.get_aabb().size.y-1.3125) < 0.001,"chimney height and bottom origin")
+	if mesh.get_surface_count() != 1:
+		quit(1)
+		return
+	var body_arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = body_arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = body_arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = body_arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = body_arrays[Mesh.ARRAY_INDEX]
+	check(vertices.size() == 328 and normals.size() == vertices.size() and uv.size() == vertices.size(),"complete vertex, normal and UV channels")
+	var tangent_data: Variant = body_arrays[Mesh.ARRAY_TANGENT]
+	check(tangent_data == null or tangent_data.size() == vertices.size()*4,"no stale tangent channel")
+	var valid_indices := true
+	for index in indices:
+		if index < 0 or index >= vertices.size(): valid_indices = false
+	check(valid_indices and indices.size() == 492,"all body and chimney triangles present")
+	check(indices.size()/3+Furnace.FLAME_COUNT*12 == 200,"body and flame triangle budget")
+	check(absf(mesh.get_aabb().size.y-1.3125) < 0.001 and absf(mesh.get_aabb().position.y) < 0.001,"chimney height and bottom origin")
+	check(mesh.surface_get_material(0) != null and furnace.body.mesh == mesh,"valid shared body material in displayed mesh")
 	var processor := Craft.new()
 	processor.furnace_mode = true
 	processor.station = Vector3i.ZERO
@@ -67,6 +83,7 @@ func _run() -> void:
 	camera.look_at(Vector3(0,0.62,0))
 	camera.make_current()
 	var idle := await capture("17_furnace_idle.png")
+	check(nonempty_body(idle),"opaque furnace body visible before ignition")
 	furnace.set_burning(Furnace.active_processing(processor),false)
 	check(furnace.fire.visible and not furnace.glow.visible,"active flames with cheap lighting")
 	var active := await capture("18_furnace_active.png")
@@ -112,3 +129,13 @@ func image_delta(a: Image,b: Image) -> float:
 			sum += (absf(p.r-q.r)+absf(p.g-q.g)+absf(p.b-q.b))/3.0
 			count += 1
 	return sum/maxi(1,count)
+
+func nonempty_body(image: Image) -> bool:
+	if image == null or image.is_empty(): return false
+	var background := image.get_pixel(0,0)
+	var hits := 0
+	for y in range(image.get_height()/4, image.get_height()*3/4,4):
+		for x in range(image.get_width()/4,image.get_width()*3/4,4):
+			var c := image.get_pixel(x,y)
+			if absf(c.r-background.r)+absf(c.g-background.g)+absf(c.b-background.b) > 0.10: hits += 1
+	return hits > 40

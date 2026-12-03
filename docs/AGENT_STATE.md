@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-03 — furnace mesh repair
+- Visual 47086829363 FAILED only furnace fixture: stale tangent channel from original surface after chimney vertices appended caused invalid array format and empty body. Other visual steps including atmosphere PASS. Build fresh attribute arrays, validate vertex channels and indices, guard surface creation, preserve original fallback on error. Stronger fixture requires actual visible idle body, exact geometry and four evidence PNGs; new visual CI pending. No gameplay/GLB/APK changes, Android NOT RUN.
+
+
 ## 2026-12-03 — Phase 2 mixed production queues
 
 - Furnace/fuel [economy CI 47084408417](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47084408417) PASS on f3a9744. Animated furnace presentation 259dd8b retained unchanged; its separate visual CI 47086829363 was running at this checkpoint.
