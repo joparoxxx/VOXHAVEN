@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 7 deterministic nonlethal events
+
+- Phase 6 full 47314985074 PASS on 9cc84f5; preserve d49efb3 CL1 presentation and documentation.
+- Implemented bounded event_director.gd: two reversible opportunities, two mild challenges (Normal opt-in), forecast, response, activation, cooldown, early safety resolution and persisted 12-entry history. Existing crop/shore rates only; no grants or destruction.
+- Events UI actions and notices wired; test lifecycle, fairness, save/load, clock pause and rates. Registered economy/all/full; focused economy CI pending. No full Godot dispatch or APK requested in this turn.
+- RTS combat is still deferred by roadmap physical gates, not implemented. Next verify event suite, complete physical acceptance and extend event/defense slices only when eligible.
+
 ## 2026-12-04 — CL1 colonist presentation
 
 The five CL1 body styles share joint-mounted face and workwear details across all 11 model variants. Godot 4.5.1 Compatibility passed CL1 view integration, legacy colonist imports, the local visual-only suite and frozen-world startup. See the [rendered lineup](images/colonist-lineup.png). Physical Android frame time and owner art review remain open.

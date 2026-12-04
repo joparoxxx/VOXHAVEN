@@ -1,5 +1,15 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 7 event director first vertical slice
+
+Phase 6 full Godot 47314985074 PASS on 9cc84f5. Preserve later CL1 presentation work and world identity.
+
+- 7.1/7.2/7.3: deterministic bounded event director, forecast → offered/active → resolved → cooldown, two opt-in supply opportunities and two mild environmental challenges. Actual crop/collection multipliers only; no free stock, destructive terrain effects, recruitment or NPC rewards. Save current event, sequence, deadlines and last 12 transitions in existing production snapshot.
+- 7.4: three-day grace from activation, two-day cooldown, one event at a time, 10s evaluation interval; Normal explicitly enables nonlethal challenges, Calm default opportunities only. Challenges require farm and shore, living workers, available food/water ≥ two per worker, and health/need thresholds; resolve early when safety fails. Provisional multipliers and timings.
+- 7.5: Events & alerts summary with forecast, remaining time, impact, advice, history, accept/decline, acknowledge, mode toggle, pause and center settlement. No forced camera or pause.
+- 7.6/RTS: night-only Walker combat and defenses remain deferred behind existing physical Android and recovery/housing acceptance gates. No zombie spawn, attacks, structure damage, new units or map changes in this batch. Direction unchanged; no stages. Remaining 7.2 visitors/newcomers/trade/other events depend on later approved systems.
+- Added event_director_test to economy/all and full Godot registration; focused economy CI pending. Full validation not explicitly requested for this turn, so retain manual-only policy. Physical QA remains NOT RUN; Phase 7 is partial.
+
 ## 2026-12-04 — Phase 6 environment implementation batch
 
 Phase 5 full Godot 47313022394 PASS on eb311e9. Owner explicitly requests Phase 6 and full Godot. Preserve world identity, terrain generation, static water and existing saves.
@@ -9,7 +19,7 @@ Phase 5 full Godot 47313022394 PASS on eb311e9. Owner explicitly requests Phase 
 - 6.3: bounded cached moisture within two blocks, water at soil height or one below; existing static channels/sources, dry fallback (0.95x), irrigated 1.15x, no new water creation, consumption, material cost or fluid propagation. Existing placement rules unchanged. Provisional tuning; seasonal resource balance not physically profiled.
 - 6.4: Inspect reads existing biome, generated surface and bounded underground stand candidate (not guaranteed route); no generator/ore/biome replacement. Further cave exploration, vegetation distribution and access expansion remain open.
 - P0 chunk lifecycle: retain pending loaded dirty chunks across camera center/radius changes, including retained unload-buffer chunks; stale active results retry if still loaded. Deterministic queue regression; actual mesh/collision/device acceptance remains open.
-- environment_test registered in terrain/economy/worldgen/all and full Godot. Full validation explicitly requested; results pending. No APK, no combat, no fluid simulation. Phase 6 broader gates and Android QA remain open.
+- environment_test registered in terrain/economy/worldgen/all and full Godot. Full Godot 47314985074 PASS on 9cc84f5. No APK, no combat, no fluid simulation. Phase 6 broader gates and Android QA remain open.
 
 ## 2026-12-04 — Phase 5 implementation batch
 

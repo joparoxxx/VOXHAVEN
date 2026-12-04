@@ -1011,6 +1011,13 @@ func _management_command(command: String) -> void:
 	# Only explicitly supported actions are dispatched; no placeholder command mutates state.
 	_reset_touch_gesture()
 	match command:
+		"event_accept", "event_decline":
+			status.text = "Event response recorded" if colony.respond_event(command == "event_accept") else "No open event offer"
+		"event_ack":
+			status.text = "Event notice acknowledged" if colony.events.acknowledge() else "No new event notice"
+		"event_mode":
+			colony.toggle_event_mode()
+			status.text = "Events: "+colony.events.mode.capitalize()+" (no combat)"
 		"profile": _open_colonist_profile()
 		"center": center_colony_camera()
 		"storage": _on_tool_selected(TOOL_OPTIONS.find("Storage Settings"))
@@ -1166,7 +1173,7 @@ func _refresh_management() -> void:
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":
-			result = "No active alerts." if active_alerts.is_empty() else "\n\n".join(active_alerts)
+			result = colony.events.summary(colony.clock.ticks)+"\n\n"+("No active alerts." if active_alerts.is_empty() else "\n\n".join(active_alerts))
 		"Needs & health":
 			var lines := PackedStringArray([_housing_summary()])
 			lines.append("Food: %d | Drinking water: %d | Shores: %d / %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER),colony.water.sites.size(),WaterJobs.MAX_SITES])
@@ -1955,6 +1962,8 @@ func update_info() -> void:
 	_refresh_furnace_marker()
 	_refresh_beacon_marker()
 	active_alerts = Alerts.current(colony)
+	var event_notice := colony.events.notice()
+	if not event_notice.is_empty(): active_alerts.append(event_notice)
 	if alerts_button != null:
 		alerts_button.text = "Alerts %d" % active_alerts.size()
 	if clock_label != null:

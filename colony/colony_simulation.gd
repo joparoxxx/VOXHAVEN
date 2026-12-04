@@ -22,6 +22,9 @@ const ResourceDiscovery = preload("res://colony/resource_discovery.gd")
 const BuilderJobs = preload("res://colony/builder_jobs.gd")
 const DailyEconomy = preload("res://colony/daily_economy.gd")
 const Climate = preload("res://colony/climate.gd")
+const Events = preload("res://colony/event_director.gd")
+var events := Events.new()
+var _last_event_tick := -1
 var environment_enabled := false
 var climate_state: Dictionary = {}
 var climate_seed := 0
@@ -122,6 +125,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	elapsed = 0.0
 	clock.restore(Clock.START_TICK)
 	daily_economy.reset(clock.day())
+	events.reset(clock.ticks)
+	_last_event_tick = -1
 	environment_enabled = false
 	climate_state.clear()
 	farm.irrigation_enabled = false
@@ -179,10 +184,13 @@ func production_snapshot() -> Dictionary:
 	var saved := craft.snapshot()
 	saved["furnace"] = furnace.snapshot()
 	saved["daily_economy"] = daily_economy.snapshot()
+	saved["events"] = events.snapshot()
 	return saved
 
 func restore_production(saved: Dictionary) -> void:
 	daily_economy.restore(saved.get("daily_economy",{}),clock.day())
+	events.restore(saved.get("events",{}),clock.ticks)
+	_last_event_tick = -1
 	var legacy_recipe = saved.get("recipe",0)
 	var nested = saved.get("furnace",{})
 	if not saved.has("furnace") and (legacy_recipe is int or legacy_recipe is float) and is_finite(float(legacy_recipe)) and float(legacy_recipe) == floor(float(legacy_recipe)) and Recipes.requires_furnace(int(legacy_recipe)):
@@ -395,8 +403,31 @@ func _update_environment() -> void:
 	climate_seed = terrain.world_seed
 	climate_state = Climate.sample(climate_seed,clock.ticks)
 	farm.irrigation_enabled = true
-	farm.climate_growth = Climate.growth_rate(climate_state)
-	water.collection_rate = Climate.collection_rate(climate_state)
+	_apply_event_rates()
+
+func _apply_event_rates() -> void:
+	if climate_state.is_empty(): return
+	farm.climate_growth = Climate.growth_rate(climate_state)*events.multiplier("growth")
+	water.collection_rate = Climate.collection_rate(climate_state)*events.multiplier("water")
+
+func _update_events() -> void:
+	if not environment_enabled or not recovery_enabled or terrain == null or _last_event_tick == clock.ticks or clock.ticks % Events.EVALUATE_INTERVAL != 0: return
+	_last_event_tick = clock.ticks
+	var living := living_workers()
+	var safe := living > 0 and logistics.available_units(Resources.FOOD) >= living*2 and logistics.available_units(Resources.DRINKING_WATER) >= living*2
+	for worker in colonists:
+		if worker.health > 0.0 and (worker.health < 50.0 or worker.hunger >= Balance.WARNING or worker.thirst >= Balance.WARNING): safe = false
+	events.evaluate(clock.ticks,terrain.world_seed,living,not farm.plots.is_empty(),not water.sites.is_empty(),safe,int(climate_state.get("season",0)))
+	_apply_event_rates()
+
+func respond_event(accept: bool) -> bool:
+	if not events.respond(clock.ticks,accept): return false
+	_apply_event_rates()
+	return true
+
+func toggle_event_mode() -> void:
+	events.toggle_mode(clock.ticks)
+	_apply_event_rates()
 
 func environment_summary() -> String:
 	if not environment_enabled or terrain == null: return "Climate inactive"
@@ -417,6 +448,7 @@ func advance(delta: float) -> void:
 	var steps := 0
 	while accumulator >= STEP and steps < MAX_STEPS:
 		_update_environment()
+		_update_events()
 		farm.tick(STEP)
 		water.tick()
 		craft.tick()
@@ -469,6 +501,7 @@ func advance(delta: float) -> void:
 		elapsed += STEP
 		clock.advance_tick()
 		_update_environment()
+		_update_events()
 		daily_economy.roll(clock.day())
 		if clock.ticks % SOCIAL_INTERVAL == 0: _social_tick()
 		steps += 1
