@@ -4,7 +4,7 @@
 
 - Phase 4 focused economy 47311172590 verified successful; preserve latest documentation reconciliation f2935e9.
 - Added daily_economy.gd, commit-point recipe/build/farm/water signals and mining/wood/recovery counters, two-day bounded snapshot in existing craft save. No transfer production or double-counted claims; first day partial. Equipment/utility outflows not included.
-- Added workstation room classification, supply growth-readiness reasons and bounded observational familiarity with profile/save integration. Existing terrain, job control, roles, combat-disabled and population unchanged. Tests extended in settlement_test and colony_simulation_test. Full Godot explicitly requested; trigger pending. Physical QA, P0 chunk rebuild regression, completed-building copying, social action expansion and recruitment remain open.
+- Added workstation room classification, supply growth-readiness reasons and bounded observational familiarity with profile/save integration. Existing terrain, job control, roles, combat-disabled and population unchanged. Tests extended in settlement_test and colony_simulation_test. Full Godot explicitly requested: [47313022394](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47313022394) on eb311e9 registered; result pending. Manual-only trigger restored. Physical QA, P0 chunk rebuild regression, completed-building copying, social action expansion and recruitment remain open.
 
 ## 2026-12-04 — Phase 4–9 roadmap reconciliation
 
