@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Rustic character detail pass
+- Owner requests more detail. Added stepped hair locks, ears, cheek and eye layers, split beards, visible shirt panels, collars, metal buckles, straps, role-specific workwear and small miner/farmer headgear, cuff/boot detail. Still six cached single-surface body meshes; triangle ceiling 1100 for body geometry (equipment separate). Higher geometry cost than original 600-triangle target; device profiling pending. Full Godot validation captures actual model preview sheets; visual acceptance not claimed until inspected.
+
 ## 2026-12-04 — Rustic voxel colonist direction
 - Owner approved rustic voxel character design, varied natural skin/hair, ivory/charcoal/earth tones, chunky geometry, job-colored outfits. First implementation replaces six CL1 body mesh batches with deterministic, cached vertex-colored cuboids while retaining original animated joints/sockets/equipment, stable ID, scale and save format. Existing GLBs preserved. 24 identity variants; role updates refresh clothing even if scene ID is unchanged. New tests in CL1 suite; actual rendered and phone acceptance pending.
 

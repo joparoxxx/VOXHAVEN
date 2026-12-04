@@ -169,6 +169,12 @@ jobs:
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/cl1_models_test.gd 2>&1 | tee cl1_models.log
           if grep -E 'SCRIPT ERROR:|ERROR:' cl1_models.log; then exit 1; fi
+      - name: Rustic character studio previews
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/rustic_character_preview.gd 2>&1 | tee rustic_character_preview.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' rustic_character_preview.log; then exit 1; fi
+          test -s rustic_characters_01_12.png && test -s rustic_characters_13_24.png && test -s rustic_job_outfits.png
       - name: Colony simulation and AI tests
         run: |
           set -o pipefail
@@ -196,4 +202,6 @@ jobs:
           path: |
             *.log
             terrain_preview.png
+            rustic_characters_*.png
+            rustic_job_outfits.png
           retention-days: 3

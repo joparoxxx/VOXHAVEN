@@ -6,3 +6,8 @@ Owner-approved reference: original rustic voxel style, not a traced or copied ch
 - Existing CL1 male/female/miner/lumberjack/hauler animated rig, bounds and sockets retained; six original mesh batches hidden and replaced by cached single-surface colored geometry in their existing joint coordinates.
 - No new textures, GLBs, gameplay, physical age or save fields. Original model files are untouched. New original procedural source: colony/rustic_colonist_visual.gd. Project-owned art, pending visual acceptance.
 - Validation: existing CL1 import/clip tests plus identity, batch replacement, reuse checks. Device measurements and actual gameplay-scale render inspection remain mandatory before acceptance.
+
+## Detail pass V2
+- Expanded geometry (not textures): cheek/ear/eye layering, distinct stepped hair and beard silhouettes, placket, collars, buckles, pockets, braces, apron, shoulder/cuff and boot layers. Miner and farmer headwear, timber braces, hauler harness; existing tools remain untouched.
+- Body mesh ceiling 1100 triangles, excluding original attached equipment. Six surfaces across animated body joints; cache reuses identity/role/bounds. Higher detail than prior target; device performance NOT RUN.
+- Full validation produces `rustic_characters_01_12.png`, `rustic_characters_13_24.png`, and `rustic_job_outfits.png` from actual runtime mesh/rig. These are studio previews, not gameplay performance evidence.

@@ -111,6 +111,7 @@ func check_rustic_variants() -> void:
 		root.add_child(view)
 		view.setup(c)
 		check(view.using_cl1 and CL1.has_all_clips(view.model),role+": original rig and animations")
+		var triangles := 0
 		for part in Rustic.PARTS:
 			var source := view.model.find_child("batch_"+part,true,false) as MeshInstance3D
 			var name_text: String = {"body":"Workwear","head":"FaceDetails"}.get(part,"Rustic_"+part)
@@ -118,6 +119,8 @@ func check_rustic_variants() -> void:
 			check(source != null and not source.visible and replacement != null,role+": replaces visual batch "+part)
 			if replacement != null and replacement.mesh != null:
 				check(replacement.mesh.get_surface_count() == 1,role+": one material surface per animated joint")
+				triangles += int(replacement.mesh.surface_get_array_index_len(0)/3)
+		check(triangles >= 500 and triangles <= Rustic.BODY_TRIANGLE_CAP,role+": detailed body triangle budget (%d)" % triangles)
 		var face := view.model.find_child("FaceDetails",true,false) as MeshInstance3D
 		if face != null:
 			var before := face.mesh

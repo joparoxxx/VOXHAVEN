@@ -3,6 +3,8 @@ extends RefCounted
 ## sockets and equipment; replace ONLY the six visible body mesh batches.
 ## No generated GLB, no texture dependency, no save or simulation changes.
 const VARIANT_COUNT := 24
+# Detail geometry is still one surface per joint; enforce a measured mesh cap.
+const BODY_TRIANGLE_CAP := 1100
 const PARTS := ["head","body","arm_l","arm_r","leg_l","leg_r"]
 const SKINS := ["e3b994","c69b75","b4815c","986749","744a35","57392b"]
 const HAIR := ["352720","554034","80543b","aa794c","b6a68f","e5dfd1"]
@@ -52,7 +54,7 @@ static func apply(model: Node3D, model_id: String, identifier: int, role: String
 		var bounds := original.mesh.get_aabb()
 		# Key includes actual joint geometry bounds, preventing an equipment
 		# variant from accidentally reusing an incompatible body mesh.
-		var key := "%s|%s|%s|%s|%s" % [body_style,part,person["variant"],role if part.begins_with("arm") or part == "body" else "",str(bounds)]
+		var key := "%s|%s|%s|%s|%s" % [body_style,part,person["variant"],role if part.begins_with("arm") or part == "body" or part == "head" else "",str(bounds)]
 		if not _cache.has(key):
 			_cache[key] = _build(part,bounds,person,role,body_style)
 		replacement.mesh = _cache[key]
@@ -95,70 +97,154 @@ static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String
 	var skin: Color = p["skin"]
 	var hair: Color = p["hair"]
 	var coat := outfit(role,p)
+	var variant: int = p["variant"]
+	var leather := Color("79523a")
+	var trim := coat.lightened(0.16)
 	if part == "head":
-		# Face and crown stay within the original rig's head clearance.
+		# Broad face, layered cheeks, chunky ears and carved voxel hair.
 		_box(s,b,Vector3(0.5,0.46,0.48),Vector3(0.80,0.88,0.76),skin)
+		for x in [0.064,0.936]:
+			_box(s,b,Vector3(x,0.44,0.52),Vector3(0.12,0.21,0.23),skin.darkened(0.09))
+		_box(s,b,Vector3(0.5,0.18,0.86),Vector3(0.62,0.26,0.045),skin.darkened(0.065))
 		var hair_style: int = p["hair_style"]
 		if hair_style != 4:
-			_box(s,b,Vector3(0.5,0.88,0.48),Vector3(0.89,0.23,0.85),hair)
-			_box(s,b,Vector3(0.5,0.64,0.10),Vector3(0.84,0.46,0.16),hair.darkened(0.08))
+			_box(s,b,Vector3(0.5,0.87,0.48),Vector3(0.91,0.22,0.86),hair)
+			_box(s,b,Vector3(0.5,0.60,0.095),Vector3(0.85,0.55,0.16),hair.darkened(0.09))
+			_box(s,b,Vector3(0.48,0.979,0.43),Vector3(0.65,0.04,0.65),hair.lightened(0.12))
 			match hair_style:
 				0:
-					_box(s,b,Vector3(0.25,0.79,0.88),Vector3(0.35,0.16,0.12),hair)
+					# Short swept fringe and stepped sideburns.
+					_box(s,b,Vector3(0.25,0.78,0.90),Vector3(0.36,0.19,0.12),hair)
+					_box(s,b,Vector3(0.44,0.82,0.91),Vector3(0.18,0.11,0.10),hair.lightened(0.08))
+					_box(s,b,Vector3(0.10,0.67,0.75),Vector3(0.16,0.30,0.24),hair)
 				1:
-					_box(s,b,Vector3(0.22,0.75,0.89),Vector3(0.24,0.25,0.12),hair)
-					_box(s,b,Vector3(0.44,0.82,0.90),Vector3(0.20,0.13,0.12),hair)
+					# Long diagonal fringe, asymmetric temple lock.
+					_box(s,b,Vector3(0.20,0.73,0.90),Vector3(0.24,0.28,0.12),hair)
+					_box(s,b,Vector3(0.42,0.81,0.91),Vector3(0.24,0.16,0.10),hair.lightened(0.07))
+					_box(s,b,Vector3(0.65,0.85,0.90),Vector3(0.22,0.10,0.10),hair)
 				2:
+					# Bob: stepped sides and substantial rear volume.
 					for x in [0.09,0.91]:
-						_box(s,b,Vector3(x,0.45,0.46),Vector3(0.17,0.72,0.80),hair)
+						_box(s,b,Vector3(x,0.49,0.46),Vector3(0.17,0.75,0.80),hair)
+						_box(s,b,Vector3(x,0.22,0.30),Vector3(0.17,0.20,0.44),hair.darkened(0.08))
+					_box(s,b,Vector3(0.5,0.79,0.89),Vector3(0.62,0.13,0.12),hair)
 				3:
+					# Curled voxel locks: irregular, broad overlapping blocks.
 					for i in range(3):
-						_box(s,b,Vector3(0.21+0.22*i,0.79+0.05*i,0.89),Vector3(0.22,0.17,0.13),hair)
+						_box(s,b,Vector3(0.21+0.27*i,0.77+0.045*(i%2),0.91),Vector3(0.24,0.22,0.12),hair.lightened(0.08 if i%2 == 0 else 0.0))
+					for x in [0.14,0.86]:
+						_box(s,b,Vector3(x,0.68,0.28),Vector3(0.22,0.28,0.34),hair)
 				5:
-					_box(s,b,Vector3(0.24,0.76,0.89),Vector3(0.30,0.20,0.13),hair)
-					_box(s,b,Vector3(0.76,0.76,0.89),Vector3(0.30,0.20,0.13),hair)
+					# Elder's silver temple locks and split fringe.
+					for x in [0.23,0.77]:
+						_box(s,b,Vector3(x,0.76,0.90),Vector3(0.30,0.20,0.13),hair)
+					for x in [0.09,0.91]:
+						_box(s,b,Vector3(x,0.57,0.54),Vector3(0.16,0.43,0.49),hair.darkened(0.07))
+		else:
+			# Clean shaved crown with a distinct receding side strip.
+			for x in [0.11,0.89]:
+				_box(s,b,Vector3(x,0.67,0.33),Vector3(0.13,0.24,0.44),hair.darkened(0.14))
+		var eye_y := 0.55 + 0.025*float(variant%3)
+		var eye_width := 0.18 + 0.025*float(variant%2)
 		for x in [0.30,0.70]:
-			_box(s,b,Vector3(x,0.56,0.872),Vector3(0.20,0.14,0.035),Color("f0dfc6"))
-			_box(s,b,Vector3(x,0.55,0.90),Vector3(0.10,0.115,0.028),p["eyes"])
-			_box(s,b,Vector3(x,0.65,0.88),Vector3(0.23,0.055,0.045),hair)
-		_box(s,b,Vector3(0.5,0.43,0.91),Vector3(0.13,0.13,0.13),skin.lightened(0.08))
+			_box(s,b,Vector3(x,eye_y,0.875),Vector3(eye_width,0.145,0.042),Color("efe1cb"))
+			_box(s,b,Vector3(x,eye_y-0.012,0.905),Vector3(0.095,0.112,0.030),p["eyes"])
+			_box(s,b,Vector3(x-0.023,eye_y+0.025,0.924),Vector3(0.035,0.038,0.015),Color("fff0dc"))
+			_box(s,b,Vector3(x,eye_y+0.105,0.894),Vector3(0.23,0.06,0.055),hair)
+			_box(s,b,Vector3(x,eye_y-0.116,0.879),Vector3(0.18,0.038,0.025),skin.darkened(0.16))
+		_box(s,b,Vector3(0.5,0.43,0.916),Vector3(0.14,0.14,0.13),skin.lightened(0.08))
 		var beard: int = p["beard"]
 		if beard > 0:
-			_box(s,b,Vector3(0.5,0.28,0.89),Vector3(0.53,0.11,0.09),hair)
+			for x in [0.38,0.62]:
+				_box(s,b,Vector3(x,0.30,0.911),Vector3(0.26,0.085,0.10),hair)
 		if beard >= 2:
-			_box(s,b,Vector3(0.5,0.12,0.87),Vector3(0.65,0.22,0.16),hair)
+			_box(s,b,Vector3(0.5,0.135,0.879),Vector3(0.68,0.24,0.18),hair)
 			for x in [0.16,0.84]:
-				_box(s,b,Vector3(x,0.31,0.77),Vector3(0.16,0.34,0.24),hair)
+				_box(s,b,Vector3(x,0.29,0.82),Vector3(0.18,0.34,0.27),hair)
+			_box(s,b,Vector3(0.5,0.12,0.973),Vector3(0.34,0.13,0.045),hair.lightened(0.10))
 		if beard == 3:
-			_box(s,b,Vector3(0.5,0.07,0.89),Vector3(0.43,0.13,0.15),hair)
-		_box(s,b,Vector3(0.5,0.24,0.96),Vector3(0.18,0.035,0.024),Color("53372b"))
+			_box(s,b,Vector3(0.5,0.065,0.91),Vector3(0.44,0.13,0.15),hair)
+		_box(s,b,Vector3(0.5,0.24,0.982 if beard >= 2 else 0.904),Vector3(0.18,0.040,0.025),Color("53372b"))
+		# Job accents stay close to head bounds and retain identity details.
+		if role == "Miner":
+			_box(s,b,Vector3(0.5,0.935,0.49),Vector3(0.99,0.115,0.96),Color("524b43"))
+			_box(s,b,Vector3(0.5,0.875,0.94),Vector3(0.22,0.15,0.12),Color("bfa063"))
+			_box(s,b,Vector3(0.5,0.875,1.012),Vector3(0.12,0.08,0.025),Color("ebd6a2"))
+		elif role == "Farmer":
+			_box(s,b,Vector3(0.5,0.91,0.50),Vector3(1.04,0.085,1.02),Color("bd995e"))
+			_box(s,b,Vector3(0.5,0.976,0.50),Vector3(0.75,0.09,0.73),Color("d5b77e"))
 	elif part == "body":
-		var front := 0.88
 		var depth := 0.84
 		var center := 0.47
 		if style == "hauler":
 			center = 0.62
 			depth = 0.61
-			front = 0.94
 			_box(s,b,Vector3(0.5,0.53,0.15),Vector3(0.74,0.62,0.28),Color("73503a"))
+			_box(s,b,Vector3(0.5,0.66,0.035),Vector3(0.78,0.26,0.08),Color("98734d"))
+		var front := center+depth*0.5
 		_box(s,b,Vector3(0.5,0.48,center),Vector3(0.94,0.94,depth),coat)
-		_box(s,b,Vector3(0.5,0.17,center),Vector3(0.97,0.10,depth+0.03),BELT)
-		_box(s,b,Vector3(0.5,0.17,front+0.03),Vector3(0.15,0.10,0.06),GOLD)
-		# Angular lapels, stitched collar, and a broad leather work panel.
-		_box(s,b,Vector3(0.35,0.87,front+0.01),Vector3(0.29,0.19,0.04),coat.darkened(0.26))
-		_box(s,b,Vector3(0.65,0.87,front+0.01),Vector3(0.29,0.19,0.04),coat.darkened(0.26))
-		if role in ["Builder","Hauler","Miner"]:
-			_box(s,b,Vector3(0.5,0.51,front+0.015),Vector3(0.49,0.53,0.05),Color("79523a"))
-		for y in [0.38,0.53,0.68]:
-			_box(s,b,Vector3(0.46,y,front+0.05),Vector3(0.063,0.055,0.035),GOLD)
-		_box(s,b,Vector3(0.75,0.34,front+0.04),Vector3(0.20,0.15,0.05),coat.darkened(0.19))
+		# Upper tunic shoulder, undershirt and lower coat hem.
+		_box(s,b,Vector3(0.5,0.865,center),Vector3(0.99,0.19,depth+0.035),coat.darkened(0.19))
+		_box(s,b,Vector3(0.5,0.055,center),Vector3(0.96,0.10,depth+0.025),coat.darkened(0.14))
+		_box(s,b,Vector3(0.5,0.17,center),Vector3(0.98,0.105,depth+0.045),BELT)
+		_box(s,b,Vector3(0.5,0.17,front+0.045),Vector3(0.17,0.11,0.055),GOLD)
+		_box(s,b,Vector3(0.5,0.17,front+0.078),Vector3(0.08,0.053,0.018),BELT)
+		# Squared, layered collar and visible shirt placket.
+		for x in [0.35,0.65]:
+			_box(s,b,Vector3(x,0.84,front+0.043),Vector3(0.27,0.19,0.07),trim)
+		_box(s,b,Vector3(0.5,0.55,front+0.032),Vector3(0.10,0.46,0.045),coat.darkened(0.24))
+		match role:
+			"Miner":
+				# Heavy leather chest patch, shoulder straps and metal rivets.
+				_box(s,b,Vector3(0.5,0.49,front+0.052),Vector3(0.64,0.48,0.08),leather.darkened(0.12))
+				for x in [0.22,0.78]:
+					_box(s,b,Vector3(x,0.63,front+0.09),Vector3(0.105,0.47,0.055),Color("a47b51"))
+					_box(s,b,Vector3(x,0.43,front+0.128),Vector3(0.07,0.075,0.025),GOLD)
+			"Woodcutter","Timber":
+				# Forest coat with tan braces and broad woven color bands.
+				for y in [0.40,0.62]:
+					_box(s,b,Vector3(0.5,y,front+0.025),Vector3(0.82,0.07,0.035),coat.darkened(0.26))
+				for x in [0.24,0.76]:
+					_box(s,b,Vector3(x,0.59,front+0.055),Vector3(0.12,0.53,0.055),Color("9a7149"))
+			"Builder":
+				# Terracotta tunic under a leather apron with reinforced pocket.
+				_box(s,b,Vector3(0.5,0.45,front+0.054),Vector3(0.70,0.59,0.075),leather)
+				_box(s,b,Vector3(0.5,0.36,front+0.10),Vector3(0.42,0.20,0.04),leather.darkened(0.23))
+				_box(s,b,Vector3(0.5,0.46,front+0.126),Vector3(0.46,0.05,0.025),leather.lightened(0.13))
+			"Hauler":
+				for x in [0.22,0.78]:
+					_box(s,b,Vector3(x,0.61,front+0.043),Vector3(0.16,0.55,0.065),leather.darkened(0.17))
+					_box(s,b,Vector3(x,0.48,front+0.088),Vector3(0.13,0.10,0.035),GOLD)
+			"Farmer":
+				_box(s,b,Vector3(0.5,0.72,front+0.045),Vector3(0.47,0.20,0.055),Color("b7aa80"))
+				_box(s,b,Vector3(0.55,0.60,front+0.065),Vector3(0.17,0.19,0.055),Color("b7aa80"))
+			_:
+				# Different base outfits: vest, lapelled coat or sash.
+				if variant%3 == 0:
+					for x in [0.25,0.75]:
+						_box(s,b,Vector3(x,0.53,front+0.045),Vector3(0.35,0.49,0.065),coat.darkened(0.21))
+				elif variant%3 == 1:
+					_box(s,b,Vector3(0.5,0.27,front+0.035),Vector3(0.78,0.12,0.05),Color("9e7653"))
+				else:
+					_box(s,b,Vector3(0.5,0.75,front+0.040),Vector3(0.42,0.18,0.055),Color("c1b293"))
+		# Buttons and pocket above the visible workwear rather than buried inside it.
+		for y in [0.36,0.58,0.73]:
+			_box(s,b,Vector3(0.48,y,front+0.11),Vector3(0.063,0.055,0.035),GOLD)
+		_box(s,b,Vector3(0.78,0.30,front+0.045),Vector3(0.20,0.18,0.07),leather.darkened(0.13))
+		_box(s,b,Vector3(0.78,0.39,front+0.086),Vector3(0.23,0.06,0.035),leather.lightened(0.10))
 	elif part.begins_with("arm"):
-		_box(s,b,Vector3(0.5,0.66,0.5),Vector3(0.94,0.66,0.96),coat.darkened(0.12))
-		_box(s,b,Vector3(0.5,0.31,0.5),Vector3(0.86,0.16,0.88),Color("6d4a36"))
-		_box(s,b,Vector3(0.5,0.13,0.5),Vector3(0.80,0.26,0.82),skin)
+		_box(s,b,Vector3(0.5,0.66,0.5),Vector3(0.91,0.66,0.91),coat.darkened(0.12))
+		_box(s,b,Vector3(0.5,0.86,0.5),Vector3(0.99,0.23,0.99),coat.darkened(0.23))
+		_box(s,b,Vector3(0.5,0.37,0.5),Vector3(0.95,0.11,0.96),trim)
+		_box(s,b,Vector3(0.5,0.25,0.5),Vector3(0.88,0.17,0.88),Color("6d4a36"))
+		_box(s,b,Vector3(0.5,0.115,0.5),Vector3(0.82,0.23,0.82),skin)
+		if role in ["Miner","Builder"]:
+			_box(s,b,Vector3(0.5,0.255,0.966),Vector3(0.42,0.10,0.05),GOLD.darkened(0.12))
 	else:
 		_box(s,b,Vector3(0.5,0.65,0.43),Vector3(0.91,0.70,0.83),Color("50473a"))
-		_box(s,b,Vector3(0.5,0.18,0.50),Vector3(0.99,0.36,0.98),BOOTS)
+		_box(s,b,Vector3(0.5,0.18,0.50),Vector3(0.97,0.36,0.98),BOOTS)
 		_box(s,b,Vector3(0.5,0.31,0.5),Vector3(0.98,0.10,0.95),Color("746456"))
+		_box(s,b,Vector3(0.5,0.046,0.5),Vector3(1.0,0.092,1.0),Color("292b27"))
+		_box(s,b,Vector3(0.5,0.20,0.952),Vector3(0.79,0.12,0.07),Color("545548"))
 	s.index()
 	return s.commit()
