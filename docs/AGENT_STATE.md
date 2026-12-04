@@ -6,7 +6,7 @@
 - Climate derived from persisted world seed/clock; six-hour windows, four four-day seasons, clear/cloudy/rain, forecasts, bounded growth/collection rates and auto visual atmosphere using existing rendering. No terrain generation change.
 - Cached irrigation based on existing nearby static water; dry fallback and per-plot status. Read-only biome/underground stand inspection. Preserve old saves and existing water placement. True fluid simulation and expanded cave/biome content deferred.
 - Preserve pending loaded dirty chunks across refresh, including buffer, and retry stale active loaded chunks; new queue regression (actual collision/device QA open).
-- environment_test registered in focused and full suites; owner-authorized full Godot pending. No APK or combat.
+- environment_test registered in focused and full suites; owner-authorized [Full Godot 47314985074](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47314985074) on 9cc84f5 registered; result pending. Manual-only trigger restored. No APK or combat.
 
 ## 2026-12-04 — Phase 5 production, rooms, economy and social foundation
 
