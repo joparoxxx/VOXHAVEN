@@ -410,9 +410,14 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Transparent world HUD, individual interactive controls retain their own skins.
+	var label_outline := Color(0.06,0.08,0.06,0.95)
+	frontier_theme.set_color("font_outline_color","Label",label_outline)
+	frontier_theme.set_constant("outline_size","Label",3)
 	var summary_panel := _dock_hud_panel(hud, frontier_theme, false)
 	summary_panel.name = "Summary"
 	var summary := VBoxContainer.new()
+	summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	summary_panel.add_child(summary)
 	var heading := HBoxContainer.new()
 	summary.add_child(heading)
@@ -442,6 +447,7 @@ func _ready() -> void:
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_label.add_theme_font_size_override("font_size",16)
 	var time_row := HBoxContainer.new()
+	time_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	summary.add_child(time_row)
 	clock_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -454,12 +460,15 @@ func _ready() -> void:
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
 	panel.name = "Actions"
 	var controls := VBoxContainer.new()
+	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(controls)
 	hud_mode_label = Label.new()
+	hud_mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_mode_label.add_theme_font_size_override("font_size", 16)
 	hud_mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(hud_mode_label)
 	main_bar = HFlowContainer.new()
+	main_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(main_bar)
 	_add_hud_button(main_bar,"Colony","house",_open_management_section.bind("Overview"))
 	_add_hud_button(main_bar,"People","colonist",_open_colonist_profile)
@@ -542,6 +551,7 @@ func _ready() -> void:
 	if debug_badge != null: debug_badge.hide()
 	heading.hide()
 	selection_actions = HFlowContainer.new()
+	selection_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	selection_actions.add_theme_constant_override("h_separation", 6)
 	selection_actions.add_theme_constant_override("v_separation", 6)
 	controls.add_child(selection_actions)
@@ -592,9 +602,11 @@ func _ready() -> void:
 		_selection_status())
 	selection_actions.add_child(area_material_selector)
 	move_label = Label.new()
+	move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	move_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(move_label)
 	move_controls = HFlowContainer.new()
+	move_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(move_controls)
 	_add_hud_button(move_controls,"Profile","colonist",_open_colonist_profile)
 	move_group_button = _add_hud_button(move_controls,"Group OFF","select",_toggle_move_group)
@@ -606,8 +618,10 @@ func _ready() -> void:
 	move_label.hide()
 	move_controls.hide()
 	layer_quick_bar = HFlowContainer.new()
+	layer_quick_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(layer_quick_bar)
 	layer_quick_label = Label.new()
+	layer_quick_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer_quick_label.custom_minimum_size.y = 44
 	layer_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	layer_quick_bar.add_child(layer_quick_label)
@@ -616,6 +630,7 @@ func _ready() -> void:
 	_add_hud_button(layer_quick_bar,"Full view","close",_restore_full_view)
 	layer_quick_bar.hide()
 	quick_bar = HFlowContainer.new()
+	quick_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
 	selection_clear_button.text = "Cancel preview"
@@ -633,6 +648,7 @@ func _ready() -> void:
 	area_work_menu.get_popup().id_pressed.connect(_on_area_work_command)
 	quick_bar.add_child(area_work_menu)
 	depth_controls = HBoxContainer.new()
+	depth_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	depth_controls.add_theme_constant_override("separation", 4)
 	controls.add_child(depth_controls)
 	for step in [-1,1]:
@@ -645,12 +661,14 @@ func _ready() -> void:
 		depth_button.pressed.connect(adjust_depth.bind(step))
 		if step < 0:
 			depth_label = Label.new()
+			depth_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			depth_label.text = "Mine depth: %d" % dig_depth
 			depth_label.custom_minimum_size = Vector2(115,56)
 			depth_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			depth_controls.add_child(depth_label)
 	place_height_controls = HBoxContainer.new()
+	place_height_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	place_height_controls.add_theme_constant_override("separation",4)
 	selection_actions.add_child(place_height_controls)
 	for step in [-1,1]:
@@ -663,6 +681,7 @@ func _ready() -> void:
 		height_button.pressed.connect(adjust_place_height.bind(step))
 		if step < 0:
 			place_height_label = Label.new()
+			place_height_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			place_height_label.custom_minimum_size = Vector2(105,56)
 			place_height_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			place_height_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -670,24 +689,6 @@ func _ready() -> void:
 			place_height_controls.add_child(place_height_label)
 	area_confirm = _add_hud_button(selection_actions,"Confirm","checklist",_confirm_area_intent)
 	exit_tool_button = _add_hud_button(quick_bar,"Back","back",select_action.bind("Pan"))
-	var zoom_panel := PanelContainer.new()
-	zoom_panel.name = "CameraZoom"
-	zoom_panel.theme = frontier_theme
-	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.add_child(zoom_panel)
-	zoom_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	zoom_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	zoom_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var zoom_column := VBoxContainer.new()
-	zoom_panel.add_child(zoom_column)
-	for direction in [-1,1]:
-		var zoom_button := Button.new()
-		zoom_button.text = "+" if direction < 0 else "−"
-		Frontier.decorate(zoom_button, "zoom_in" if direction < 0 else "zoom_out", "FrontierUtility")
-		zoom_column.add_child(zoom_button)
-		zoom_button.pressed.connect(step_zoom.bind(direction))
-	_apply_zoom_safe_area(hud,zoom_panel)
-	hud.resized.connect(_apply_zoom_safe_area.bind(hud,zoom_panel))
 	speed_button = Button.new()
 	speed_button.text = "1x"
 	speed_button.custom_minimum_size = Vector2(55,40)
@@ -698,7 +699,7 @@ func _ready() -> void:
 	status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var status_panel := PanelContainer.new()
-	status_panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset", Vector4(10,6,10,6)))
+	status_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(status_panel)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -718,7 +719,7 @@ func _ready() -> void:
 		var chip := PanelContainer.new()
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_stylebox_override("panel",Frontier.skin("panel_inset",Vector4(8,4,8,4)))
+		chip.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 		resources.add_child(chip)
 		var pair := HBoxContainer.new()
 		pair.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1297,8 +1298,9 @@ func _refresh_management() -> void:
 func _dock_hud_panel(parent: Control, skin: Theme, bottom: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.theme = skin
+	panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	parent.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE if bottom else Control.PRESET_TOP_WIDE)
@@ -1316,13 +1318,6 @@ func _hud_safe_margins(parent: Control) -> Vector4:
 			var end: Vector2 = inverse * Vector2(safe.end)
 			margins += Vector4(maxf(0,start.x),maxf(0,start.y),maxf(0,parent.size.x-end.x),maxf(0,parent.size.y-end.y))
 	return margins
-
-func _apply_zoom_safe_area(parent: Control,panel: PanelContainer) -> void:
-	var margins := _hud_safe_margins(parent)
-	panel.offset_left = -margins.z-80
-	panel.offset_right = -margins.z
-	panel.offset_top = -76
-	panel.offset_bottom = 76
 
 func _apply_hud_safe_area(parent: Control,panel: PanelContainer,bottom: bool) -> void:
 	var margins := _hud_safe_margins(parent)
