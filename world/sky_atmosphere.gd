@@ -23,6 +23,7 @@ static func palette(hour: float, daylight: float, mode: int) -> Dictionary:
 		1: cover = 0.55
 		2: cover = 0.38
 		3: cover = 0.82
+		4: cover = 0.35
 	top = top.lerp(Color("414d61"),cover)
 	bottom = bottom.lerp(Color("8796a1"),cover)
 	return {"top":top,"horizon":bottom,"cover":cover}

@@ -1,5 +1,13 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 6 climate, irrigation and terrain queue
+
+- Phase 5 full 47313022394 PASS; physical acceptance remains open.
+- Climate derived from persisted world seed/clock; six-hour windows, four four-day seasons, clear/cloudy/rain, forecasts, bounded growth/collection rates and auto visual atmosphere using existing rendering. No terrain generation change.
+- Cached irrigation based on existing nearby static water; dry fallback and per-plot status. Read-only biome/underground stand inspection. Preserve old saves and existing water placement. True fluid simulation and expanded cave/biome content deferred.
+- Preserve pending loaded dirty chunks across refresh, including buffer, and retry stale active loaded chunks; new queue regression (actual collision/device QA open).
+- environment_test registered in focused and full suites; owner-authorized full Godot pending. No APK or combat.
+
 ## 2026-12-04 — Phase 5 production, rooms, economy and social foundation
 
 - Phase 4 focused economy 47311172590 verified successful; preserve latest documentation reconciliation f2935e9.

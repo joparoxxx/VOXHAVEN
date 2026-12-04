@@ -7,8 +7,8 @@ const SETTINGS := "user://visual_settings.cfg"
 static func preset(index: int) -> Dictionary:
 	match index:
 		0: return {"relief":false,"shadows":false,"wind":false,"water":false,"particles":12,"fog":false,"weather":0,"sky":false,"clouds":false,"lightning":false}
-		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true,"weather":0,"sky":true,"clouds":true,"lightning":false}
-		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false,"weather":0,"sky":true,"clouds":true,"lightning":false}
+		2: return {"relief":true,"shadows":true,"wind":true,"water":true,"particles":64,"fog":true,"weather":4,"sky":true,"clouds":true,"lightning":false}
+		_: return {"relief":true,"shadows":false,"wind":true,"water":true,"particles":32,"fog":false,"weather":4,"sky":true,"clouds":true,"lightning":false}
 
 static func normalized(raw: Dictionary) -> Dictionary:
 	var result := preset(DEFAULT)
@@ -16,7 +16,7 @@ static func normalized(raw: Dictionary) -> Dictionary:
 		if raw.has(key) and raw[key] is bool: result[key] = raw[key]
 	if raw.has("particles") and raw["particles"] is int:
 		result["particles"] = clampi(int(raw["particles"]),0,64)
-	if raw.has("weather") and raw["weather"] is int: result["weather"] = clampi(int(raw["weather"]),0,3)
+	if raw.has("weather") and raw["weather"] is int: result["weather"] = clampi(int(raw["weather"]),0,4)
 	return result
 
 static func load_settings(path: String = SETTINGS) -> Dictionary:
@@ -55,6 +55,7 @@ static func lighting(env: Environment, sun: DirectionalLight3D, hour: float, day
 		1: cover = 0.45
 		2: cover = 0.28
 		3: cover = 0.68
+		4: cover = 0.32
 	env.fog_density = 0.004 + mist*0.007 + cover*0.012
 	if mode != 0:
 		env.background_color = env.background_color.lerp(Color("697d8a"),cover)

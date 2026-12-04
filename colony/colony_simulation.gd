@@ -21,6 +21,10 @@ const DigPlanner = preload("res://colony/dig_planner.gd")
 const ResourceDiscovery = preload("res://colony/resource_discovery.gd")
 const BuilderJobs = preload("res://colony/builder_jobs.gd")
 const DailyEconomy = preload("res://colony/daily_economy.gd")
+const Climate = preload("res://colony/climate.gd")
+var environment_enabled := false
+var climate_state: Dictionary = {}
+var climate_seed := 0
 var daily_economy := DailyEconomy.new()
 const SOCIAL_INTERVAL := 40 # ten simulated seconds
 const SOCIAL_WORKER_CAP := 16
@@ -118,6 +122,11 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	elapsed = 0.0
 	clock.restore(Clock.START_TICK)
 	daily_economy.reset(clock.day())
+	environment_enabled = false
+	climate_state.clear()
+	farm.irrigation_enabled = false
+	farm.climate_growth = 1.0
+	water.collection_rate = 1.0
 	if not mining.furniture_removed.is_connected(_record_furniture_salvage):
 		mining.furniture_removed.connect(_record_furniture_salvage)
 	if not woodcut.chopped.is_connected(_record_wood_harvest):
@@ -374,6 +383,25 @@ func restore_worker_needs(saved: Dictionary) -> void:
 		c.resting = saved_resting is bool and saved_resting and c.stamina < Needs.NIGHT_REST_END
 		c.activity = "Idle"
 
+func enable_environment() -> void:
+	environment_enabled = true
+	climate_state.clear()
+	_update_environment()
+
+func _update_environment() -> void:
+	if not environment_enabled or terrain == null: return
+	var slot := clock.ticks/Climate.WINDOW_TICKS
+	if not climate_state.is_empty() and int(climate_state["slot"]) == slot and climate_seed == terrain.world_seed: return
+	climate_seed = terrain.world_seed
+	climate_state = Climate.sample(climate_seed,clock.ticks)
+	farm.irrigation_enabled = true
+	farm.climate_growth = Climate.growth_rate(climate_state)
+	water.collection_rate = Climate.collection_rate(climate_state)
+
+func environment_summary() -> String:
+	if not environment_enabled or terrain == null: return "Climate inactive"
+	return Climate.summary(terrain.world_seed,clock.ticks)
+
 func advance(delta: float) -> void:
 	mining.terrain = terrain
 	logistics.terrain = terrain
@@ -388,6 +416,7 @@ func advance(delta: float) -> void:
 	accumulator = minf(accumulator+delta,STEP*MAX_STEPS)
 	var steps := 0
 	while accumulator >= STEP and steps < MAX_STEPS:
+		_update_environment()
 		farm.tick(STEP)
 		water.tick()
 		craft.tick()
@@ -439,6 +468,7 @@ func advance(delta: float) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		clock.advance_tick()
+		_update_environment()
 		daily_economy.roll(clock.day())
 		if clock.ticks % SOCIAL_INTERVAL == 0: _social_tick()
 		steps += 1

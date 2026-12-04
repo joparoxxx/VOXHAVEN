@@ -1,0 +1,104 @@
+extends SceneTree
+const World = preload("res://world/voxel_world.gd")
+const Clock = preload("res://colony/world_clock.gd")
+const Climate = preload("res://colony/climate.gd")
+const Colony = preload("res://colony/colony_simulation.gd")
+const Farm = preload("res://colony/farm_jobs.gd")
+const Save = preload("res://world/world_save.gd")
+const View = preload("res://world/world_view.gd")
+
+class FlatWorld extends "res://world/voxel_world.gd":
+	func _init() -> void: super(-731)
+	func surface_at(_x: int,_z: int) -> int: return 49
+	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
+
+func _initialize() -> void:
+	var replay := _replay()
+	var farm := _farm()
+	var chunks := _chunks()
+	print("Climate cycle, clock replay and save: ","PASS" if replay else "FAIL")
+	print("Bounded irrigation and collection modifiers: ","PASS" if farm else "FAIL")
+	print("Loaded dirty chunk retained across camera boundary: ","PASS" if chunks else "FAIL")
+	quit(0 if replay and farm and chunks else 1)
+
+func _replay() -> bool:
+	var states := {}
+	var seasons := {}
+	var seed_value := -731
+	for slot in range(4*4*4):
+		var tick := slot*Climate.WINDOW_TICKS
+		var a := Climate.sample(seed_value,tick)
+		if a != Climate.sample(seed_value,tick+Climate.WINDOW_TICKS-1): return false
+		states[a["weather"]] = true
+		seasons[a["season"]] = true
+		if Climate.growth_rate(a) <= 0.0 or Climate.collection_rate(a) <= 0.0: return false
+	if states.size() != 3 or seasons.size() != 4 or Climate.sample(seed_value,16*Clock.TICKS_PER_DAY)["season"] != 0: return false
+	var c := Colony.new()
+	c.initialize(Vector3i.ZERO)
+	c.terrain = FlatWorld.new()
+	for worker in c.colonists: worker.health = 0.0
+	c.enable_environment()
+	c.clock.restore(Climate.WINDOW_TICKS-1)
+	c._update_environment()
+	var before := c.climate_state.duplicate()
+	c.advance(0.0)
+	if c.climate_state != before: return false
+	c.advance(Colony.STEP)
+	if c.climate_state != Climate.sample(seed_value,Climate.WINDOW_TICKS): return false
+	var path := "user://environment_test.json"
+	if not Save.save(c.terrain,path,[],{},{},{},[],{},{},{},false,[],[],{},c.clock.ticks): return false
+	var restored := Save.restore(path)
+	var ticks := Save.restore_clock_ticks(path)
+	DirAccess.remove_absolute(path)
+	return restored != null and Climate.sample(restored.world_seed,ticks) == c.climate_state
+
+func _farm() -> bool:
+	var world := FlatWorld.new()
+	var soil := Vector3i(0,49,0)
+	world.set_block(soil,World.Block.DIRT)
+	var farm := Farm.new()
+	farm.terrain = world
+	if not farm.designate(soil): return false
+	farm.plots[soil] = {"stage":Farm.GROWING,"remaining":Farm.GROW_SECONDS}
+	farm.tick(1.0)
+	if not is_equal_approx(float(farm.plots[soil]["remaining"]),29.0): return false
+	farm.irrigation_enabled = true
+	farm.climate_growth = 1.10
+	if farm.irrigated(soil): return false
+	var dry := farm.plot_growth_rate(soil)
+	var channel := soil+Vector3i(2,0,0)
+	world.set_block(channel,World.Block.WATER)
+	if not farm.irrigated(soil) or farm.plot_growth_rate(soil) <= dry: return false
+	var before := float(farm.plots[soil]["remaining"])
+	farm.tick(1.0)
+	if not is_equal_approx(float(farm.plots[soil]["remaining"]),before-farm.plot_growth_rate(soil)): return false
+	world.set_block(channel,World.Block.AIR)
+	if farm.irrigated(soil) or not is_equal_approx(farm.plot_growth_rate(soil),dry): return false
+	var c := Colony.new()
+	c.initialize(Vector3i.ZERO)
+	c.terrain = world
+	c.enable_environment()
+	if c.water.collection_rate != Climate.collection_rate(c.climate_state): return false
+	return Climate.region_info(world,soil).contains("Generated surface") and not c.water.valid_site(soil+Vector3i.UP)
+
+func _chunks() -> bool:
+	var v := View.new()
+	v.world = FlatWorld.new()
+	v.center_chunk = Vector2i.ZERO
+	v.render_radius = 2
+	var dirty := Vector2i.ZERO
+	var buffered := Vector2i(-2,0)
+	for key in [dirty,buffered]:
+		var node := Node3D.new()
+		v.add_child(node)
+		v.chunks[key] = node
+	v.queue_chunk_rebuild(Vector3i(0,49,0))
+	v.pending.append(buffered)
+	v._reconcile_chunk_queue(Vector2i(1,0),2)
+	var ok: bool = v.pending.has(dirty) and v.pending.has(buffered) and v.chunks.has(buffered)
+	var count := v.pending.count(dirty)
+	ok = ok and count == 1
+	v._reconcile_chunk_queue(Vector2i(2,0),2)
+	ok = ok and v.pending.has(dirty) and not v.chunks.has(buffered) and not v.pending.has(buffered)
+	v.free()
+	return ok

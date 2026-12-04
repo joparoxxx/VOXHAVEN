@@ -17,6 +17,7 @@ var sites: Dictionary = {} # dry standing cell -> true
 var assignments: Dictionary = {}
 var claims: Dictionary = {}
 var _revision := -1
+var collection_rate := 1.0
 
 func reset() -> void:
 	sites.clear()
@@ -95,7 +96,7 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 		return false
 	c.activity = "Collecting water"
 	c.work_progress += seconds
-	if c.work_progress < WORK_SECONDS: return true
+	if c.work_progress < WORK_SECONDS/clampf(collection_rate,0.5,2.0): return true
 	var amount := wanted_units(logistics)
 	release(c.id)
 	if amount <= 0: return false

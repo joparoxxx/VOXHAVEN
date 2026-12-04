@@ -66,7 +66,7 @@ const PAGES := {
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
 	"Farming & animals": [
 		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],
-		["Harvest / irrigation","Farmers automatically harvest ripe plots; irrigation is planned.","water",""],
+		["Harvest / irrigation","Farmers harvest ripe plots; existing nearby still water boosts growth. Inspect moisture and growth in the summary.","water",""],
 		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
 		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
@@ -103,7 +103,7 @@ const PAGES := {
 		["Normal speed","Run at 1x.","play","speed1"],
 		["Fast speed","Run at 2x.","fast_forward","speed2"],
 		["Maximum prototype speed","Run at 3x.","fast_forward","speed3"],
-		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes; seasons are planned.","sun",""],
+		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes. Four-day seasons and deterministic weather forecasts appear in the schedule.","sun",""],
 		["Work / rest timetable","Choose day or night preference in each colonist profile. Current jobs finish first; scarce supplies take priority.","clock","profile"]],
 	"Research": [
 		["Technology tree","Unlock categories and prerequisite branches.","research",""],

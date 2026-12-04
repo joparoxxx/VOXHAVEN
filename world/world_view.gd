@@ -7,6 +7,8 @@ const Atlas = preload("res://world/terrain_atlas.gd")
 const VisualStyle = preload("res://world/visual_style.gd")
 const VisualFX = preload("res://world/visual_fx.gd")
 const AmbientWeather = preload("res://world/ambient_weather.gd")
+const Climate = preload("res://colony/climate.gd")
+var atmosphere_options: Dictionary = {}
 const SkyAtmosphere = preload("res://world/sky_atmosphere.gd")
 const TreeVisual = preload("res://world/tree_visual_library.gd")
 const SmallPlants = preload("res://world/small_vegetation.gd")
@@ -1185,10 +1187,12 @@ func _refresh_management() -> void:
 				var animal: Dictionary = wildlife.animals[key]
 				farm_lines.append("Hare %s — %s | %s" % [str(key),animal["activity"],str(animal["position"])])
 			farm_lines.append("Use Inspect to observe a visible hare. No capture or hunting.")
-			for plot in colony.farm.plots: farm_lines.append("%s — %s" % [str(plot),colony.farm.stage_label(plot)])
+			farm_lines.append(colony.environment_summary())
+			farm_lines.append("Water collection speed: %.0f%%. Moisture from still water within 2 blocks, at soil level or one below." % (colony.water.collection_rate*100.0))
+			for plot in colony.farm.plots: farm_lines.append("%s — %s | %s | Growth %.0f%%" % [str(plot),colony.farm.stage_label(plot),"Irrigated" if colony.farm.irrigated(plot) else "Dry",colony.farm.plot_growth_rate(plot)*100.0])
 			result = "\n".join(farm_lines)
 		"Schedule":
-			var schedule_lines := PackedStringArray()
+			var schedule_lines := PackedStringArray([colony.environment_summary()])
 			schedule_lines.append("%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)])
 			schedule_lines.append("Day shift 06:00–21:00; night shift reverses preference. Change shift in Profile.")
 			schedule_lines.append("Finish current job first. Food/water shortages override night preference for producers.")
@@ -1934,9 +1938,16 @@ func _memory_label(monitor: int) -> String:
 func _update_daylight() -> void:
 	if sun_light == null or daylight_environment == null or _last_light_tick == colony.clock.ticks: return
 	_last_light_tick = colony.clock.ticks
-	VisualStyle.lighting(daylight_environment,sun_light,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
+	colony._update_environment()
+	atmosphere_options = graphics_options.duplicate()
+	if int(atmosphere_options.get("weather",0)) == 4:
+		atmosphere_options["weather"] = Climate.render_mode(colony.climate_state) if not colony.climate_state.is_empty() else 0
+	if is_instance_valid(ambient_weather):
+		var mode := int(atmosphere_options.get("weather",0))
+		if ambient_weather.mode != (0 if mode == 4 else mode): ambient_weather.set_mode(0 if mode == 4 else mode)
+	VisualStyle.lighting(daylight_environment,sun_light,colony.clock.hour(),colony.clock.daylight(),atmosphere_options,layer_y == World.HEIGHT-1)
 	sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
-	sky_atmosphere.apply(daylight_environment,colony.clock.hour(),colony.clock.daylight(),graphics_options,layer_y == World.HEIGHT-1)
+	sky_atmosphere.apply(daylight_environment,colony.clock.hour(),colony.clock.daylight(),atmosphere_options,layer_y == World.HEIGHT-1)
 
 func update_info() -> void:
 	_update_daylight()
@@ -1948,6 +1959,7 @@ func update_info() -> void:
 		alerts_button.text = "Alerts %d" % active_alerts.size()
 	if clock_label != null:
 		clock_label.text = "%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
+		if not colony.climate_state.is_empty(): clock_label.text += " | "+Climate.SEASONS[int(colony.climate_state["season"])]+" / "+Climate.WEATHER[int(colony.climate_state["weather"])]
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
@@ -2572,7 +2584,7 @@ func pick_block(screen: Vector2) -> void:
 				status.text = "Water collection shore — Hauler refills stock up to 18"
 				return
 			if colony.farm.plots.has(p):
-				status.text = "Farm: " + colony.farm.stage_label(p)
+				status.text = "Farm: " + colony.farm.stage_label(p) + (" | Irrigated" if colony.farm.irrigated(p) else " | Dry") + " | Growth %.0f%%" % (100.0*colony.farm.plot_growth_rate(p))
 				return
 			var site = colony.builder.order_anchor_at(p)
 			if site == null: site = colony.builder.order_anchor_at(p+Vector3i.UP)
@@ -2580,7 +2592,7 @@ func pick_block(screen: Vector2) -> void:
 				status.text = colony.builder.order_details(site)
 			else:
 				var block := world.block_at(p)
-				status.text = "%s at %s | Surface y=%d" % [str(World.Block.keys()[block]),str(p),world.surface_at(p.x,p.z)]
+				status.text = "%s at %s | %s" % [str(World.Block.keys()[block]),str(p),Climate.region_info(world,p)]
 				if block not in [World.Block.AIR,World.Block.WATER]:
 					var ore := Tools.is_ore(block)
 					var seconds := Tools.mining_duration(Tools.AUTO,block,Colony.MINING_DURATION if ore else Colony.BUILDER_BREAK_DURATION)
@@ -3139,7 +3151,11 @@ func refresh_chunks() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var desired := clampi(ceili(zoom * maxf(1.0,viewport_size.x/maxf(1.0,viewport_size.y)) / 32.0)+1,MIN_RADIUS,MAX_RADIUS)
 	if "--world-smoke" in OS.get_cmdline_user_args(): desired = MIN_RADIUS
+	_reconcile_chunk_queue(next,desired)
+
+func _reconcile_chunk_queue(next: Vector2i,desired: int) -> void:
 	if next == center_chunk and desired == render_radius: return
+	var old_pending := pending.duplicate()
 	center_chunk = next
 	render_radius = desired
 	pending.clear()
@@ -3147,6 +3163,10 @@ func refresh_chunks() -> void:
 		if absi(key.x-next.x)>render_radius+UNLOAD_BUFFER or absi(key.y-next.y)>render_radius+UNLOAD_BUFFER:
 			chunks[key].queue_free()
 			chunks.erase(key)
+	# Preserve dirty already-loaded chunks across pan/zoom. Buffered chunks
+	# also need updated collision before re-entering the visible window.
+	for key in old_pending:
+		if chunks.has(key) and not pending.has(key): pending.append(key)
 	for z in range(-render_radius,render_radius+1):
 		for x in range(-render_radius,render_radius+1):
 			var key := next+Vector2i(x,z)
@@ -3209,7 +3229,7 @@ func _process(_delta: float) -> void:
 		furnace_marker.tick(_delta if simulation_speed > 0.0 else 0.0)
 	var full_atmosphere := layer_y == World.HEIGHT-1
 	if sky_atmosphere.active: sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
-	sky_atmosphere.tick(_delta,graphics_options,full_atmosphere)
+	sky_atmosphere.tick(_delta,atmosphere_options if not atmosphere_options.is_empty() else graphics_options,full_atmosphere)
 	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,full_atmosphere,_weather_surface)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
@@ -3229,9 +3249,9 @@ func _process(_delta: float) -> void:
 	_sync_move_markers()
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
-		if active_revision == revision and in_window(active_key):
+		if active_revision == revision and (in_window(active_key) or chunks.has(active_key)):
 			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays),Mesher.upload_relief(arrays))
-		elif in_window(active_key) and not pending.has(active_key):
+		elif (in_window(active_key) or chunks.has(active_key)) and not pending.has(active_key):
 			pending.append(active_key)
 	if not worker.is_started() and not pending.is_empty():
 		active_key = pending.pop_front()
@@ -3540,6 +3560,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func spawn_colony(spawn: Vector3i) -> void:
 	colony.initialize(spawn+Vector3i.UP,world.world_seed)
 	colony.terrain = world
+	colony.enable_environment()
 	for i in colony.colonists.size():
 		colony.set_role(colony.colonists[i].id,ROLES[i])
 	var candidates: Array[Vector3i] = []
@@ -3570,7 +3591,7 @@ func _apply_graphics() -> void:
 	SmallPlants.set_wind(bool(graphics_options["wind"]))
 	water_material.set_shader_parameter("detail_strength",1.0 if graphics_options["water"] else 0.0)
 	if is_instance_valid(visual_fx): visual_fx.set_limit(int(graphics_options["particles"]))
-	if is_instance_valid(ambient_weather): ambient_weather.set_mode(int(graphics_options["weather"]))
+	if is_instance_valid(ambient_weather): ambient_weather.set_mode(0 if int(graphics_options["weather"]) == 4 else int(graphics_options["weather"]))
 	_last_light_tick = -1
 	_update_daylight()
 	for chunk_node in chunks.values():
@@ -3606,10 +3627,11 @@ func _open_graphics_dialog() -> void:
 		graphics_particles.step = 4
 		rows.add_child(graphics_particles)
 		var weather_label := Label.new()
-		weather_label.text = "Atmosphere preview (visual only)"
+		weather_label.text = "Weather visuals (independent of simulation)"
 		rows.add_child(weather_label)
 		graphics_weather = OptionButton.new()
 		for weather_name in AmbientWeather.NAMES: graphics_weather.add_item(weather_name)
+		graphics_weather.add_item("Follow world climate")
 		rows.add_child(graphics_weather)
 		var scroll := ScrollContainer.new()
 		scroll.custom_minimum_size = Vector2(328,minf(320.0,get_viewport().get_visible_rect().size.y*0.58))

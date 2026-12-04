@@ -1,5 +1,16 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 6 environment implementation batch
+
+Phase 5 full Godot 47313022394 PASS on eb311e9. Owner explicitly requests Phase 6 and full Godot. Preserve world identity, terrain generation, static water and existing saves.
+
+- 6.1: deterministic clear/cloudy/rain derived from seed and six-hour clock windows; forecast, automatic medium/high atmosphere with independent manual visual override, fixed existing particle caps. No RNG state, world writes or lethal weather.
+- 6.2: four four-day seasons; mild crop growth and collection-time multipliers, never zero production; display seasonal day, forecast and current rates. Derived from saved clock/seed, legacy standalone fixtures remain neutral.
+- 6.3: bounded cached moisture within two blocks, water at soil height or one below; existing static channels/sources, dry fallback (0.95x), irrigated 1.15x, no new water creation, consumption, material cost or fluid propagation. Existing placement rules unchanged. Provisional tuning; seasonal resource balance not physically profiled.
+- 6.4: Inspect reads existing biome, generated surface and bounded underground stand candidate (not guaranteed route); no generator/ore/biome replacement. Further cave exploration, vegetation distribution and access expansion remain open.
+- P0 chunk lifecycle: retain pending loaded dirty chunks across camera center/radius changes, including retained unload-buffer chunks; stale active results retry if still loaded. Deterministic queue regression; actual mesh/collision/device acceptance remains open.
+- environment_test registered in terrain/economy/worldgen/all and full Godot. Full validation explicitly requested; results pending. No APK, no combat, no fluid simulation. Phase 6 broader gates and Android QA remain open.
+
 ## 2026-12-04 — Phase 5 implementation batch
 
 Owner authorizes Phase 5 continuation and full Godot validation. Phase 4 economy CI 47311172590 PASS on 7caaf76; physical and P0 chunk regression still open. Phase 5 uses existing systems and does not enable combat, recruitment or alter the persistent map.
@@ -9,7 +20,7 @@ Owner authorizes Phase 5 continuation and full Godot validation. Phase 4 economy
 - 5.3: bounded daily material production/consumption counters for gather/reclaim, harvest, water collection, recipe outputs/input/fuel, build escrow consumption and meals/drinks; no hauling or reservation counts. Current and previous day persisted in existing production state; first day partial, malformed or legacy saves safe. Equipment/utility consumption and full historical journal not yet tracked.
 - 5.4: bounded symmetric familiarity from nearby idle/resting workers every 10 simulation seconds, stable IDs, max eight contacts and score 100; profile display and v1 settings roundtrip. No automatic social jobs, new bonuses or XP changes.
 - 5.5: explicit growth readiness uses accessible beds, available food/water and complete previous day actual output vs projected need. No recruitment until physical profiling and consent design gate.
-- Full Godot requested; settlement and colony simulation regressions already registered. Automated result pending; no physical Android profile, APK, completed structure copying, expanded social actions or recruitment. Phase 5 stays open until applicable remaining gates are met.
+- Full Godot 47313022394 PASS on eb311e9; settlement and colony simulation regressions passed; no physical Android profile, APK, completed structure copying, expanded social actions or recruitment. Phase 5 stays open until applicable remaining gates are met.
 
 ## 2026-12-04 — Phase 4 existing colony acceptance continuation
 

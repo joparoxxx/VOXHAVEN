@@ -22,12 +22,21 @@ var plots: Dictionary = {} # soil cell -> stage and remaining simulated seconds
 var assignments: Dictionary = {} # worker id -> soil cell
 var claims: Dictionary = {} # soil cell -> worker id
 var _revision := -1
+var irrigation_enabled := false
+var climate_growth := 1.0
+var _moisture: Dictionary = {}
+var _moisture_revision := -1
+var _moisture_world: World
+const IRRIGATION_RADIUS := 2
 
 func reset() -> void:
 	plots.clear()
 	assignments.clear()
 	claims.clear()
 	_revision = -1
+	_moisture.clear()
+	_moisture_revision = -1
+	_moisture_world = null
 
 func valid_site(p: Vector3i) -> bool:
 	return terrain != null and terrain.block_at(p) in [World.Block.GRASS,World.Block.DIRT] and Nav.standable(terrain,p+Vector3i.UP)
@@ -56,8 +65,34 @@ func cancel(p: Vector3i) -> bool:
 	if not plots.has(p): return false
 	if claims.has(p): release(int(claims[p]))
 	plots.erase(p)
+	_moisture.erase(p)
 	changed.emit(p)
 	return true
+
+# Existing still-water cells or natural sources irrigate nearby soil. No
+# water placement, consumption, fluid propagation or extra material grant.
+# Cached per plot/terrain revision, max 24 neighbouring columns x 2 heights.
+func irrigated(p: Vector3i) -> bool:
+	if not irrigation_enabled or terrain == null: return false
+	if _moisture_world != terrain or _moisture_revision != terrain.edit_revision:
+		_moisture.clear()
+		_moisture_world = terrain
+		_moisture_revision = terrain.edit_revision
+	if _moisture.has(p): return bool(_moisture[p])
+	var wet := false
+	for x in range(-IRRIGATION_RADIUS,IRRIGATION_RADIUS+1):
+		for z in range(-IRRIGATION_RADIUS,IRRIGATION_RADIUS+1):
+			if x == 0 and z == 0: continue
+			if terrain.block_at(p+Vector3i(x,0,z)) == World.Block.WATER or terrain.block_at(p+Vector3i(x,-1,z)) == World.Block.WATER:
+				wet = true
+				break
+		if wet: break
+	if plots.has(p): _moisture[p] = wet
+	return wet
+
+func plot_growth_rate(p: Vector3i) -> float:
+	if not irrigation_enabled: return 1.0
+	return climate_growth*(1.15 if irrigated(p) else 0.95)
 
 func tick(seconds: float) -> void:
 	if terrain == null or plots.is_empty(): return
@@ -69,7 +104,7 @@ func tick(seconds: float) -> void:
 			continue
 		var row: Dictionary = plots[p]
 		if int(row["stage"]) == GROWING:
-			row["remaining"] = maxf(0.0,float(row["remaining"])-seconds)
+			row["remaining"] = maxf(0.0,float(row["remaining"])-seconds*plot_growth_rate(p))
 			if float(row["remaining"]) <= 0.0:
 				row["stage"] = RIPE
 				changed.emit(p)
