@@ -68,6 +68,7 @@ func _ready() -> void:
 	previous.pressed.connect(change_colonist.bind(-1))
 	portrait = TextureRect.new()
 	portrait.texture = Frontier.icon("colonist")
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	portrait.custom_minimum_size = Vector2(32,32)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -185,7 +186,7 @@ func _ready() -> void:
 	role_selector.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
 	role_selector.add_theme_stylebox_override("disabled", Frontier.skin("button_neutral_disabled"))
 	role_selector.add_theme_stylebox_override("focus", Frontier.skin("focus_overlay", Vector4.ZERO))
-	role_selector.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
+	role_selector.add_theme_icon_override("arrow", Frontier.COMPACT_ARROW)
 	role_selector.add_theme_constant_override("icon_max_width", 24)
 	role_selector.add_theme_color_override("font_color", Frontier.CREAM)
 	role_selector.add_theme_color_override("font_hover_color", Frontier.INK)
@@ -317,6 +318,7 @@ func _add_need(parent: VBoxContainer, key: String) -> void:
 	var symbol := TextureRect.new()
 	var icon_id: String = {"hunger": "food", "thirst": "water"}.get(key, key)
 	symbol.texture = Frontier.icon(icon_id)
+	symbol.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	symbol.custom_minimum_size = Vector2(24,24)
 	symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

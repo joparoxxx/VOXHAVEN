@@ -2,6 +2,7 @@ extends RefCounted
 ## Frontier: preserved panel atlas plus original high-resolution vector icon atlas.
 const ATLAS = preload("res://assets/ui/frontier/ui_atlas.png")
 const ICON_ATLAS = preload("res://assets/ui/frontier/voxel_icons.svg")
+const COMPACT_ARROW = preload("res://assets/ui/frontier/voxel_dropdown.svg")
 const ICON_REGIONS := {
 	"house": Rect2(0, 0, 128, 128),
 	"colonist": Rect2(128, 0, 128, 128),

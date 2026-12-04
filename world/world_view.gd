@@ -518,7 +518,7 @@ func _ready() -> void:
 	place_material_selector.add_theme_stylebox_override("focus", Frontier.skin("focus_overlay", Vector4.ZERO))
 	place_material_selector.add_theme_color_override("font_color", Frontier.CREAM)
 	place_material_selector.add_theme_color_override("font_hover_color", Frontier.INK)
-	place_material_selector.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
+	place_material_selector.add_theme_icon_override("arrow", Frontier.COMPACT_ARROW)
 	place_material_selector.get_popup().theme = frontier_theme
 	place_material_selector.visible = false
 	controls.add_child(place_material_selector)

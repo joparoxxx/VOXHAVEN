@@ -29,6 +29,7 @@ func _run() -> void:
 		check(tex.atlas == Frontier.ICON_ATLAS and tex.get_width() == 128 and tex.get_height() == 128,"vector icon region "+id)
 	check(Frontier.ICON_REGIONS.has("haven") and Frontier.ICON_REGIONS.has("mine") and Frontier.ICON_REGIONS.has("population"),"primary icon IDs present")
 	check(theme.get_constant("icon_max_width","Button") == 32,"mobile icon display size")
+	check(Frontier.COMPACT_ARROW.get_width() == 24 and Frontier.COMPACT_ARROW.get_height() == 24,"dropdown arrow uses compact native size")
 
 	var top := view._dock_hud_panel(hud,theme,false)
 	var bottom := view._dock_hud_panel(hud,theme,true)
