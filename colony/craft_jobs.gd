@@ -10,6 +10,7 @@ const STOCK_TARGET := 12
 signal batch_committed(input: int,input_count: int,output: int,output_count: int,fuel: int)
 var logistics
 var furnace_mode := false
+var researched_methods := false
 var fuel_paid := false # one Wood travels with the ore or remains in the buffer
 var workers: Array = []
 var recipe_id := Recipes.SAW_PLANKS
@@ -329,7 +330,7 @@ func progress(c, seconds: float) -> bool:
 		return false
 	c.activity = "Processing " + output_name()
 	c.work_progress += seconds
-	if c.work_progress < c.tool_duration(str(r["work"]),float(r["seconds"])): return true
+	if c.work_progress < c.tool_duration(str(r["work"]),float(r["seconds"])*(0.9 if researched_methods and not furnace_mode else 1.0)): return true
 	# Consume and create output in the same fixed tick. If the bounded drop
 	# registry cannot accept the output, refund exactly the consumed input.
 	if station == null and not logistics.consume_stock(c.id,input_id,input_count):

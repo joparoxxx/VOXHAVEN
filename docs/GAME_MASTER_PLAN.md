@@ -1,5 +1,16 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 8 local progression first vertical slice
+
+Phase 7 focused economy 47317652278 PASS on ea9cae8; remaining combat/physical gates are unchanged. Owner requests Phase 8. Preserve world, jobs, offline operation and existing IDs.
+
+- 8.1: single healthy idle selected colonist round-trip survey from near depot to one of four nearby reachable surface points; normal move/reservation safety, cancel and no-path recovery, saved expedition resumes only by explicit player request. Record last 16 completed surveys with biome/surface/day only after return. No free items, new map or unexplored terrain mutation. Full discovery-map overlay, ruin/cave expeditions and distant parties remain open.
+- 8.2: one explicit local depot barter per simulated day after a returned survey (4 unreserved Wood for 2 Dressed Stone). Reserve/consume at commit, respect storage filter and incoming capacity; same-day duplicate guard persisted. Decline by leaving offer unused; no physical merchant, currency or traveling NPC yet. Barter imports excluded from production totals.
+- 8.3: two stable local unlocks: 4 Planks for irrigation methods after farm designation, then 4 Dressed Stone for workshop methods after workshop designation; both require completed survey. +5 percentage points to irrigated growth and 10% shorter existing workshop processing, respectively. Exact one-time costs, prerequisite checks and persisted unlocks. Provisional balance; no existing consumer disabled.
+- 8.4 diplomacy/quests deferred behind explicit design approval.
+- 8.5 existing workshop throughput improvement only; new industrial lines, factories and electricity remain deferred.
+- Register settlement_progression_test in economy/all/full. Focused economy CI pending; no full Godot explicitly requested for this batch. Phase 8 partial pending device acceptance and remaining content. Phase 9 remains deferred, no AI/combat or map reset.
+
 ## 2026-12-04 — Phase 7 event director first vertical slice
 
 Phase 6 full Godot 47314985074 PASS on 9cc84f5. Preserve later CL1 presentation work and world identity.
@@ -8,7 +19,7 @@ Phase 6 full Godot 47314985074 PASS on 9cc84f5. Preserve later CL1 presentation 
 - 7.4: three-day grace from activation, two-day cooldown, one event at a time, 10s evaluation interval; Normal explicitly enables nonlethal challenges, Calm default opportunities only. Challenges require farm and shore, living workers, available food/water ≥ two per worker, and health/need thresholds; resolve early when safety fails. Provisional multipliers and timings.
 - 7.5: Events & alerts summary with forecast, remaining time, impact, advice, history, accept/decline, acknowledge, mode toggle, pause and center settlement. No forced camera or pause.
 - 7.6/RTS: night-only Walker combat and defenses remain deferred behind existing physical Android and recovery/housing acceptance gates. No zombie spawn, attacks, structure damage, new units or map changes in this batch. Direction unchanged; no stages. Remaining 7.2 visitors/newcomers/trade/other events depend on later approved systems.
-- Added event_director_test to economy/all and full Godot registration; focused economy CI pending. Full validation not explicitly requested for this turn, so retain manual-only policy. Physical QA remains NOT RUN; Phase 7 is partial.
+- Added event_director_test to economy/all and full Godot registration; focused economy 47317652278 PASS on ea9cae8. Full validation not explicitly requested for this turn, so retain manual-only policy. Physical QA remains NOT RUN; Phase 7 is partial.
 
 ## 2026-12-04 — Phase 6 environment implementation batch
 

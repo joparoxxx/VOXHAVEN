@@ -23,6 +23,8 @@ const BuilderJobs = preload("res://colony/builder_jobs.gd")
 const DailyEconomy = preload("res://colony/daily_economy.gd")
 const Climate = preload("res://colony/climate.gd")
 const Events = preload("res://colony/event_director.gd")
+const Progression = preload("res://colony/settlement_progression.gd")
+var settlement_progress := Progression.new()
 var events := Events.new()
 var _last_event_tick := -1
 var environment_enabled := false
@@ -126,6 +128,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	clock.restore(Clock.START_TICK)
 	daily_economy.reset(clock.day())
 	events.reset(clock.ticks)
+	settlement_progress.reset()
+	_apply_research()
 	_last_event_tick = -1
 	environment_enabled = false
 	climate_state.clear()
@@ -185,11 +189,14 @@ func production_snapshot() -> Dictionary:
 	saved["furnace"] = furnace.snapshot()
 	saved["daily_economy"] = daily_economy.snapshot()
 	saved["events"] = events.snapshot()
+	saved["settlement_progress"] = settlement_progress.snapshot()
 	return saved
 
 func restore_production(saved: Dictionary) -> void:
 	daily_economy.restore(saved.get("daily_economy",{}),clock.day())
 	events.restore(saved.get("events",{}),clock.ticks)
+	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
+	_apply_research()
 	_last_event_tick = -1
 	var legacy_recipe = saved.get("recipe",0)
 	var nested = saved.get("furnace",{})
@@ -429,6 +436,103 @@ func toggle_event_mode() -> void:
 	events.toggle_mode(clock.ticks)
 	_apply_event_rates()
 
+func _apply_research() -> void:
+	farm.researched_irrigation = settlement_progress.unlocked.has("irrigation")
+	craft.researched_methods = settlement_progress.unlocked.has("workshop")
+
+func research_issue(id: String) -> String:
+	var consumer := not farm.plots.is_empty() if id == "irrigation" else craft.station != null
+	return settlement_progress.research_issue(logistics,id,consumer)
+
+func buy_research(id: String) -> bool:
+	if not research_issue(id).is_empty(): return false
+	if not settlement_progress.research(logistics,id,true): return false
+	var def: Dictionary = Progression.TECH[id]
+	_record_consumption(int(def["item"]),int(def["cost"]))
+	_apply_research()
+	return true
+
+func research_summary() -> String:
+	var lines := PackedStringArray(["Local technology tree | No currency or external services"])
+	for id in Progression.TECH:
+		var def: Dictionary = Progression.TECH[id]
+		var issue := research_issue(id)
+		lines.append("%s — %d %s | %s" % [def["label"],def["cost"],Resources.display_name(int(def["item"])),"Available" if issue.is_empty() else issue])
+	lines.append("Irrigation: +5 percentage points on wet plots. Workshop: 10% shorter processing duration. No recipe/asset IDs changed.")
+	return "\n".join(lines)
+
+func accept_local_trade() -> bool:
+	if not settlement_progress.trade(logistics,clock.day()): return false
+	# Imports are not crop production; exchange cost is a committed outflow.
+	_record_consumption(Resources.WOOD,4)
+	return true
+
+func _survey_worker(id: int):
+	for worker in colonists:
+		if worker.id == id and worker.health > 0.0: return worker
+	return null
+
+func _survey_ready(worker) -> bool:
+	return worker != null and worker.health >= 50.0 and worker.stamina >= 40.0 and worker.hunger < Balance.WARNING and worker.thirst < Balance.WARNING and active_job_count(worker.id) == 0 and not manual_moves.has(worker.id) and worker.route.is_empty()
+
+# Explicit player request, one nearby round trip on the current map. Use
+# the normal manual movement safety rules; never teleport or clear cargo.
+func start_survey(id: int) -> String:
+	if terrain == null or not settlement_progress.mission.is_empty(): return "Finish or cancel the existing expedition"
+	var worker = _survey_worker(id)
+	if not _survey_ready(worker): return "Choose an idle healthy colonist"
+	if Nav.heuristic(worker.position,logistics.depot) > 3: return "Return near the depot before surveying"
+	var home: Vector3i = worker.position
+	for direction in [Vector3i.RIGHT,Vector3i.BACK,Vector3i.LEFT,Vector3i.FORWARD]:
+		var target: Vector3i = home+direction*6
+		target.y = terrain.surface_at(target.x,target.z)+1
+		if settlement_progress.known(target) or not Nav.standable(terrain,target): continue
+		if Nav.route(terrain,target,home,_occupied_cells(worker)).is_empty(): continue
+		var issue := request_move(id,target)
+		if issue.is_empty():
+			settlement_progress.start(id,home,target)
+			return ""
+	return "No new reachable nearby survey point"
+
+func resume_survey() -> String:
+	if settlement_progress.mission.is_empty() or not bool(settlement_progress.mission["paused"]): return "No paused expedition"
+	var id := int(settlement_progress.mission["worker"])
+	var worker = _survey_worker(id)
+	if not _survey_ready(worker): return "Expedition worker is unavailable or busy"
+	var issue := request_move(id,settlement_progress.goal())
+	if issue.is_empty(): settlement_progress.mission["paused"] = false
+	return issue
+
+func cancel_survey() -> bool:
+	if settlement_progress.mission.is_empty(): return false
+	var id := int(settlement_progress.mission["worker"])
+	if manual_moves.get(id) == settlement_progress.goal(): cancel_move(id)
+	settlement_progress.abort()
+	return true
+
+func _update_survey() -> void:
+	if settlement_progress.mission.is_empty() or bool(settlement_progress.mission["paused"]): return
+	var id := int(settlement_progress.mission["worker"])
+	var worker = _survey_worker(id)
+	if worker == null:
+		settlement_progress.abort()
+		return
+	var goal := settlement_progress.goal()
+	if manual_moves.has(id):
+		if manual_moves[id] != goal: settlement_progress.abort()
+		return
+	if worker.position != goal or active_job_count(id) != 0:
+		settlement_progress.abort()
+		return
+	if settlement_progress.mission["leg"] == "return":
+		settlement_progress.finish(terrain,clock.ticks)
+		return
+	settlement_progress.mission["leg"] = "return"
+	var issue := request_move(id,settlement_progress.goal())
+	if not issue.is_empty():
+		settlement_progress.mission["paused"] = true
+		settlement_progress.last_survey = "Return route blocked; resume when safe"
+
 func environment_summary() -> String:
 	if not environment_enabled or terrain == null: return "Climate inactive"
 	return Climate.summary(terrain.world_seed,clock.ticks)
@@ -500,6 +604,7 @@ func advance(delta: float) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		clock.advance_tick()
+		_update_survey()
 		_update_environment()
 		_update_events()
 		daily_economy.roll(clock.day())

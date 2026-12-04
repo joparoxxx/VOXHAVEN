@@ -24,6 +24,7 @@ var claims: Dictionary = {} # soil cell -> worker id
 var _revision := -1
 var irrigation_enabled := false
 var climate_growth := 1.0
+var researched_irrigation := false
 var _moisture: Dictionary = {}
 var _moisture_revision := -1
 var _moisture_world: World
@@ -92,7 +93,7 @@ func irrigated(p: Vector3i) -> bool:
 
 func plot_growth_rate(p: Vector3i) -> float:
 	if not irrigation_enabled: return 1.0
-	return climate_growth*(1.15 if irrigated(p) else 0.95)
+	return climate_growth*((1.20 if researched_irrigation else 1.15) if irrigated(p) else 0.95)
 
 func tick(seconds: float) -> void:
 	if terrain == null or plots.is_empty(): return

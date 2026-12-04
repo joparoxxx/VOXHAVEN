@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 8 local progression foundation
+
+- Phase 7 focused economy 47317652278 PASS on ea9cae8.
+- New settlement_progression.gd and colony integration: bounded round-trip survey through existing movement, saved paused expedition/resume, return-only survey records, local one-per-day barter with atomic stock claim, two paid research unlocks that modify real irrigation and workshop processing. UI actions and regression fixtures wired.
+- No physical merchant, distant expedition, full map overlay, new industrial line, diplomacy or combat. No AI or map changes. Existing gates remain open.
+- settlement_progression_test registered economy/all/full; focused economy validation pending. No full Godot or APK requested in this turn.
+
 ## 2026-12-04 — Phase 7 deterministic nonlethal events
 
 - Phase 6 full 47314985074 PASS on 9cc84f5; preserve d49efb3 CL1 presentation and documentation.

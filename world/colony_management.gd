@@ -106,14 +106,16 @@ const PAGES := {
 		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes. Four-day seasons and deterministic weather forecasts appear in the schedule.","sun",""],
 		["Work / rest timetable","Choose day or night preference in each colonist profile. Current jobs finish first; scarce supplies take priority.","clock","profile"]],
 	"Research": [
-		["Technology tree","Unlock categories and prerequisite branches.","research",""],
-		["Research queue","Select projects and track progress.","checklist",""],
-		["Milestones","Settlement progression and unlock requirements.","lock",""]],
+		["Irrigation methods","Spend 4 Planks once after a returned survey and farm designation; improves wet plots.","research","research_irrigation"],
+		["Workshop methods","Spend 4 Dressed Stone once after irrigation research and workshop designation; faster workshop batches.","research","research_workshop"],
+		["Milestones","See technology requirements and unlock status above.","lock",""]],
 	"Exploration & trade": [
 		["Center colony","Return to the settlement.","map","center"],
-		["World map","Exploration, landmarks and discovered areas.","map",""],
-		["Expeditions","Plan routes, parties and supplies.","colonist",""],
-		["Trading","Buy, sell, and delivery interface.","inventory",""],
+		["Survey ledger","Completed nearby surveys and biome records above; no map reset.","map",""],
+		["Start nearby survey","Selected healthy idle colonist leaves from near depot and returns; discover a reachable point.","colonist","survey_start"],
+		["Resume expedition","Revalidate a saved or blocked return route.","colonist","survey_resume"],
+		["Cancel expedition","Cancel only the expedition; no reward.","close","survey_cancel"],
+		["Accept local barter","Exchange 4 unreserved Wood for 2 Dressed Stone once per day after a returned survey.","inventory","trade_accept"],
 		["Diplomacy","Faction relations; future design subject to approval.","job",""]],
 	"Events & alerts": [
 		["Inspect colonists","Review current wellbeing and activity.","health","profile"],

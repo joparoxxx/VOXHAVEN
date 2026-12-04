@@ -1011,6 +1011,22 @@ func _management_command(command: String) -> void:
 	# Only explicitly supported actions are dispatched; no placeholder command mutates state.
 	_reset_touch_gesture()
 	match command:
+		"survey_start":
+			if selected_index < 0 or selected_index >= colony.colonists.size(): return
+			var issue := colony.start_survey(colony.colonists[selected_index].id)
+			status.text = "Survey expedition started; return required" if issue.is_empty() else issue
+		"survey_resume":
+			var issue := colony.resume_survey()
+			status.text = "Expedition resumed" if issue.is_empty() else issue
+		"survey_cancel":
+			status.text = "Expedition cancelled; no reward granted" if colony.cancel_survey() else "No active expedition"
+		"trade_accept":
+			var issue := colony.settlement_progress.trade_issue(colony.logistics,colony.clock.day())
+			status.text = "Barter completed: 4 Wood for 2 Dressed Stone" if issue.is_empty() and colony.accept_local_trade() else ("Trade unavailable" if issue.is_empty() else issue)
+		"research_irrigation", "research_workshop":
+			var id := command.trim_prefix("research_")
+			var issue := colony.research_issue(id)
+			status.text = "Research unlocked: "+id if issue.is_empty() and colony.buy_research(id) else ("Research unavailable" if issue.is_empty() else issue)
 		"event_accept", "event_decline":
 			status.text = "Event response recorded" if colony.respond_event(command == "event_accept") else "No open event offer"
 		"event_ack":
@@ -1172,6 +1188,10 @@ func _refresh_management() -> void:
 			result = colony.builder.construction_summary()+"\n\n"+_housing_summary()+"\n"+_station_rooms()
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
+		"Research":
+			result = colony.research_summary()
+		"Exploration & trade":
+			result = colony.settlement_progress.exploration_summary(colony.logistics,colony.clock.day())
 		"Events & alerts":
 			result = colony.events.summary(colony.clock.ticks)+"\n\n"+("No active alerts." if active_alerts.is_empty() else "\n\n".join(active_alerts))
 		"Needs & health":
