@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Owner-approved unified terrain style
+- All 14 runtime non-air block IDs covered by original earthy voxel palette; grass sides retain stepped green cover over brown earth; four coordinate-selected variants for natural terrain, distinct mineral clusters for copper/silver/gold/iron/diamond/heavensteel, oak planks and separate voxel-ripple water. Runtime 512px atlas generated once, padded, mipmapped, cached; existing file preserved. Shallow rectangular visual relief max 96 patches × 10 triangles per chunk, no collision or save/generator changes. Owner explicitly authorized immediate integration and full validation. Android profiling and render approval remain open.
+
 ## 2026-12-04 — Owner-approved hair study V4
 - Approved six hairstyle concepts (Short Brown, Side Part, Layered Bob, Curly Brown, Bald/Shaved, Silver Elder). Implemented as connected 16-cell normalized hair volumes with flat crown, ear openings, stepped front fringe, long bob/elder sides and greedy exposed-face meshing. Existing colors, identity IDs, clothing, rigs and animation contracts retained; no texture crops or GLBs. Added connectivity, bounds, crown and triangle-budget regression for all 24 identities. Full Godot validation required; compare actual studio previews to concept before final art acceptance.
 

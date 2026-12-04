@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-05 — Owner-approved terrain visual direction
+
+Unified original voxel surface language across the existing 14 runtime block types. Visible brown earth under irregular grass cover, stepped shallow geometry, restrained material-specific color clusters, distinct ore inclusions and consistent construction/water appearance. Presentation only: preserve generation, IDs, collision, save and navigation. Full validation after integration; inspect resulting Godot preview and profile on Android.
+
 ## 2026-12-04 — Owner-approved character art direction
 
 Rustic stylized voxel: chunky clean color blocks, restrained natural colors, diverse skin/hair/beard silhouettes, matte material and recognizable workwear. Preserve animated CL1 rigs, tools and job logic; generate identity deterministically from existing colonist ID (no save migration). Character-only presentation pass; no new GLBs or gameplay. Inspect actual in-engine previews before visual acceptance. Wider asset redesign is not part of this batch.

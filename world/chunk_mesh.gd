@@ -140,7 +140,7 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}, laye
 						if corners.size() == 4: ao = face_ao(world,data,origin,p,d,ceiling)
 						_append_face(vertices,normals,colors,uvs,indices,p,d,Color.WHITE if corners.size()==4 else COLORS[block],corners,false,true,PackedFloat32Array(),ao)
 						if ceiling == World.HEIGHT-1 and not atlas.is_empty() and relief_vertices.size() < Relief.MAX_PATCHES * Relief.TRIANGLES_PER_PATCH * 3:
-							Relief.append_patch(relief_vertices,relief_normals,relief_uvs,relief_colors,p,d,origin+p,corners,block)
+							Relief.append_patch(relief_vertices,relief_normals,relief_uvs,relief_colors,p,d,origin+p,corners,block,ao)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
