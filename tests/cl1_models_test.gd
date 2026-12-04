@@ -92,6 +92,7 @@ func run_tests() -> void:
 		model.free()
 	check(shared_costumes.size() == 5,"Equipment variants reuse the five body styles")
 	check_rustic_variants()
+	check_hair_geometry()
 	check_equipped_tools()
 	print("CL1 Godot import and view integration: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
@@ -126,6 +127,44 @@ func check_rustic_variants() -> void:
 			var before := face.mesh
 			Rustic.apply(view.model,view.active_model_id,c.id,role)
 			check(face.mesh == before,role+": appearance mesh reused")
+		view.free()
+
+func check_hair_geometry() -> void:
+	var signatures := {}
+	for style in range(6):
+		var cells := Rustic.hair_cells(style)
+		check(not cells.is_empty(),"hair silhouette %d nonempty" % style)
+		signatures[str(cells.keys())] = true
+		# Verify the complete hair mass is connected and stays inside the head envelope.
+		var pending: Array = [cells.keys()[0]]
+		var seen := {pending[0]:true}
+		while not pending.is_empty():
+			var p: Vector3i = pending.pop_back()
+			check(p.x >= 0 and p.y >= 0 and p.z >= 0 and p.x < Rustic.HAIR_GRID and p.y < Rustic.HAIR_GRID and p.z < Rustic.HAIR_GRID,"hair cell inside envelope")
+			for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.UP,Vector3i.DOWN,Vector3i.FORWARD,Vector3i.BACK]:
+				var neighbor: Vector3i = p+direction
+				if cells.has(neighbor) and not seen.has(neighbor):
+					seen[neighbor] = true
+					pending.append(neighbor)
+		check(seen.size() == cells.size(),"hair silhouette %d is connected" % style)
+		var crown := Vector3i(8,15,8)
+		check(cells.has(crown) == (style != 4),"shaved variant has bare crown")
+	check(signatures.size() == 6,"six distinct hair silhouettes")
+	# Render every identity through its real imported body to verify the cap,
+	# including the longer silver beard and different male/female bounds.
+	for i in range(1,25):
+		var c := State.new(i,"Hair test",Vector3i.ZERO)
+		c.job_role = "Generalist"
+		var view := View.new()
+		root.add_child(view)
+		view.setup(c)
+		var triangles := 0
+		for part in Rustic.PARTS:
+			var name_text: String = {"body":"Workwear","head":"FaceDetails"}.get(part,"Rustic_"+part)
+			var replacement := view.model.find_child(name_text,true,false) as MeshInstance3D
+			if replacement != null and replacement.mesh != null:
+				triangles += int(replacement.mesh.surface_get_array_index_len(0)/3)
+		check(triangles > 0 and triangles <= Rustic.BODY_TRIANGLE_CAP,"hair variant %d within body budget (%d)" % [i,triangles])
 		view.free()
 
 func check_equipped_tools() -> void:

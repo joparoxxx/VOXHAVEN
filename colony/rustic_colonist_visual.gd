@@ -92,6 +92,113 @@ static func _box(s: SurfaceTool, b: AABB, center: Vector3, size: Vector3, color:
 			s.set_color(shade)
 			s.add_vertex(points[face[i]])
 
+# Six owner-approved hair silhouettes, in a 16-cell normalized head volume.
+# A shared occupancy field makes a connected crown, sidewalls and stepped
+# fringe; greedy meshing emits only exposed rectangles, never buried faces.
+const HAIR_GRID := 16
+
+static func _hair_fill(cells: Dictionary, lo: Vector3i, hi: Vector3i) -> void:
+	for x in range(lo.x,hi.x):
+		for y in range(lo.y,hi.y):
+			for z in range(lo.z,hi.z):
+				cells[Vector3i(x,y,z)] = true
+
+static func hair_cells(style: int) -> Dictionary:
+	var cells := {}
+	if style == 4:
+		# Bald / shaved: horseshoe at the temples and rear, bare crown.
+		_hair_fill(cells,Vector3i(1,5,1),Vector3i(15,11,3))
+		for x in [1,13]:
+			_hair_fill(cells,Vector3i(x,5,2),Vector3i(x+2,11,11))
+		return cells
+	# Flat, broad contiguous crown and rear volume. Outer step is a deliberate
+	# block profile, not separate floating strands or a thin helmet.
+	_hair_fill(cells,Vector3i(1,13,1),Vector3i(15,15,15))
+	_hair_fill(cells,Vector3i(2,15,2),Vector3i(14,16,14))
+	var back_bottom := 4 if style in [2,5] else 6
+	_hair_fill(cells,Vector3i(1,back_bottom,1),Vector3i(15,13,3))
+	_hair_fill(cells,Vector3i(2,back_bottom-1,2),Vector3i(14,back_bottom+2,4))
+	# Side curtains with an ear opening. Long bob and silver elder reach jaw.
+	var side_bottom := 3 if style in [2,5] else 6
+	for x in [1,13]:
+		_hair_fill(cells,Vector3i(x,side_bottom,2),Vector3i(x+2,13,7))
+		_hair_fill(cells,Vector3i(x,9,6),Vector3i(x+2,13,14))
+		_hair_fill(cells,Vector3i(x,7 if style in [2,5] else 9,11),Vector3i(x+2,13,15))
+	# Irregular front hairline. Center openings keep the eyes and brows clear.
+	var fringe: Array = [10,10,11,11,12,13,13,12,11,11,10,10,10,10]
+	match style:
+		1: fringe = [10,10,10,11,11,11,12,12,13,13,13,12,11,10]
+		2: fringe = [9,10,11,11,11,12,13,13,12,11,11,11,10,9]
+		3: fringe = [10,10,11,12,11,10,11,12,13,12,11,10,10,10]
+		5: fringe = [9,10,11,12,11,10,12,13,12,10,11,12,10,9]
+	for i in range(fringe.size()):
+		var bottom: int = fringe[i]
+		_hair_fill(cells,Vector3i(i+1,bottom,13),Vector3i(i+2,14,15))
+	if style == 3:
+		# Two chunky raised locks join the crown and step down into the fringe.
+		_hair_fill(cells,Vector3i(2,14,6),Vector3i(7,16,13))
+		_hair_fill(cells,Vector3i(9,14,4),Vector3i(14,16,12))
+		_hair_fill(cells,Vector3i(1,12,12),Vector3i(5,15,16))
+		_hair_fill(cells,Vector3i(10,12,11),Vector3i(15,15,16))
+	return cells
+
+static func _hair_surface(s: SurfaceTool,b: AABB,style: int,color: Color) -> void:
+	var cells := hair_cells(style)
+	# Sweep each face direction, greedily merge adjacent exposed cells in 2D.
+	for axis in range(3):
+		var u := (axis+1)%3
+		var v := (axis+2)%3
+		for direction in [-1,1]:
+			var normal := Vector3.ZERO
+			normal[axis] = float(direction)
+			var step := Vector3i.ZERO
+			step[axis] = direction
+			var shade := color
+			if normal.y > 0.5: shade = color.lightened(0.08)
+			elif normal.y < -0.5: shade = color.darkened(0.16)
+			elif absf(normal.x) > 0.5: shade = color.darkened(0.06)
+			for plane in range(HAIR_GRID):
+				var mask := PackedByteArray()
+				mask.resize(HAIR_GRID*HAIR_GRID)
+				for j in range(HAIR_GRID):
+					for i in range(HAIR_GRID):
+						var p := Vector3i.ZERO
+						p[axis] = plane
+						p[u] = i
+						p[v] = j
+						if cells.has(p) and not cells.has(p+step):
+							mask[j*HAIR_GRID+i] = 1
+				for j in range(HAIR_GRID):
+					for i in range(HAIR_GRID):
+						if mask[j*HAIR_GRID+i] == 0: continue
+						var w := 1
+						while i+w < HAIR_GRID and mask[j*HAIR_GRID+i+w] != 0: w += 1
+						var h := 1
+						while j+h < HAIR_GRID:
+							var full := true
+							for k in range(w):
+								if mask[(j+h)*HAIR_GRID+i+k] == 0:
+									full = false
+									break
+							if not full: break
+							h += 1
+						for dy in range(h):
+							for dx in range(w): mask[(j+dy)*HAIR_GRID+i+dx] = 0
+						var a := Vector3.ZERO
+						a[axis] = float(plane+1 if direction > 0 else plane)
+						a[u] = float(i)
+						a[v] = float(j)
+						var du := Vector3.ZERO
+						du[u] = float(w)
+						var dv := Vector3.ZERO
+						dv[v] = float(h)
+						var vertices := [a,a+du,a+du+dv,a+dv]
+						var order := [0,3,2,0,2,1] if direction > 0 else [0,1,2,0,2,3]
+						for index in order:
+							s.set_normal(normal)
+							s.set_color(shade)
+							s.add_vertex(b.position+b.size*(vertices[index]/float(HAIR_GRID)))
+
 static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String) -> ArrayMesh:
 	var s := _surface()
 	var skin: Color = p["skin"]
@@ -107,43 +214,7 @@ static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String
 			_box(s,b,Vector3(x,0.44,0.52),Vector3(0.12,0.21,0.23),skin.darkened(0.09))
 		_box(s,b,Vector3(0.5,0.18,0.86),Vector3(0.62,0.26,0.045),skin.darkened(0.065))
 		var hair_style: int = p["hair_style"]
-		if hair_style != 4:
-			_box(s,b,Vector3(0.5,0.87,0.48),Vector3(0.91,0.22,0.86),hair)
-			_box(s,b,Vector3(0.5,0.60,0.095),Vector3(0.85,0.55,0.16),hair.darkened(0.09))
-			_box(s,b,Vector3(0.48,0.979,0.43),Vector3(0.65,0.04,0.65),hair.lightened(0.12))
-			match hair_style:
-				0:
-					# Short swept fringe and stepped sideburns.
-					_box(s,b,Vector3(0.25,0.78,0.90),Vector3(0.36,0.19,0.12),hair)
-					_box(s,b,Vector3(0.44,0.82,0.91),Vector3(0.18,0.11,0.10),hair.lightened(0.08))
-					_box(s,b,Vector3(0.10,0.67,0.75),Vector3(0.16,0.30,0.24),hair)
-				1:
-					# Long diagonal fringe, asymmetric temple lock.
-					_box(s,b,Vector3(0.20,0.73,0.90),Vector3(0.24,0.28,0.12),hair)
-					_box(s,b,Vector3(0.42,0.81,0.91),Vector3(0.24,0.16,0.10),hair.lightened(0.07))
-					_box(s,b,Vector3(0.65,0.85,0.90),Vector3(0.22,0.10,0.10),hair)
-				2:
-					# Bob: stepped sides and substantial rear volume.
-					for x in [0.09,0.91]:
-						_box(s,b,Vector3(x,0.49,0.46),Vector3(0.17,0.75,0.80),hair)
-						_box(s,b,Vector3(x,0.22,0.30),Vector3(0.17,0.20,0.44),hair.darkened(0.08))
-					_box(s,b,Vector3(0.5,0.79,0.89),Vector3(0.62,0.13,0.12),hair)
-				3:
-					# Curled voxel locks: irregular, broad overlapping blocks.
-					for i in range(3):
-						_box(s,b,Vector3(0.21+0.27*i,0.77+0.045*(i%2),0.91),Vector3(0.24,0.22,0.12),hair.lightened(0.08 if i%2 == 0 else 0.0))
-					for x in [0.14,0.86]:
-						_box(s,b,Vector3(x,0.68,0.28),Vector3(0.22,0.28,0.34),hair)
-				5:
-					# Elder's silver temple locks and split fringe.
-					for x in [0.23,0.77]:
-						_box(s,b,Vector3(x,0.76,0.90),Vector3(0.30,0.20,0.13),hair)
-					for x in [0.09,0.91]:
-						_box(s,b,Vector3(x,0.57,0.54),Vector3(0.16,0.43,0.49),hair.darkened(0.07))
-		else:
-			# Clean shaved crown with a distinct receding side strip.
-			for x in [0.11,0.89]:
-				_box(s,b,Vector3(x,0.67,0.33),Vector3(0.13,0.24,0.44),hair.darkened(0.14))
+		_hair_surface(s,b,hair_style,hair)
 		var eye_y := 0.55 + 0.025*float(variant%3)
 		var eye_width := 0.18 + 0.025*float(variant%2)
 		for x in [0.30,0.70]:

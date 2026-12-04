@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Owner-approved hair study V4
+- Approved six hairstyle concepts (Short Brown, Side Part, Layered Bob, Curly Brown, Bald/Shaved, Silver Elder). Implemented as connected 16-cell normalized hair volumes with flat crown, ear openings, stepped front fringe, long bob/elder sides and greedy exposed-face meshing. Existing colors, identity IDs, clothing, rigs and animation contracts retained; no texture crops or GLBs. Added connectivity, bounds, crown and triangle-budget regression for all 24 identities. Full Godot validation required; compare actual studio previews to concept before final art acceptance.
+
 ## 2026-12-04 — Rustic character detail pass
 - Owner requests more detail. Added stepped hair locks, ears, cheek and eye layers, split beards, visible shirt panels, collars, metal buckles, straps, role-specific workwear and small miner/farmer headgear, cuff/boot detail. Still six cached single-surface body meshes; triangle ceiling 1100 for body geometry (equipment separate). Higher geometry cost than original 600-triangle target; device profiling pending. Full Godot validation captures actual model preview sheets; visual acceptance not claimed until inspected.
 
