@@ -27,6 +27,8 @@ func _run() -> void:
 	var top := view._dock_hud_panel(hud,theme,false)
 	var bottom := view._dock_hud_panel(hud,theme,true)
 	check(hud.resized.get_connections().size() == 2,"both HUD docks own distinct resize callbacks")
+	check(top.get_theme_stylebox("panel") is StyleBoxEmpty and bottom.get_theme_stylebox("panel") is StyleBoxEmpty,"HUD dock backgrounds are transparent")
+	check(top.mouse_filter == Control.MOUSE_FILTER_IGNORE and bottom.mouse_filter == Control.MOUSE_FILTER_IGNORE,"empty HUD space passes world gestures")
 	top.offset_left = 0
 	bottom.offset_left = 0
 	hud.size = Vector2(1000,540)
