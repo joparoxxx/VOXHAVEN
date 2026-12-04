@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Rain presentation correction
+- Terrain full validation #226 (bfeda75) PASS. Rain replaces identical short boxes with thin varied translucent falling streaks, 160 normal / 240 storm instances, world-anchored horizontal field, wind-aligned motion and per-instance opacity. Open voxel ripples expand and fade at up to 16 sampled ground hits; no extra scene nodes, terrain writes or climate changes. Snow remains 64 visible instances. Regression screenshots and bounded particle/sampling checks in atmosphere suite; phone profiling and visual acceptance pending.
+
 ## 2026-12-05 — Owner-approved unified terrain style
 - All 14 runtime non-air block IDs covered by original earthy voxel palette; grass sides retain stepped green cover over brown earth; four coordinate-selected variants for natural terrain, distinct mineral clusters for copper/silver/gold/iron/diamond/heavensteel, oak planks and separate voxel-ripple water. Runtime 512px atlas generated once, padded, mipmapped, cached; existing file preserved. Shallow rectangular visual relief max 96 patches × 10 triangles per chunk, no collision or save/generator changes. Owner explicitly authorized immediate integration and full validation. Android profiling and render approval remain open.
 
