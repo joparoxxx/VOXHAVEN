@@ -16,10 +16,7 @@ const SECTIONS := [
 const PAGES := {
 	"Overview": [
 		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
-		["Colonist profiles","Browse workers, rename and assign occupations.","colonist","profile"],
 		["Center settlement","Return the camera to the colony.","house","center"],
-		["Storage settings","View capacity and delivery filters.","stockpile","storage"],
-		["Save settlement","Save locally; sandbox restrictions still apply.","save","save"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],
@@ -28,18 +25,16 @@ const PAGES := {
 		["Recruit / population","Recruitment and family management.","population",""]],
 	"Work orders": [
 		["Mine / harvest","Designate digging, ore and tree work using the unified tool.","mine","mine"],
-		["Select area","Tap two corners; press Mine to apply.","select","select"],
+		["Select area","Drag to select an area; choose Mine or Place, then confirm.","select","select"],
 		["Cancel order","Select a designation to cancel it.","cancel_order","cancel"],
 		["Clear preview","Clear selection only; queued jobs remain.","clear_selection","clear"],
 		["Priorities & assignments","Reorder queued work and inspect blocked reasons.","sort",""]],
 	"Inventory": [
-		["Storage settings","Configure the main depot and satellite storage.","stockpile","storage"],
 		["Resource targets","Desired stock, shortages and production limits.","filter",""],
 		["Live inventory ledger","Main and satellite stock, reservations, drops, cargo and escrow are shown in the summary. Daily committed production/consumption and previous-day summary also shown; equipment/utility spending excluded.","checklist",""]],
 	"Storage": [
 		["Place stockpile","Move the main depot to walkable ground.","stockpile","stockpile"],
-		["Capacity & filters","Existing capacity expansion and delivery acceptance.","filter","storage"],
-		["Multiple depots","Add satellites, set priority and transfer stock.","inventory","storage"],
+		["Storage settings","Capacity expansion, delivery filters, satellite depots and transfers.","filter","storage"],
 		["Containers & shelves","Dedicated furniture storage.","slot_empty",""]],
 	"Construction": [
 		["Dirt block","Queue one Dirt per block; Builder required.","dirt","build_dirt"],
@@ -61,7 +56,6 @@ const PAGES := {
 		["Residential / restricted zones","Rooms, access rules and safe areas.","house",""]],
 	"Needs & health": [
 		["Wellbeing profiles","Live health, stamina, hunger, thirst and happiness.","health","profile"],
-		["Meals & drinking","Workers consume available stockpile food and water between jobs.","food","storage"],
 		["Collect drinking water","Designate dry shoreline; Haulers collect renewable water up to the stock target.","water","collect_water"],
 		["Rest & shelter","Tired workers rest on safe ground or near reachable beds; nourished workers recover health near beds.","rest","profile"],
 		["Medical care","Injuries, treatments and recovery assignments.","health",""]],
@@ -111,7 +105,6 @@ const PAGES := {
 		["Workshop methods","Spend 4 Dressed Stone once after irrigation research and workshop designation; faster workshop batches.","research","research_workshop"],
 		["Milestones","See technology requirements and unlock status above.","lock",""]],
 	"Exploration & trade": [
-		["Center colony","Return to the settlement.","map","center"],
 		["Survey ledger","Completed nearby surveys and biome records above; no map reset.","map",""],
 		["Start nearby survey","Selected healthy idle colonist leaves from near depot and returns; discover a reachable point.","colonist","survey_start"],
 		["Resume expedition","Revalidate a saved or blocked return route.","colonist","survey_resume"],
@@ -120,7 +113,6 @@ const PAGES := {
 		["Diplomacy","Faction relations; future design subject to approval.","job",""]],
 	"Events & alerts": [
 		["Inspect colonists","Review current wellbeing and activity.","health","profile"],
-		["Review storage","Check supply filters and capacity.","stockpile","storage"],
 		["Designate farm","Set food production plots.","farm","farm"],
 		["Designate water source","Set dry shoreline collection sites.","water","collect_water"],
 		["Accept opportunity","Activate offered growth or collection boost.","checklist","event_accept"],
@@ -128,13 +120,11 @@ const PAGES := {
 		["Acknowledge notice","Hide the event notification; history remains.","checklist","event_ack"],
 		["Calm / Normal events","Calm: opportunities only. Normal adds reversible environmental challenges. Combat remains disabled.","settings","event_mode"],
 		["Pause to prepare","Stop simulation time while reviewing forecasts.","pause","pause"],
-		["Locate settlement","Center on existing colony without changing selection.","map","center"]],
 	"Game & settings": [
 		["Return to world","Close management and resume interaction.","back","close"],
 		["Save world","Manual local save.","save","save"],
 		["New world (backup)","Existing confirmation and archive flow.","new_world","new_world"],
 		["Reset camera","Restore default camera orientation and zoom.","refresh","reset_camera"],
-		["Center colony","Return to settlement.","camera","center"],
 		["Camera sensitivity","Cycle the existing persisted sensitivity setting.","settings","camera_speed"],
 		["Performance statistics","Toggle the existing HUD counters.","info","stats"],
 		["Graphics / audio","Quality, resolution, volume and mute settings.","volume",""],
@@ -143,37 +133,33 @@ const PAGES := {
 	"Help": [
 		["Pan mode","One finger drags; two fingers orbit and pinch to zoom.","pan","pan"],
 		["Mine mode","Tap exposed terrain or a tree; adjust depth in the HUD.","mine","mine"],
-		["Select mode","Tap two corners, then Mine. Select again disables it.","select","select"],
+		["Select mode","Drag an area, choose Mine or Place, then confirm. Back exits the mode.","select","select"],
 		["Camera pivot","Camera ON reserves taps for pivot, OFF permits work.","camera","camera"],
 		["Colonist profiles","Open roles and wellbeing; colonists perform orders.","colonist","profile"]]
 }
 # Stable section indexes from SECTIONS; every section belongs to one group.
 const GROUPS := [
-	["Home",[0,14,11]],
-	["People",[1,7,10]],
-	["Build",[2,5,6]],
-	["Economy",[3,4,8,9]],
-	["More",[12,13,15,16]]
+	["Home",[0,2,14]],
+	["People",[1,7,11]],
+	["Build",[5,6,8]],
+	["Economy",[3,4,9,10,12,13]],
+	["More",[15,16]]
 ]
-const PAGE_SIZE := 4
-var group_picker: OptionButton
-var section_picker: OptionButton
+var group_buttons: Array[Button] = []
+var section_buttons: HFlowContainer
 var summary: Label
-var cards: GridContainer
+var cards: VBoxContainer
+var action_scroll: ScrollContainer
 var scroll: ScrollContainer
 var guide: Label
 var tabs: TabContainer
-var page_label: Label
-var previous_page: Button
-var next_page: Button
-var active_rows: Array = []
-var action_page := 0
 var current_section := 0
 var current_group := 0
+var active_rows: Array = []
 
 func _ready() -> void:
-	title = tr("Colony")
-	ok_button_text = tr("Back to world")
+	title = tr("Colony management")
+	ok_button_text = tr("Back")
 	Frontier.decorate(get_ok_button(), "back")
 	exclusive = true
 	var body := VBoxContainer.new()
@@ -183,55 +169,31 @@ func _ready() -> void:
 	add_child(body)
 	var nav := HBoxContainer.new()
 	body.add_child(nav)
-	group_picker = OptionButton.new()
-	group_picker.custom_minimum_size.y = 48
-	group_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for group in GROUPS: group_picker.add_item(tr(group[0]))
-	nav.add_child(group_picker)
-	section_picker = OptionButton.new()
-	section_picker.custom_minimum_size.y = 48
-	section_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	section_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nav.add_child(section_picker)
-	for picker in [group_picker,section_picker]:
-		picker.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
-		picker.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
-		picker.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
-		picker.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
-		picker.get_popup().theme = theme
-	group_picker.item_selected.connect(_choose_group)
-	section_picker.item_selected.connect(func(index: int): show_section(section_picker.get_item_id(index)))
+	for index in GROUPS.size():
+		var button := Button.new()
+		button.text = tr(GROUPS[index][0])
+		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Frontier.decorate(button,["house","colonist","build","inventory","settings"][index],"FrontierTool")
+		button.pressed.connect(_choose_group.bind(index))
+		nav.add_child(button)
+		group_buttons.append(button)
+	section_buttons = HFlowContainer.new()
+	body.add_child(section_buttons)
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_constant_override("side_margin",0)
 	body.add_child(tabs)
-	var actions := VBoxContainer.new()
-	actions.name = "Actions"
-	actions.add_theme_constant_override("separation",6)
-	tabs.add_child(actions)
-	cards = GridContainer.new()
-	cards.columns = 2
+	action_scroll = ScrollContainer.new()
+	action_scroll.name = "Actions"
+	action_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	action_scroll.scroll_deadzone = 12
+	tabs.add_child(action_scroll)
+	cards = VBoxContainer.new()
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cards.add_theme_constant_override("h_separation",6)
-	cards.add_theme_constant_override("v_separation",6)
-	actions.add_child(cards)
-	var pager := HBoxContainer.new()
-	actions.add_child(pager)
-	previous_page = Button.new()
-	previous_page.text = "Prev"
-	Frontier.decorate(previous_page,"chevron_left","FrontierUtility")
-	previous_page.pressed.connect(_page.bind(-1))
-	pager.add_child(previous_page)
-	page_label = Label.new()
-	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pager.add_child(page_label)
-	next_page = Button.new()
-	next_page.text = "Next"
-	Frontier.decorate(next_page,"chevron_right","FrontierUtility")
-	next_page.pressed.connect(_page.bind(1))
-	pager.add_child(next_page)
+	cards.mouse_filter = Control.MOUSE_FILTER_PASS
+	cards.add_theme_constant_override("separation",8)
+	action_scroll.add_child(cards)
 	scroll = ScrollContainer.new()
 	scroll.name = "Live data"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -263,55 +225,92 @@ func show_section(index: int) -> void:
 		if index in GROUPS[group_index][1]:
 			current_group = group_index
 			break
-	group_picker.select(current_group)
-	section_picker.clear()
+	for i in group_buttons.size():
+		group_buttons[i].set_pressed_no_signal(i == current_group)
+	for child in section_buttons.get_children():
+		section_buttons.remove_child(child)
+		child.queue_free()
 	for section_index in GROUPS[current_group][1]:
-		section_picker.add_item(tr(SECTIONS[section_index][0]),section_index)
-	section_picker.select(section_picker.get_item_index(index))
+		var button := Button.new()
+		button.text = tr(SECTIONS[section_index][0])
+		button.toggle_mode = true
+		button.set_pressed_no_signal(section_index == index)
+		Frontier.decorate(button,SECTIONS[section_index][1],"FrontierTool")
+		button.pressed.connect(show_section.bind(section_index))
+		section_buttons.add_child(button)
 	active_rows.clear()
 	var descriptions := PackedStringArray()
 	for row in PAGES[section_name()]:
 		if not str(row[3]).is_empty(): active_rows.append(row)
-		descriptions.append(str(row[0])+(" (planned)" if str(row[3]).is_empty() else "")+"\n"+str(row[1]))
+		descriptions.append(tr(row[0])+(" ("+tr("Planned")+")" if str(row[3]).is_empty() else "")+"\n"+tr(row[1]))
 	guide.text = "\n\n".join(descriptions)
-	action_page = 0
-	_render_page()
+	_render_actions()
 	tabs.current_tab = 1 if active_rows.is_empty() else 0
+	action_scroll.set_deferred("scroll_vertical",0)
 	scroll.set_deferred("scroll_vertical",0)
-	summary.text = "Select Live data to inspect current colony status."
+	summary.text = tr("Select Live data to inspect current colony status.")
 	section_changed.emit()
 
-func page_count() -> int:
-	return maxi(1,ceili(float(active_rows.size())/PAGE_SIZE))
+func _production_group(command: String) -> String:
+	if command == "beacon_site": return "Beacon"
+	if command.begins_with("furnace_") or command in ["craft_copper","craft_iron","craft_gold","craft_heavensteel"]: return "Furnace"
+	return "Workshop"
 
-func _page(delta: int) -> void:
-	action_page = clampi(action_page+delta,0,page_count()-1)
-	_render_page()
+func _heading(text_value: String) -> void:
+	var label := Label.new()
+	label.text = tr(text_value)
+	label.add_theme_font_size_override("font_size",22)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.add_child(label)
 
-func _render_page() -> void:
+func _add_card(row: Array) -> void:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_theme_stylebox_override("panel",Frontier.skin("panel_inset"))
+	cards.add_child(panel)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(box)
+	var action := Button.new()
+	action.name = "Action"
+	action.text = tr(row[0])
+	action.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action.mouse_filter = Control.MOUSE_FILTER_PASS
+	action.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	action.disabled = str(row[3]).is_empty()
+	Frontier.decorate(action,row[2],"FrontierPrimary")
+	if action.disabled:
+		action.text += " · "+tr("Planned")
+	else:
+		action.pressed.connect(_request.bind(str(row[3])))
+	box.add_child(action)
+	var description := Label.new()
+	description.text = tr(row[1])
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_font_size_override("font_size",16)
+	description.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(description)
+	panel.set_meta("command",str(row[3]))
+	panel.set_meta("action_title",str(row[0]))
+
+func _render_actions() -> void:
 	for child in cards.get_children():
 		cards.remove_child(child)
 		child.queue_free()
-	for index in range(action_page*PAGE_SIZE,mini(active_rows.size(),(action_page+1)*PAGE_SIZE)):
-		var row: Array = active_rows[index]
-		var action := Button.new()
-		action.text = tr(row[0])
-		action.tooltip_text = tr(row[1])
-		action.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action.custom_minimum_size = Vector2(0,54)
-		Frontier.decorate(action,row[2],"FrontierPrimary")
-		action.pressed.connect(_request.bind(str(row[3])))
-		cards.add_child(action)
-	if active_rows.is_empty():
-		var empty := Label.new()
-		empty.text = "No direct actions. See Live data or Guide."
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cards.add_child(empty)
-	page_label.text = "%d / %d · %d actions" % [action_page+1,page_count(),active_rows.size()]
-	previous_page.disabled = action_page == 0
-	next_page.disabled = action_page+1 >= page_count()
+	if section_name() == "Production":
+		for heading in ["Workshop","Furnace","Beacon"]:
+			_heading(heading)
+			for row in active_rows:
+				if _production_group(str(row[3])) == heading: _add_card(row)
+	else:
+		for row in active_rows: _add_card(row)
+	var planned: Array = []
+	for row in PAGES[section_name()]:
+		if str(row[3]).is_empty(): planned.append(row)
+	if not planned.is_empty():
+		_heading("Coming later")
+		for row in planned: _add_card(row)
 
 func set_live_summary(value: String) -> void:
 	if summary != null and summary.text != value: summary.text = value
