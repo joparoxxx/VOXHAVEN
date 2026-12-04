@@ -2,7 +2,7 @@ name: Visual validation
 on:
   workflow_dispatch:
   push:
-    branches: [game/colony-foundation]
+    branches: [game/colony-foundation, ui/mobile-usability-v2]
     paths:
       - '.github/workflows/visual-validation.yml'
 concurrency:
