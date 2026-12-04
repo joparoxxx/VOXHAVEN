@@ -30,7 +30,7 @@ func setup(simulation) -> void:
 	entry = LineEdit.new()
 	entry.max_length = Parser.MAX_TEXT
 	entry.placeholder_text = "Mag-ipon ng 100 wood"
-	entry.custom_minimum_size.y = 48
+	entry.custom_minimum_size.y = 56
 	rows.add_child(entry)
 	entry.text_submitted.connect(func(_value: String): _preview())
 	var actions := HBoxContainer.new()
@@ -38,13 +38,13 @@ func setup(simulation) -> void:
 	var preview_button := Button.new()
 	preview_button.text = "Preview"
 	preview_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview_button.custom_minimum_size.y = 48
+	preview_button.custom_minimum_size.y = 56
 	actions.add_child(preview_button)
 	preview_button.pressed.connect(_preview)
 	apply_button = Button.new()
 	apply_button.text = "Confirm"
 	apply_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	apply_button.custom_minimum_size.y = 48
+	apply_button.custom_minimum_size.y = 56
 	apply_button.disabled = true
 	actions.add_child(apply_button)
 	apply_button.pressed.connect(_confirm)
