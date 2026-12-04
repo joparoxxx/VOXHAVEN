@@ -33,7 +33,7 @@ static func append_patch(vertices: PackedVector3Array,normals: PackedVector3Arra
 	var height := 2+((hash_value>>20)&1)
 	if block == World.Block.OAK_PLANK: width = 2
 	var rise := 0.020 if block in [World.Block.GRASS,World.Block.SAND,World.Block.SNOW] else 0.032
-	var coords := [Vector2(x,y)/16.0,Vector2(x+width,y)/16.0,Vector2(x+width,y+height)/16.0,Vector2(x,y+height)/16.0]
+	var coords: Array[Vector2] = [Vector2(x,y)/16.0,Vector2(x+width,y)/16.0,Vector2(x+width,y+height)/16.0,Vector2(x,y+height)/16.0]
 	var bottom: Array = []
 	var top: Array = []
 	var tex: Array = []
@@ -41,7 +41,7 @@ static func append_patch(vertices: PackedVector3Array,normals: PackedVector3Arra
 	if ao.size() == 4: shade = (ao[0]+ao[1]+ao[2]+ao[3])*0.25
 	var tint := Color(shade,shade,shade,1.0)
 	for t in coords:
-		var point := center+u*(t.x-0.5)+v*(t.y-0.5)
+		var point: Vector3 = center+u*(t.x-0.5)+v*(t.y-0.5)
 		bottom.append(point+n*0.001)
 		top.append(point+n*rise)
 		tex.append(corners[0].lerp(corners[1],t.x).lerp(corners[3].lerp(corners[2],t.x),t.y))
