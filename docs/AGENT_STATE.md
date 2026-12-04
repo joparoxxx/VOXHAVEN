@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Rain import correction
+- Full validation #227 (409a782) FAIL at import: `ambient_weather.gd:167`, mixed BoxMesh/ArrayMesh ternary inferred Variant under warnings-as-errors. Explicit common `Mesh` type fixes the source expression without changing rain behavior. Full validation required on corrected commit; visual/performance acceptance pending.
+
 ## 2026-12-05 — Rain presentation correction
 - Terrain full validation #226 (bfeda75) PASS. Rain replaces identical short boxes with thin varied translucent falling streaks, 160 normal / 240 storm instances, world-anchored horizontal field, wind-aligned motion and per-instance opacity. Open voxel ripples expand and fade at up to 16 sampled ground hits; no extra scene nodes, terrain writes or climate changes. Snow remains 64 visible instances. Regression screenshots and bounded particle/sampling checks in atmosphere suite; phone profiling and visual acceptance pending.
 
