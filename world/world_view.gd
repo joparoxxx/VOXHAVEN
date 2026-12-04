@@ -115,6 +115,7 @@ var depth_label: Label
 var depth_controls: HBoxContainer
 var selection_clear_button: Button
 var hud_mode_label: Label
+var camera_tools_popup: PopupMenu
 var clock_label: Label
 var alerts_button: Button
 var active_alerts := PackedStringArray()
@@ -457,8 +458,10 @@ func _ready() -> void:
 	controls.add_child(hud_mode_label)
 	main_bar = HFlowContainer.new()
 	controls.add_child(main_bar)
-	_add_hud_button(main_bar,"Colony","colonist",_open_colonist_profile)
+	_add_hud_button(main_bar,"Colony","house",_open_management_section.bind("Overview"))
+	_add_hud_button(main_bar,"People","colonist",_open_colonist_profile)
 	_add_hud_button(main_bar,"Stock","stockpile",_open_management_section.bind("Inventory"))
+	_add_hud_button(main_bar,"Haven","help",_open_haven_chat)
 	for label in ["Select"]:
 		var button := Button.new()
 		button.text = label
@@ -478,19 +481,16 @@ func _ready() -> void:
 	main_bar.add_child(tools)
 	Frontier.decorate(tools, "menu")
 	tools.get_popup().theme = frontier_theme
-	var tool_icons := ["pan", "place", "water", "stockpile", "inspect", "cancel_order", "refresh", "colonist", "settings", "new_world", "stockpile", "farm", "water"]
-	for i in TOOL_OPTIONS.size():
-		tools.get_popup().add_icon_item(Frontier.icon(tool_icons[i]), TOOL_OPTIONS[i], i)
+	# Small context menus instead of one 20-item scrolling popup.
+	var work_menu := _hud_submenu(tools.get_popup(),"Work",[[0,"Pan"],[1,"Place"],[2,"Place water"],[3,"Stockpile"],[4,"Inspect"],[5,"Cancel order"],[11,"Farm"],[12,"Collect water"]])
+	work_menu.theme = frontier_theme
+	camera_tools_popup = _hud_submenu(tools.get_popup(),"Camera",[[6,"Reset camera"],[7,"Center colony"],[8,"Camera speed"],[101,"Set camera pivot"],[105,"Underground layer"]])
+	_hud_submenu(tools.get_popup(),"Settlement",[[10,"Storage settings"],[102,"Colony management"],[107,"Haven Intelligence"],[108,"Research"],[109,"Exploration & trade"]])
+	var settings_items := [[100,"Save world"],[106,"Graphics settings"],[103,"Performance stats"],[9,"New world (backup)"]]
+	if Developer.available(): settings_items.append([104,"Debug sandbox"])
+	_hud_submenu(tools.get_popup(),"Settings",settings_items)
 	_update_camera_speed_label()
-	tools.get_popup().add_separator()
-	tools.get_popup().add_item("Save world",100)
-	tools.get_popup().add_item("Set camera pivot",101)
-	tools.get_popup().add_item("Colony management",102)
-	tools.get_popup().add_item("Performance stats",103)
-	tools.get_popup().add_item("Underground layer view",105)
-	tools.get_popup().add_item("Graphics settings",106)
-	if Developer.available(): tools.get_popup().add_item("Debug sandbox",104)
-	tools.get_popup().id_pressed.connect(_on_hud_menu_selected)
+
 	place_material_selector = OptionButton.new()
 	place_material_selector.add_item("Terrain · Dirt (1)",World.Block.DIRT)
 	place_material_selector.add_item("Structure · Wood",World.Block.OAK_PLANK)
@@ -734,6 +734,16 @@ func _start_build_tool() -> void:
 	clear_selection()
 	select_action("Place")
 
+func _hud_submenu(parent: PopupMenu,caption: String,items: Array) -> PopupMenu:
+	var submenu := PopupMenu.new()
+	submenu.name = caption
+	submenu.theme = parent.theme
+	parent.add_child(submenu)
+	for item in items: submenu.add_item(str(item[1]),int(item[0]))
+	submenu.id_pressed.connect(_on_hud_menu_selected)
+	parent.add_submenu_item(caption,caption)
+	return submenu
+
 func _on_hud_menu_selected(id: int) -> void:
 	match id:
 		100: select_action("Save")
@@ -748,6 +758,9 @@ func _on_hud_menu_selected(id: int) -> void:
 			if debug_dialog != null: _open_debug_dialog()
 		105: _open_layer_dialog()
 		106: _open_graphics_dialog()
+		107: _open_haven_chat()
+		108: _open_management_section("Research")
+		109: _open_management_section("Exploration & trade")
 		_: _on_tool_selected(id)
 
 func _open_layer_dialog() -> void:
@@ -1005,7 +1018,7 @@ func _open_alerts() -> void:
 func _open_management() -> void:
 	_reset_touch_gesture()
 	var viewport_size := get_viewport().get_visible_rect().size
-	var dialog_size := Vector2i(int(clampf(viewport_size.x - 40.0, 320.0, 740.0)), int(clampf(viewport_size.y - 40.0, 280.0, 620.0)))
+	var dialog_size := Vector2i(int(minf(viewport_size.x-24.0,760.0)),int(minf(viewport_size.y-24.0,540.0)))
 	colony_management.popup_centered(dialog_size)
 	_refresh_management()
 
@@ -1616,8 +1629,9 @@ func _load_camera_settings() -> void:
 			set_camera_sensitivity(float(value))
 
 func _update_camera_speed_label() -> void:
-	if tools_menu != null:
-		tools_menu.get_popup().set_item_text(TOOL_OPTIONS.find("Camera Speed"),"Camera Speed: %.1fx" % camera_sensitivity)
+	if is_instance_valid(camera_tools_popup):
+		var index := camera_tools_popup.get_item_index(TOOL_OPTIONS.find("Camera Speed"))
+		if index >= 0: camera_tools_popup.set_item_text(index,"Camera speed: %.1fx" % camera_sensitivity)
 
 func set_camera_sensitivity(value: float) -> void:
 	camera_sensitivity = clampf(value,0.5,1.5) if is_finite(value) else 1.0
@@ -1700,6 +1714,7 @@ func _open_haven_chat() -> void:
 	_reset_touch_gesture()
 	if haven_chat == null:
 		haven_chat = HavenChat.new()
+		haven_chat.theme = Frontier.make_theme()
 		add_child(haven_chat)
 		haven_chat.setup(colony)
 	haven_chat.refresh()
@@ -1710,7 +1725,8 @@ func _open_colonist_profile() -> void:
 	if colonist_profile == null or colony.colonists.is_empty():
 		return
 	colonist_profile.bind_colony(colony,selected_index)
-	colonist_profile.popup_centered(Vector2i(460,480))
+	var available := get_viewport().get_visible_rect().size
+	colonist_profile.popup_centered(Vector2i(int(minf(560.0,available.x-24.0)),int(minf(500.0,available.y-24.0))))
 
 func _on_profile_selected(index: int) -> void:
 	# Browsing a different profile is not permission to redirect that worker.
@@ -3510,7 +3526,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_instance_valid(haven_chat) and haven_chat.visible: return
+	if (is_instance_valid(haven_chat) and haven_chat.visible) or (is_instance_valid(colony_management) and colony_management.visible) or (is_instance_valid(colonist_profile) and colonist_profile.visible): return
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventScreenTouch:

@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Owner UI usability pass
+
+Full Godot 47328459613 PASS before presentation changes. Reduce mobile scrolling and clutter without removing features: grouped colony navigation (all 17 sections), four visible actions per page, separate live data and optional guide, no inactive feature buttons; five profile tabs with fixed worker selector, grouped HUD menus and direct Haven access, pinned chat composer. UI layout regression and screenshot evidence in Visual validation; physical Android usability/keyboard acceptance remains open. Preserve current camera/Select, work-order APIs, offline and save contracts. No new gameplay or assets.
+
 ## 2026-12-04 — Phase 9 Haven Intelligence offline first slice
 
 Phase 8 focused economy 47320664445 PASS on bd76abd. Owner explicitly requests Phase 9 implementation. Preserve prior Android/RTS gates and offline runtime policy. Do not claim previous phases fully accepted.

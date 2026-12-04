@@ -1,11 +1,18 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Touch-first UI organization
+
+- Full Godot 47328459613 PASS on 9a19a26 (same corrected Phase 9 gameplay). Owner requests less clutter and easier scrolling.
+- Management preserves all 17 section IDs and command routing; five groups, four actions per page, separate live data and guide tabs, planned actions hidden from active action grids. No single long action list.
+- Fixed colonist navigation with Status / Work / Tools / Bag / Profile tabs, existing controls and signals retained. HUD direct Colony/People/Stock/Haven access; grouped work/camera/settlement/settings popup menus; responsive dialog sizes and pinned chat composer.
+- UI layout fixture covers group completeness, action pagination, fixed profile header, chat preview/reset, landscape fit and screenshot evidence. Visual validation pending; physical Android touch/keyboard, actual frame pacing and owner review NOT RUN. No gameplay logic or save changes, no APK, no main merge.
+
 ## 2026-12-04 — Phase 9 Haven Intelligence offline foundation
 
 - Phase 8 focused economy 47320664445 PASS on bd76abd.
 - Implemented ai/offline_command_parser.gd and ai/objective_manager.gd, persistent single Wood stock target, contextual increase, query/pause/resume/cancel and bounded real woodcut designations. Existing jobs/roles/stock accounting authoritative. Cancel stops planning, does not revoke accepted jobs.
 - Haven chat via Overview, explicit preview and confirmation, live progress and bounded unsaved transcript. No remote AI, API credentials, combat, or map change. Copper, housing and multi-step intents not yet implemented.
-- haven_intelligence_test registered economy/all/full. Run 47325155959 on acadd0b failed (14/15 suites passed; parser failed, persistence and real tree designation passed). Root cause: global hyphen replacement converted negative input to positive. Normalize only the mag-ipon verb; require ASCII digits and integer schema version. Expanded signed/malformed-input regressions; corrected economy CI [47326780858](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47326780858) PASS 15/15 on d8ad4fa. Owner requested full Godot [47328459613](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47328459613) on workflow-only 9a19a26; queued, result pending. Manual-only workflow restored. Physical Android, end-to-end harvest/haul objective, optional cloud approval/deployment and remaining Phase 9 gates open.
+- haven_intelligence_test registered economy/all/full. Run 47325155959 on acadd0b failed (14/15 suites passed; parser failed, persistence and real tree designation passed). Root cause: global hyphen replacement converted negative input to positive. Normalize only the mag-ipon verb; require ASCII digits and integer schema version. Expanded signed/malformed-input regressions; corrected economy CI [47326780858](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47326780858) PASS 15/15 on d8ad4fa. Owner requested full Godot [47328459613](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47328459613) on workflow-only 9a19a26; PASS. Manual-only workflow restored. Physical Android, end-to-end harvest/haul objective, optional cloud approval/deployment and remaining Phase 9 gates open.
 
 ## 2026-12-04 — Phase 8 local progression foundation
 

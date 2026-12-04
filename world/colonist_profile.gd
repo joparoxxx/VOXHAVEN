@@ -46,6 +46,7 @@ var needs_values: Dictionary = {}
 var portrait: TextureRect
 var name_edit: LineEdit
 var name_feedback: Label
+var profile_tabs: TabContainer
 
 func _ready() -> void:
 	title = "Colonist Profile"
@@ -53,17 +54,12 @@ func _ready() -> void:
 	if theme == null:
 		theme = Frontier.make_theme()
 	Frontier.decorate(get_ok_button(), "close")
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(350,310)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	var contents := VBoxContainer.new()
-	contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	contents.add_theme_constant_override("separation", 8)
-	contents.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	scroll.add_child(contents)
+	exclusive = true
+	var body := VBoxContainer.new()
+	body.custom_minimum_size = Vector2(300,220)
+	add_child(body)
 	var navigation := HBoxContainer.new()
-	contents.add_child(navigation)
+	body.add_child(navigation)
 	var previous := Button.new()
 	previous.tooltip_text = "Previous colonist"
 	Frontier.decorate(previous, "chevron_left", "FrontierUtility")
@@ -90,6 +86,15 @@ func _ready() -> void:
 	next.custom_minimum_size = Vector2(52,48)
 	navigation.add_child(next)
 	next.pressed.connect(change_colonist.bind(1))
+	profile_tabs = TabContainer.new()
+	profile_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(profile_tabs)
+	var status_page := _profile_page("Status")
+	var work_page := _profile_page("Work")
+	var tools_page := _profile_page("Tools")
+	var bag_page := _profile_page("Bag")
+	var identity_page := _profile_page("Profile")
+	var contents := identity_page
 	var name_row := HBoxContainer.new()
 	contents.add_child(name_row)
 	name_edit = LineEdit.new()
@@ -115,6 +120,7 @@ func _ready() -> void:
 	name_feedback.add_theme_color_override("font_color", Frontier.MUTED)
 	name_feedback.hide()
 	contents.add_child(name_feedback)
+	contents = status_page
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -166,6 +172,7 @@ func _ready() -> void:
 	needs.add_child(needs_title)
 	for key in NEEDS:
 		_add_need(needs, key)
+	contents = work_page
 	var job_label := Label.new()
 	job_label.text = "ASSIGNED JOB"
 	job_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -229,6 +236,7 @@ func _ready() -> void:
 				settings_changed.emit(selected_index)
 			refresh())
 	contents.add_child(shift_selector)
+	contents = tools_page
 	var tool_label := Label.new()
 	tool_label.text = "PRIMARY TOOL"
 	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -264,6 +272,7 @@ func _ready() -> void:
 		colony.colonists[selected_index].auto_maintain = enabled
 		settings_changed.emit(selected_index))
 	contents.add_child(maintenance_toggle)
+	contents = identity_page
 	var progression_title := Label.new()
 	progression_title.text = "Skills & attributes"
 	progression_title.add_theme_font_size_override("font_size",20)
@@ -274,6 +283,7 @@ func _ready() -> void:
 	attributes_label = Label.new()
 	attributes_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(attributes_label)
+	contents = bag_page
 	bag_status = Label.new()
 	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(bag_status)
@@ -288,6 +298,17 @@ func _ready() -> void:
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
 	refresh()
+
+func _profile_page(page_name: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = page_name
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	profile_tabs.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",6)
+	scroll.add_child(content)
+	return content
 
 func _add_need(parent: VBoxContainer, key: String) -> void:
 	var row := HBoxContainer.new()

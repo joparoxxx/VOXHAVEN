@@ -147,102 +147,174 @@ const PAGES := {
 		["Camera pivot","Camera ON reserves taps for pivot, OFF permits work.","camera","camera"],
 		["Colonist profiles","Open roles and wellbeing; colonists perform orders.","colonist","profile"]]
 }
+# Stable section indexes from SECTIONS; every section belongs to one group.
+const GROUPS := [
+	["Home",[0,14,11]],
+	["People",[1,7,10]],
+	["Build",[2,5,6]],
+	["Economy",[3,4,8,9]],
+	["More",[12,13,15,16]]
+]
+const PAGE_SIZE := 4
+var group_picker: OptionButton
 var section_picker: OptionButton
 var summary: Label
-var cards: VBoxContainer
+var cards: GridContainer
 var scroll: ScrollContainer
+var guide: Label
+var tabs: TabContainer
+var page_label: Label
+var previous_page: Button
+var next_page: Button
+var active_rows: Array = []
+var action_page := 0
 var current_section := 0
+var current_group := 0
 
 func _ready() -> void:
-	title = tr("Colony Management")
+	title = tr("Colony")
 	ok_button_text = tr("Back to world")
 	Frontier.decorate(get_ok_button(), "back")
+	exclusive = true
 	var body := VBoxContainer.new()
-	body.custom_minimum_size = Vector2(320, 240)
-	body.add_theme_constant_override("separation", 8)
+	body.custom_minimum_size = Vector2(300,220)
+	body.add_theme_constant_override("separation",6)
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(body)
+	var nav := HBoxContainer.new()
+	body.add_child(nav)
+	group_picker = OptionButton.new()
+	group_picker.custom_minimum_size.y = 48
+	group_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for group in GROUPS: group_picker.add_item(tr(group[0]))
+	nav.add_child(group_picker)
 	section_picker = OptionButton.new()
 	section_picker.custom_minimum_size.y = 48
-	section_picker.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
-	section_picker.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
-	section_picker.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
-	section_picker.add_theme_stylebox_override("focus", Frontier.skin("focus_overlay", Vector4.ZERO))
-	section_picker.add_theme_color_override("font_color", Frontier.CREAM)
-	section_picker.add_theme_color_override("font_hover_color", Frontier.INK)
-	section_picker.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
-	section_picker.get_popup().theme = theme
-	for i in SECTIONS.size():
-		section_picker.add_icon_item(Frontier.icon(SECTIONS[i][1]), tr(SECTIONS[i][0]), i)
-	body.add_child(section_picker)
-	section_picker.item_selected.connect(show_section)
+	section_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	section_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nav.add_child(section_picker)
+	for picker in [group_picker,section_picker]:
+		picker.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
+		picker.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
+		picker.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
+		picker.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
+		picker.get_popup().theme = theme
+	group_picker.item_selected.connect(_choose_group)
+	section_picker.item_selected.connect(func(index: int): show_section(section_picker.get_item_id(index)))
+	tabs = TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.add_theme_constant_override("side_margin",0)
+	body.add_child(tabs)
+	var actions := VBoxContainer.new()
+	actions.name = "Actions"
+	actions.add_theme_constant_override("separation",6)
+	tabs.add_child(actions)
+	cards = GridContainer.new()
+	cards.columns = 2
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("h_separation",6)
+	cards.add_theme_constant_override("v_separation",6)
+	actions.add_child(cards)
+	var pager := HBoxContainer.new()
+	actions.add_child(pager)
+	previous_page = Button.new()
+	previous_page.text = "Prev"
+	Frontier.decorate(previous_page,"chevron_left","FrontierUtility")
+	previous_page.pressed.connect(_page.bind(-1))
+	pager.add_child(previous_page)
+	page_label = Label.new()
+	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pager.add_child(page_label)
+	next_page = Button.new()
+	next_page.text = "Next"
+	Frontier.decorate(next_page,"chevron_right","FrontierUtility")
+	next_page.pressed.connect(_page.bind(1))
+	pager.add_child(next_page)
 	scroll = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.name = "Live data"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = 160
-	body.add_child(scroll)
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 8)
-	scroll.add_child(content)
-	var inset := PanelContainer.new()
-	inset.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
-	content.add_child(inset)
+	tabs.add_child(scroll)
 	summary = Label.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	inset.add_child(summary)
-	var legend := Label.new()
-	legend.text = tr("Available actions work now. Planned actions are disabled until their gameplay systems exist.")
-	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	legend.add_theme_color_override("font_color", Frontier.MUTED)
-	content.add_child(legend)
-	cards = VBoxContainer.new()
-	cards.add_theme_constant_override("separation", 6)
-	content.add_child(cards)
+	scroll.add_child(summary)
+	var help_scroll := ScrollContainer.new()
+	help_scroll.name = "Guide"
+	help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(help_scroll)
+	guide = Label.new()
+	guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help_scroll.add_child(guide)
 	show_section(0)
 
 func section_name() -> String:
 	return SECTIONS[current_section][0]
 
+func _choose_group(index: int) -> void:
+	if index >= 0 and index < GROUPS.size(): show_section(int(GROUPS[index][1][0]))
+
 func show_section(index: int) -> void:
-	if index < 0 or index >= SECTIONS.size() or cards == null:
-		return
+	if index < 0 or index >= SECTIONS.size() or cards == null: return
 	current_section = index
-	section_picker.select(index)
+	for group_index in GROUPS.size():
+		if index in GROUPS[group_index][1]:
+			current_group = group_index
+			break
+	group_picker.select(current_group)
+	section_picker.clear()
+	for section_index in GROUPS[current_group][1]:
+		section_picker.add_item(tr(SECTIONS[section_index][0]),section_index)
+	section_picker.select(section_picker.get_item_index(index))
+	active_rows.clear()
+	var descriptions := PackedStringArray()
+	for row in PAGES[section_name()]:
+		if not str(row[3]).is_empty(): active_rows.append(row)
+		descriptions.append(str(row[0])+(" (planned)" if str(row[3]).is_empty() else "")+"\n"+str(row[1]))
+	guide.text = "\n\n".join(descriptions)
+	action_page = 0
+	_render_page()
+	tabs.current_tab = 1 if active_rows.is_empty() else 0
+	scroll.set_deferred("scroll_vertical",0)
+	summary.text = "Select Live data to inspect current colony status."
+	section_changed.emit()
+
+func page_count() -> int:
+	return maxi(1,ceili(float(active_rows.size())/PAGE_SIZE))
+
+func _page(delta: int) -> void:
+	action_page = clampi(action_page+delta,0,page_count()-1)
+	_render_page()
+
+func _render_page() -> void:
 	for child in cards.get_children():
 		cards.remove_child(child)
 		child.queue_free()
-	for row in PAGES[section_name()]:
-		_add_card(row)
-	scroll.scroll_vertical = 0
-	summary.text = tr("No live data for this section yet.")
-	section_changed.emit()
-
-func _add_card(row: Array) -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Frontier.skin("panel_inset"))
-	cards.add_child(panel)
-	var content := VBoxContainer.new()
-	panel.add_child(content)
-	var action := Button.new()
-	var command: String = row[3]
-	action.text = tr(row[0]) if not command.is_empty() else tr(row[0]) + " — " + tr("Planned")
-	Frontier.decorate(action, row[2], "FrontierPrimary" if not command.is_empty() else "")
-	action.disabled = command.is_empty()
-	action.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	action.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	content.add_child(action)
-	if not command.is_empty():
-		action.pressed.connect(_request.bind(command))
-	var description := Label.new()
-	description.text = tr(row[1])
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.add_theme_color_override("font_color", Frontier.MUTED)
-	content.add_child(description)
+	for index in range(action_page*PAGE_SIZE,mini(active_rows.size(),(action_page+1)*PAGE_SIZE)):
+		var row: Array = active_rows[index]
+		var action := Button.new()
+		action.text = tr(row[0])
+		action.tooltip_text = tr(row[1])
+		action.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action.custom_minimum_size = Vector2(0,54)
+		Frontier.decorate(action,row[2],"FrontierPrimary")
+		action.pressed.connect(_request.bind(str(row[3])))
+		cards.add_child(action)
+	if active_rows.is_empty():
+		var empty := Label.new()
+		empty.text = "No direct actions. See Live data or Guide."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards.add_child(empty)
+	page_label.text = "%d / %d · %d actions" % [action_page+1,page_count(),active_rows.size()]
+	previous_page.disabled = action_page == 0
+	next_page.disabled = action_page+1 >= page_count()
 
 func set_live_summary(value: String) -> void:
-	if summary != null and summary.text != value:
-		summary.text = value
+	if summary != null and summary.text != value: summary.text = value
 
 func _request(command: String) -> void:
 	hide()

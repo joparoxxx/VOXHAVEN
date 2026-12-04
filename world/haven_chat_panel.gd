@@ -15,14 +15,16 @@ func setup(simulation) -> void:
 	ok_button_text = "Close"
 	exclusive = true
 	var rows := VBoxContainer.new()
-	rows.custom_minimum_size = Vector2(300,0)
+	rows.custom_minimum_size = Vector2(300,180)
+	rows.add_theme_constant_override("separation",6)
 	add_child(rows)
 	progress = Label.new()
 	progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(progress)
 	transcript = RichTextLabel.new()
 	transcript.bbcode_enabled = false
-	transcript.custom_minimum_size.y = 130
+	transcript.custom_minimum_size.y = 72
+	transcript.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	transcript.scroll_following = true
 	rows.add_child(transcript)
 	entry = LineEdit.new()
@@ -34,12 +36,14 @@ func setup(simulation) -> void:
 	var actions := HBoxContainer.new()
 	rows.add_child(actions)
 	var preview_button := Button.new()
-	preview_button.text = "Preview / ask"
+	preview_button.text = "Preview"
+	preview_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_button.custom_minimum_size.y = 48
 	actions.add_child(preview_button)
 	preview_button.pressed.connect(_preview)
 	apply_button = Button.new()
 	apply_button.text = "Confirm"
+	apply_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	apply_button.custom_minimum_size.y = 48
 	apply_button.disabled = true
 	actions.add_child(apply_button)
@@ -51,7 +55,7 @@ func setup(simulation) -> void:
 		if not visible:
 			pending.clear()
 			apply_button.disabled = true)
-	_append("Haven: "+colony.haven.HELP)
+	_append("Haven: Type a Wood target, status, pause, resume or cancel. Preview before confirming.")
 	refresh()
 
 func _append(message: String) -> void:

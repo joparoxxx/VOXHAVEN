@@ -53,6 +53,12 @@ jobs:
           set -o pipefail
           timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' visual-import.log; then exit 1; fi
+      - name: Mobile UI hierarchy and layout regression
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/ui_layout_test.gd 2>&1 | tee visual-ui-layout.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-ui-layout.log; then exit 1; fi
+          grep -Fx 'UI layout failures: 0' visual-ui-layout.log
       - name: Hauler model import and wheel geometry
         run: |
           set -o pipefail
