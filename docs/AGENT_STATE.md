@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — UI touch feedback
+- Added shared node-bound tap animation (instant darkening, short release highlight and settle), tab fades, cancel/reset on hide, idempotent wiring and stable hit rectangles. Applies to decorated and plain buttons, dropdowns, check controls in HUD, management/profile, storage, settings, debug, Haven. No audio or gameplay changes. Full Godot validation pending.
+
 ## 2026-12-04 — Original voxel UI icons
 - Owner approved the concept design, not cropped preview pixels. Created 72 fresh SVG atlas icons using faceted earthy shapes, dark outlines, material highlights and transparent backgrounds. Integrated navigation, resource indicators and selection actions; existing panel atlas and unmapped IDs preserved. Full Godot validation required; Android device and APK not requested.
 

@@ -1,5 +1,6 @@
 extends AcceptDialog
 ## Local command preview/confirmation. No network or persistent raw chat.
+const Feedback = preload("res://assets/ui/frontier/tap_feedback.gd")
 const Parser = preload("res://ai/offline_command_parser.gd")
 var colony
 var entry: LineEdit
@@ -55,6 +56,7 @@ func setup(simulation) -> void:
 		if not visible:
 			pending.clear()
 			apply_button.disabled = true)
+	Feedback.bind_tree(self)
 	_append("Haven: Type a Wood target, status, pause, resume or cancel. Preview before confirming.")
 	refresh()
 

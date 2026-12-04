@@ -746,6 +746,7 @@ func _ready() -> void:
 	diagnostics.hide()
 	summary.add_child(diagnostics)
 	diagnostics_button.toggled.connect(_toggle_diagnostics)
+	Frontier.Feedback.bind_tree(layer)
 	_refresh_worker_buttons()
 	_update_action_buttons()
 	update_info()
@@ -834,6 +835,7 @@ func _open_layer_dialog() -> void:
 		layer_slider.value_changed.connect(_layer_slider_changed)
 		layer_dialog.confirmed.connect(func(): set_layer_view(int(layer_slider.value),true))
 		add_child(layer_dialog)
+		Frontier.Feedback.bind_tree(layer_dialog)
 	layer_slider.value = layer_y
 	_layer_slider_changed(float(layer_y))
 	layer_dialog.popup_centered(Vector2i(420,220))
@@ -3792,6 +3794,7 @@ func _open_graphics_dialog() -> void:
 		graphics_dialog.add_child(scroll)
 		graphics_dialog.confirmed.connect(_confirm_graphics)
 		add_child(graphics_dialog)
+		Frontier.Feedback.bind_tree(graphics_dialog)
 	graphics_choice.select(graphics_preset)
 	_fill_graphics_fields(graphics_options,graphics_preset == 3)
 	graphics_dialog.popup_centered()

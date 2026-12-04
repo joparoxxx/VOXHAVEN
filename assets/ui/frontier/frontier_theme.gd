@@ -1,5 +1,6 @@
 extends RefCounted
 ## Frontier: preserved panel atlas plus original high-resolution vector icon atlas.
+const Feedback = preload("res://assets/ui/frontier/tap_feedback.gd")
 const ATLAS = preload("res://assets/ui/frontier/ui_atlas.png")
 const ICON_ATLAS = preload("res://assets/ui/frontier/voxel_icons.svg")
 const COMPACT_ARROW = preload("res://assets/ui/frontier/voxel_dropdown.svg")
@@ -428,3 +429,4 @@ static func decorate(button: Button, id: String, variation: String = "") -> void
 	button.expand_icon = true
 	button.custom_minimum_size = button.custom_minimum_size.max(Vector2(56,56))
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	Feedback.bind_button(button)

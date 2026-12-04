@@ -210,6 +210,7 @@ func _ready() -> void:
 	guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help_scroll.add_child(guide)
+	Frontier.Feedback.bind_tree(self)
 	show_section(0)
 
 func section_name() -> String:

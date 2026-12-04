@@ -3,6 +3,7 @@
 Branch: ui/mobile-usability-v2. Godot 4.5.1, Compatibility, offline. UI presentation only; owner-approved new icon art; no simulation changes.
 
 - 960×540 canvas_items base, expand aspect, landscape orientation; docked top/bottom use safe-area offsets on mobile. HUD root and transparent dock containers ignore empty-space input; individual buttons keep their touch targets and skins.
+- Tap feedback: shared press tint, warm release pulse (165ms), native active/disabled states, tab fade (140ms); no geometry change, no extra gameplay callbacks, no persistent animation loops. HUD, management, profile, chat, settings and storage controls use the same feedback.
 - Owner update: remove all gameplay HUD backing panels (including resource and status backplates) and on-screen zoom buttons; retain text outlines, button skins, pinch zoom and desktop wheel zoom. Dialog backgrounds remain for readability.
 - Original vector voxel icons: 128px imported regions from editable SVG, 32px button icons and 28px resource icons with linear filtering. Existing panel atlas and unmapped icon IDs retained. No crop of the concept image, no Hugeicons dependency.
 - Resource indicators: population, wood, stone, food, water chips; short clock/weather row; text updated on value changes. Decorated buttons target 56×56 logical pixels and normal type 18 px. Physical millimetres and cutout fit require phone validation.

@@ -298,6 +298,7 @@ func _ready() -> void:
 	Frontier.decorate(bag_material_button,"build","FrontierUtility")
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
+	Frontier.Feedback.bind_tree(self)
 	refresh()
 
 func _profile_page(page_name: String) -> VBoxContainer:

@@ -31,6 +31,32 @@ func _run() -> void:
 	check(theme.get_constant("icon_max_width","Button") == 32,"mobile icon display size")
 	check(Frontier.COMPACT_ARROW.get_width() == 24 and Frontier.COMPACT_ARROW.get_height() == 24,"dropdown arrow uses compact native size")
 
+	# Test the real feedback bindings without invoking gameplay commands.
+	var tap := Button.new()
+	tap.custom_minimum_size = Vector2(56,56)
+	hud.add_child(tap)
+	Frontier.decorate(tap,"mine")
+	Frontier.Feedback.bind_button(tap)
+	check(tap.button_down.get_connections().size() == 1,"tap feedback attaches once")
+	var original_size := tap.size
+	var original_color := tap.self_modulate
+	tap.button_down.emit()
+	check(tap.self_modulate != original_color,"touch down immediately darkens button")
+	var down := tap.get_meta(Frontier.Feedback.TWEEN) as Tween
+	tap.button_up.emit()
+	check(not down.is_valid(),"release replaces press tween")
+	var release := tap.get_meta(Frontier.Feedback.TWEEN) as Tween
+	release.custom_step(0.25)
+	check(tap.self_modulate.is_equal_approx(original_color),"release restores original color")
+	check(tap.size == original_size and tap.scale == Vector2.ONE,"tap preserves touch geometry")
+	tap.button_down.emit()
+	tap.hide()
+	check(tap.self_modulate.is_equal_approx(original_color) and not tap.has_meta(Frontier.Feedback.TWEEN),"hidden button cancels feedback")
+	tap.show()
+	tap.disabled = true
+	tap.button_down.emit()
+	check(not tap.has_meta(Frontier.Feedback.TWEEN),"disabled buttons do not animate")
+	tap.free()
 	var top := view._dock_hud_panel(hud,theme,false)
 	var bottom := view._dock_hud_panel(hud,theme,true)
 	check(hud.resized.get_connections().size() == 2,"both HUD docks own distinct resize callbacks")
