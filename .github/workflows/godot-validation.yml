@@ -60,6 +60,12 @@ jobs:
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/ui_layout_test.gd 2>&1 | tee ui-layout.log
           if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' ui-layout.log; then exit 1; fi
           grep -Fx 'UI layout failures: 0' ui-layout.log
+      - name: World atmosphere rendering regression
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/atmosphere_visual_test.gd 2>&1 | tee atmosphere.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' atmosphere.log; then exit 1; fi
+          grep -Fx 'Atmosphere failures: 0' atmosphere.log
       - name: Mining deadlock and excavation safety regression
         run: |
           set -euo pipefail
