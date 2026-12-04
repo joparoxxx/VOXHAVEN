@@ -2,6 +2,12 @@ extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Save = preload("res://world/world_save.gd")
+const Resources = preload("res://colony/resource_types.gd")
+
+class FlatWorld extends "res://world/voxel_world.gd":
+ func _init() -> void: super(42)
+ func surface_at(_x: int,_z: int) -> int: return 49
+ func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
 func _initialize() -> void:
  var world := World.new(42)
@@ -66,5 +72,67 @@ func _initialize() -> void:
  DirAccess.remove_absolute(path)
  if not ok:
   print("Mining persistence diagnostic: pending_jobs=", pending_jobs, " saved=", restored != null, " target_block=", world.block_at(target), " mining_jobs=", colony.mining.designations)
+ var demolition_ok := _demolition_safety()
+ print("Furniture demolition safety and salvage: ","PASS" if demolition_ok else "FAIL")
  print("Mining jobs, resources and persistence: ", "PASS" if ok else "FAIL")
- quit(0 if ok else 1)
+ quit(0 if ok and demolition_ok else 1)
+
+# Exercise real reservations and the final mutation boundary, not merely
+# the terrain furniture deletion API.
+func _demolition_safety() -> bool:
+ var world := FlatWorld.new()
+ for x in range(-3,9):
+  for z in range(-3,6): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+ var colony := Colony.new()
+ colony.initialize(Vector3i(2,50,0))
+ colony.terrain = world
+ colony.mining.terrain = world
+ var jobs = colony.mining
+ var worker = colony.colonists[0]
+ var other = colony.colonists[1]
+ colony.set_role(worker.id,"Builder")
+ worker.position = Vector3i(2,50,0)
+ other.health = 0.0
+ colony.colonists[2].health = 0.0
+ var bed := Vector3i(3,50,0)
+ var tail := bed+Vector3i.BACK
+ if not world.place_furniture(bed,"bed"): return false
+ # Neither furniture floor may be removed while the bed exists.
+ if jobs.designate(bed+Vector3i.DOWN) or jobs.designate(tail+Vector3i.DOWN): return false
+ if not jobs.designate(bed) or not jobs.reserve(worker): return false
+ # A living colonist enters the second footprint column after assignment.
+ other.health = 100.0
+ other.position = tail+Vector3i.UP
+ if jobs.complete(worker) or not world.furniture.has(bed) or not jobs.designations.has(bed) or jobs.has_assignment(worker.id) or not jobs.drops.is_empty(): return false
+ if jobs.reserve(worker): return false
+ other.health = 0.0
+ worker.position = bed+Vector3i.LEFT
+ if not jobs.reserve(worker): return false
+ # Revalidation rejects a stale stand that is now outside work reach.
+ worker.position = Vector3i(-2,50,-2)
+ jobs.work_positions[worker.id] = worker.position
+ if jobs.complete(worker) or not jobs.designations.has(bed) or not jobs.drops.is_empty(): return false
+ worker.position = bed+Vector3i.LEFT
+ if not jobs.reserve(worker): return false
+ jobs.storage_protection[tail] = true
+ if jobs.complete(worker) or not world.furniture.has(bed): return false
+ jobs.storage_protection.erase(tail)
+ if not jobs.reserve(worker): return false
+ # Full unhauled-drop ledger must not delete the bed or its refund.
+ for i in jobs.MAX_DROPS: jobs.drops[Vector3i(1000+i,49,0)] = {"block":World.Block.STONE,"count":1}
+ if jobs.complete(worker) or not world.furniture.has(bed) or not jobs.designations.has(bed) or jobs.drops.size() != jobs.MAX_DROPS: return false
+ jobs.drops.clear()
+ if not jobs.reserve(worker) or not jobs.complete(worker): return false
+ if world.furniture.has(bed) or world.furniture_cells.has(tail) or jobs.designations.has(bed) or jobs.complete(worker): return false
+ if jobs.drops.size() != 1 or jobs.drops.get(bed,{}).get("count",0) != 2 or jobs.drops.get(bed,{}).get("block",-1) != Resources.WOOD: return false
+ # A door can be walked through while open; final removal must still
+ # wait for a worker who entered the doorway after reservation.
+ var door := Vector3i(5,50,2)
+ worker.position = door+Vector3i.LEFT
+ if not world.place_furniture(door,"door") or not jobs.designate(door) or not jobs.reserve(worker): return false
+ other.health = 100.0
+ other.position = door
+ if jobs.complete(worker) or not world.furniture.has(door) or not jobs.designations.has(door): return false
+ other.health = 0.0
+ if not jobs.reserve(worker) or not jobs.complete(worker): return false
+ return not world.furniture.has(door) and not world.furniture_cells.has(door+Vector3i.UP) and jobs.drops.size() == 2 and jobs.drops.get(door,{}).get("block",-1) == Resources.WOOD and jobs.drops.get(door,{}).get("count",0) == 2 and not jobs.complete(worker)

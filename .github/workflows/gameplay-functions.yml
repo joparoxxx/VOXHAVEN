@@ -68,7 +68,7 @@ jobs:
           mkdir -p gameplay-test-logs
           LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee gameplay-test-logs/import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' gameplay-test-logs/import.log; then exit 1; fi
-      # Focus the push-triggered construction catalog and inspector regression; manual suite selection remains available.
+      # Focus the push-triggered furniture demolition safety regression; manual suite selection remains available.
       - name: Run focused gameplay regressions
         env:
           GAMEPLAY_SUITE: ${{ inputs.suite || 'terrain' }}

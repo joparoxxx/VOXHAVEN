@@ -107,7 +107,19 @@ func _protected_terrain(p: Vector3i) -> bool:
   if builder == null or not builder.scaffold_removal_safe(p): return true
  return is_tree_above(p) or (terrain != null and (terrain.is_foundation(p) or terrain.furniture_support(p)))
 
+# A furniture order is anchored at one cell, but removal affects both.
+# Apply the same protected-floor rules and check body/head occupancy on
+# every affected cell, including the second cell of a bed or door.
+func _furniture_protected(p: Vector3i) -> bool:
+ if terrain == null or not terrain.furniture.has(p): return false
+ for cell in terrain.furniture_footprint(p,terrain.furniture[p]["kind"]):
+  if is_worker_above(cell) or _protected_terrain(cell): return true
+  for worker in workers:
+   if worker.health > 0.0 and (worker.position == cell or worker.position+Vector3i.UP == cell): return true
+ return false
+
 func is_protected(p: Vector3i) -> bool:
+ if terrain != null and terrain.furniture.has(p): return _furniture_protected(p)
  return is_worker_above(p) or _protected_terrain(p)
 
 func respects_excavation_floor(p: Vector3i) -> bool:
@@ -124,6 +136,7 @@ func authorize_column(key: Vector2i,bottom: int) -> void:
    cancel(target)
 
 func designate(p: Vector3i) -> bool:
+ if terrain != null and terrain.furniture.has(p) and _furniture_protected(p): return false
  return not is_worker_above(p) and _queue_designation(p)
 
 func _queue_designation(p: Vector3i) -> bool:
@@ -351,11 +364,11 @@ func complete(c: Colonist) -> bool:
   release(c.id)
   return false
  if terrain.furniture.has(p):
-  for cell in terrain.furniture_footprint(p,terrain.furniture[p]["kind"]):
-   for worker in workers:
-    if worker.health > 0.0 and (worker.position == cell or worker.position + Vector3i.UP == cell):
-     release(c.id)
-     return false
+  # A route or occupied footprint may change while the removal animation
+  # runs. Keep the order pending, release the worker, and do not pay salvage.
+  if is_protected(p) or not can_reach_target(c.position,p) or (_planned(p) and not _stable_stand(c.position)):
+   release(c.id)
+   return false
   if drop_cell(p,Resources.WOOD) == null or not terrain.remove_furniture(p):
    release(c.id)
    return false

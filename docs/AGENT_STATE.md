@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 3.4 safe demolition and recovery
+
+- [Focused terrain 47262659094](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47262659094) PASS 11/11 on a16f800; Phase 3.3 automated acceptance cleared. Android layout open.
+- Furniture mining now checks both footprint cells for worker body/head/above, storage and other existing terrain protections when designating, reserving and completing. Final reach and planned stable-stand check matches ordinary mining. Blocked removal retains order and releases assignment; existing drop-cap guard preserves the object until salvage fits. Preserve 2 Wood salvage (equivalent to 4 Planks), ordinary Stone/Dirt rules, old saves and no structural collapse.
+- Extended mining_jobs_test (existing terrain/all/full registrations) with actual bed/door reservations, support protection, secondary-cell occupancy, stale reach, late storage protection, exhausted drop ledger and exact-once typed salvage. Focused terrain CI pending. No full Godot or APK. Next verify, then 3.5 functional rooms.
+
 ## 2026-12-04 — Phase 3.3 construction catalog and inspector
 
 - [Focused terrain 47232473322](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47232473322) PASS 11/11 on 8c16134; both scaffold regressions PASS. Phase 3.2 automated gate cleared; device QA open.

@@ -1,5 +1,7 @@
 # Voxhaven
 
+Current Phase 3.4: construction catalog validated (terrain 47262659094, 11/11); furniture demolition now revalidates full footprint, protection and reach, with exact salvage and full-drop recovery regression pending. Device QA separate.
+
 Current Phase 3.3: construction catalog shortcuts and read-only queue inspection; Phase 3.2 terrain CI 11/11 PASS (47232473322). New focused validation pending; physical device QA separate.
 
 ## Current milestone — Phase 3 construction
