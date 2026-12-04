@@ -22,3 +22,6 @@ Read .agents/skills/voxhaven-development/SKILL.md, docs/AGENT_STATE.md, README.m
 
 ## Gameplay design routing
 For gameplay rules, colonist AI/jobs, economy, construction, survival, progression, balance, or player command/gesture changes, also read `.agents/skills/gameplay-design/SKILL.md` before implementation. Use its concise feature spec and acceptance criteria, then execute through `voxhaven-development` in the same authorized task. The master plan remains authoritative; routine fixes do not require separate design approval. Do not introduce unapproved mechanics or change the roadmap merely because a skill describes a proposal.
+
+## Owner-approved future direction — 2026-12-04
+Additive RTS and night-only zombie survival direction: preserve existing procedural world, save identity, systems and roadmap. No stages, map switching, forced reset or fixed building slots. Existing core dependencies and physical acceptance first. See Phase 7.6. No combat runtime authorized in this Phase 4 batch; Phase 9 remains deferred.

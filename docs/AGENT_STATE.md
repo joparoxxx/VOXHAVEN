@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 4 and persistent survival RTS direction
+
+- Full Godot 47304089180 PASS e36322d; three settlement_test sections PASS. Integrated automated Phase 3 accepted, physical and expanded variants open.
+- Added owner-approved additive RTS/night zombies to Phase 7.6, persistent existing world and no stages/map reset. No combat implementation, Phase 9 remains deferred.
+- Phase 4: read-only typed material ledger (stock, claims, ground/cargo, build escrow, workshop/furnace transit and fuel); individual day/night work preferences in profile, existing saves default day; urgent producer override retained. Added economy/full-suite regressions to existing tests. Focused economy CI pending. Historical transaction history and physical gates open. No full Godot, APK or merge.
+
 ## 2026-12-04 — Phase 3 remaining construction/housing batch
 
 - Verified terrain 47267017398 PASS on 54f49e6, completing 3.4 automated scope. Owner requested remaining Phase 3 plus full Godot.

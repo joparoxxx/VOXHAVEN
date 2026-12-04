@@ -445,6 +445,20 @@ func _schedule_test() -> bool:
 	ok = ok and colony.clock.rest_window()
 	colony.clock.restore(600)
 	ok = ok and not colony.clock.rest_window()
+	ok = ok and colony.set_worker_shift(c.id,"night") and colony.night_rest_preferred(c)
+	colony.clock.restore(2100)
+	ok = ok and not colony.night_rest_preferred(c)
+	ok = ok and not colony.set_worker_shift(c.id,"invalid")
+	var saved_shifts: Dictionary = JSON.parse_string(JSON.stringify(colony.worker_settings()))
+	var copy_shift := Colony.new()
+	copy_shift.initialize(Vector3i(0,50,0))
+	copy_shift.restore_worker_settings(saved_shifts)
+	ok = ok and copy_shift.colonists[0].work_shift == "night" and copy_shift.colonists[1].work_shift == "day"
+	copy_shift.restore_worker_settings({"1":{"shift":"invalid"}})
+	ok = ok and copy_shift.colonists[0].work_shift == "day"
+	colony.clock.restore(600)
+	colony.set_role(c.id,"Farmer")
+	ok = ok and not colony.night_rest_preferred(c)
 	return ok
 
 func _wildlife_test() -> bool:

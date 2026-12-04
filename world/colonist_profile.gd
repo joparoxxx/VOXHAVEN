@@ -26,6 +26,7 @@ var locate_button: Button
 var move_button: Button
 var cancel_move_button: Button
 var zone_selector: OptionButton
+var shift_selector: OptionButton
 var zone_label: Label
 var role_selector: OptionButton
 var role_description: Label
@@ -217,6 +218,17 @@ func _ready() -> void:
 				settings_changed.emit(selected_index)
 			refresh())
 	contents.add_child(recenter)
+	shift_selector = OptionButton.new()
+	shift_selector.custom_minimum_size.y = 48
+	shift_selector.add_item("Day work / night rest",0)
+	shift_selector.add_item("Night work / day rest",1)
+	shift_selector.item_selected.connect(func(index: int):
+		if colony != null and selected_index < colony.colonists.size():
+			var worker = colony.colonists[selected_index]
+			if colony.set_worker_shift(worker.id,"night" if index == 1 else "day"):
+				settings_changed.emit(selected_index)
+			refresh())
+	contents.add_child(shift_selector)
 	var tool_label := Label.new()
 	tool_label.text = "PRIMARY TOOL"
 	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
@@ -423,6 +435,8 @@ func refresh() -> void:
 	var zone_index: int = zone_selector.get_item_index(worker.work_zone_radius)
 	if zone_index >= 0: zone_selector.select(zone_index)
 	zone_selector.disabled = worker.health <= 0.0
+	shift_selector.select(1 if worker.work_shift == "night" else 0)
+	shift_selector.disabled = worker.health <= 0.0
 	for key in NEEDS:
 		var value := clampf(float(worker.get(key)),0.0,100.0)
 		needs_bars[key].value = value

@@ -1,5 +1,7 @@
 # Voxhaven
 
+Phase 4 continuation: Phase 3 integrated Godot 47304089180 PASS. Live inventory ledger and optional individual shifts implemented; focused economy validation pending. Future additive persistent RTS with optional night-only zombies, no stages or map reset; no combat runtime changes.
+
 Phase 3 remaining slice: derived furnished rooms and housing readiness, queued blueprint copy with Stone foundation option, and construction-cap save/cancel stress regressions. Demolition terrain 47267017398 PASS. Full integrated validation pending; Android physical and recruitment acceptance separate.
 
 Current Phase 3.4: construction catalog validated (terrain 47262659094, 11/11); furniture demolition now revalidates full footprint, protection and reach, with exact salvage and full-drop recovery regression pending. Device QA separate.

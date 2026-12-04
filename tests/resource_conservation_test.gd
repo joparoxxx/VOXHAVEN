@@ -53,6 +53,7 @@ func _initialize() -> void:
 	colony.mining.designate(target)
 	_check(colony.mining.reserve(miner),"mining job reserved while drops full")
 	_check(not colony.mining.complete(miner) and world.block_at(target) == World.Block.STONE,"full registry does not destroy a block")
+	_ledger_test()
 	print("Resource conservation: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -67,3 +68,27 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAIL: ",message)
+
+func _ledger_test() -> void:
+	var c := Colony.new()
+	c.initialize(Vector3i(0,50,0))
+	var l = c.logistics
+	l.inventory[Resources.WOOD] = 10
+	l.satellites[1] = {"inventory":{Resources.WOOD:5}}
+	l.stock_claims[1] = {"block":Resources.WOOD,"count":2}
+	l.blueprint_source_claims[2] = {"site":1,"block":Resources.WOOD,"count":2}
+	l.carried[3] = {"block":Resources.WOOD,"count":4}
+	c.mining.drops[Vector3i(1,50,1)] = {"block":Resources.WOOD,"count":3}
+	var target := Vector3i(2,50,2)
+	c.builder.delivered_wood[target] = c.builder.WOOD_COST
+	c.builder.delivered_material[target] = Resources.PLANKS
+	c.craft.buffered = 1
+	c.furnace.in_transit = true
+	c.furnace.fuel_paid = true
+	var before: Dictionary = l.inventory.duplicate()
+	var rows := c.inventory_ledger()
+	var wood: Dictionary = rows[Resources.WOOD]
+	_check(wood["main"] == 10 and wood["satellite"] == 5 and wood["reserved"] == 4 and wood["available_main"] == 8,"Ledger separates main/satellite stock and claims")
+	_check(wood["ground"] == 3 and wood["cargo"] == 4 and wood["production"] == 2 and wood["total"] == 24,"Ledger counts cargo, drops and escrow once")
+	_check(rows[Resources.PLANKS]["build"] == 4 and rows[World.Block.COPPER]["production"] == 1,"Ledger reports typed build and furnace transit")
+	_check(l.inventory == before and c.inventory_ledger() == rows,"Ledger is a read-only snapshot")

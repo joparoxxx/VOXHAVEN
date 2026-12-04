@@ -132,6 +132,7 @@ var next_decision := 0.0
 const MAX_WORK_RADIUS := 32
 var work_zone_center := Vector2i.ZERO
 var work_zone_radius := 0 # zero = unrestricted; X/Z square, not movement barrier
+var work_shift := "day" # old saves preserve the original timetable
 
 # Transient job-memory: remember failed destinations without locking an
 # order against other workers. A terrain edit invalidates old failures.
@@ -175,10 +176,11 @@ func set_work_zone(center: Vector2i, radius: int) -> void:
 	work_zone_radius = clampi(radius,0,MAX_WORK_RADIUS)
 
 func work_settings() -> Dictionary:
-	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius],"progression":progression_snapshot()}
+	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius],"progression":progression_snapshot(),"shift":work_shift}
 
 func restore_work_settings(data: Dictionary) -> void:
 	restore_progression(data.get("progression",{}))
+	work_shift = "night" if data.get("shift","day") == "night" else "day"
 	set_work_zone(Vector2i.ZERO,0)
 	var row = data.get("zone",[])
 	if not row is Array or row.size() != 3: return

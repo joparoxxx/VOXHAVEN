@@ -1126,9 +1126,14 @@ func _refresh_management() -> void:
 			result = "Completed this session: %d mined, %d built\n" % [session_mined,session_built]
 			result += "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
-			var lines := PackedStringArray(["Resource — Stored / Reserved / Available"])
+			var lines := PackedStringArray(["Material — Main / Satellite / Reserved (included) / Available main / Ground / Cargo / Build escrow / Production escrow / Total"])
+			var ledger := colony.inventory_ledger()
 			for item in ResourceTypes.ITEMS:
-				lines.append("%s — %d / %d / %d" % [ResourceTypes.display_name(item), int(logistics.inventory.get(item,0)), logistics.reserved_units(item), logistics.available_units(item)])
+				var row: Dictionary = ledger[item]
+				if row["total"] == 0 and row["reserved"] == 0: continue
+				lines.append("%s — %d / %d / %d / %d / %d / %d / %d / %d / %d" % [ResourceTypes.display_name(item),row["main"],row["satellite"],row["reserved"],row["available_main"],row["ground"],row["cargo"],row["build"],row["production"],row["total"]])
+			if lines.size() == 1: lines.append("No material stock or escrow.")
+			lines.append("Claims are included in stored stock; built terrain and consumed resources excluded.")
 			result = "\n".join(lines)
 		"Storage":
 			result = "Main: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
@@ -1174,11 +1179,11 @@ func _refresh_management() -> void:
 		"Schedule":
 			var schedule_lines := PackedStringArray()
 			schedule_lines.append("%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)])
-			schedule_lines.append("06:00–21:00 Work preferred | 21:00–06:00 Rest preferred")
+			schedule_lines.append("Day shift 06:00–21:00; night shift reverses preference. Change shift in Profile.")
 			schedule_lines.append("Finish current job first. Food/water shortages override night preference for producers.")
 			for worker in colony.colonists:
 				if worker.health > 0.0:
-					schedule_lines.append("%s — %s | %s" % [worker.display_name, "Rest preferred" if colony.night_rest_preferred(worker) else "Work allowed",worker.activity])
+					schedule_lines.append("%s — %s shift | %s | %s" % [worker.display_name,worker.work_shift.capitalize(),"Rest preferred" if colony.night_rest_preferred(worker) else "Work allowed",worker.activity])
 			result = "\n".join(schedule_lines)
 		"Game & settings":
 			result = "Local offline world | Camera sensitivity: %.1fx | FPS: %d" % [camera_sensitivity, Engine.get_frames_per_second()]

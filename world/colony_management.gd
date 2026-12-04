@@ -34,7 +34,7 @@ const PAGES := {
 	"Inventory": [
 		["Storage settings","Configure the main depot and satellite storage.","stockpile","storage"],
 		["Resource targets","Desired stock, shortages and production limits.","filter",""],
-		["Transaction history","Per-item production, consumption and loss ledger.","checklist",""]],
+		["Live inventory ledger","Main and satellite stock, reservations, drops, cargo and escrow are shown in the summary. Historical transactions remain planned.","checklist",""]],
 	"Storage": [
 		["Place stockpile","Move the main depot to walkable ground.","stockpile","stockpile"],
 		["Capacity & filters","Existing capacity expansion and delivery acceptance.","filter","storage"],
@@ -104,7 +104,7 @@ const PAGES := {
 		["Fast speed","Run at 2x.","fast_forward","speed2"],
 		["Maximum prototype speed","Run at 3x.","fast_forward","speed3"],
 		["Day / night calendar","Current day and time appear above and in the HUD. One day lasts ten simulation minutes; seasons are planned.","sun",""],
-		["Work / rest timetable","06:00–21:00 work preferred; 21:00–06:00 rest preferred. Current jobs finish first; scarce supplies take priority. Inspect live routines above.","clock",""]],
+		["Work / rest timetable","Choose day or night preference in each colonist profile. Current jobs finish first; scarce supplies take priority.","clock","profile"]],
 	"Research": [
 		["Technology tree","Unlock categories and prerequisite branches.","research",""],
 		["Research queue","Select projects and track progress.","checklist",""],

@@ -1,5 +1,19 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 4 existing colony acceptance continuation
+
+Phase 4.0–4.9 remains the existing core vertical slice, not a reset. Full Godot 47304089180 PASS covers integrated existing core and Phase 3.
+
+- 4.0–4.2R: automated controls/mining/navigation baselines PASS; physical gestures, traffic and frame pacing open.
+- 4.3–4.4: economy baseline PASS; new live material ledger includes main/satellite stock, claims, cargo, drops, construction and production escrow. Focused validation pending; historical transaction log not implemented.
+- 4.5: initial construction/room/copy integrated PASS; expanded variants and device QA open.
+- 4.6: equipment automated baseline PASS; upgrade models delegated; physical QA open.
+- 4.7: food/water/recovery and balance automated baseline PASS; procedural/device balance open.
+- 4.8: clock/timetable baseline PASS; optional individual day/night work preference and compatible save field implemented; focused validation pending.
+- 4.9: passive wildlife observation baseline PASS; other animal interactions remain design-gated.
+
+Phase 4 remains open pending remaining acceptance. No clock or default shift change for old saves. Future RTS direction recorded in Phase 7.6, no implementation now.
+
 ## Phase 3 — Construction & Settlement Development (2026-12-03)
 
 Owner explicitly requests Phase 3 roadmap reconciliation, implementation and full Godot validation. This execution grouping follows Phase 2's verified economy gate; historical 4B/5.2/5.5 IDs remain the canonical feature cross-references, not duplicate systems. Do not waive device/P0 acceptance. Prioritize existing construction reliability and preserve stable block IDs, 64-order cap, real material deliveries, offline simulation and existing touch rules.
@@ -10,13 +24,13 @@ Owner explicitly requests Phase 3 roadmap reconciliation, implementation and ful
 | 3.2 | 4B-02/04 and 4R multi-level construction and access | Existing layer groups, prerequisites, clearance and temporary stairs PASS in full 47111936354. Scaffold cancellation persistence and stale cleanup ownership guard PASS: terrain 47232473322, 11/11 on 8c16134. Android open. |
 | 3.3 | 5.2 building categories and blueprint management | Catalog shortcuts for Door, Bed and House, categorized selector, full-footprint inspection, typed escrow and bounded queue summary implemented. Focused terrain 47262659094 PASS 11/11 on a16f800; Android layout open. |
 | 3.4 | 4B-03 safe demolition and material recovery | Existing wood reclaim retained. Full-footprint demolition protection and final reach/occupancy/stockpile revalidation implemented; deterministic bed/door salvage, protected support and full-drop recovery regressions PASS in focused terrain 47267017398 on 54f49e6. Android open. |
-| 3.5 | 4B-04/5.2 furniture and functional rooms | Derived bed-containing enclosed roofed room assessment, door boundaries and bounded access implemented. Construction/Needs summary; full validation pending. Other room types remain later work. |
-| 3.6 | 5.2 blueprint copying and material substitution | Copy selected queued non-scaffold components, preserve relative gates and layer groups, optional Stone bottom-layer substitution, material preview and atomic overlap/support admission implemented. Full validation pending. Completed-building copying and persistent clipboard not included. |
-| 3.7 | 5.5 housing and settlement capacity | Live conservative capacity based on accessible room beds and one food/water per resident, unmet housing and spare slots implemented; recruitment remains disabled until profiling and further approved growth mechanics. Full validation pending. |
-| 3.8 | Cross-phase construction stress acceptance | Added 64-order cap/save/cancel/typed refund stress fixture; existing competing-worker and access regressions retained. Full validation pending; physical FPS/frame time/memory NOT RUN. |
-| 3.9 | Integrated acceptance | Full Godot on corrected Phase 3 batch explicitly authorized; record exact CI, device QA separately. Full phase remains open until all acceptance gates are met. |
+| 3.5 | 4B-04/5.2 furniture and functional rooms | Derived bed-containing enclosed roofed room assessment, door boundaries and bounded access implemented. Construction/Needs summary; full 47304089180 PASS. Other room types remain later work. |
+| 3.6 | 5.2 blueprint copying and material substitution | Copy selected queued non-scaffold components, preserve relative gates and layer groups, optional Stone bottom-layer substitution, material preview and atomic overlap/support admission implemented. Full 47304089180 PASS. Completed-building copying and persistent clipboard not included. |
+| 3.7 | 5.5 housing and settlement capacity | Live conservative capacity based on accessible room beds and one food/water per resident, unmet housing and spare slots implemented; recruitment remains disabled until profiling and further approved growth mechanics. Full 47304089180 PASS. |
+| 3.8 | Cross-phase construction stress acceptance | Added 64-order cap/save/cancel/typed refund stress fixture; existing competing-worker and access regressions retained. Full 47304089180 PASS; physical FPS/frame time/memory NOT RUN. |
+| 3.9 | Integrated acceptance | Full 47304089180 PASS on e36322d; device QA separate. Full phase remains open until all acceptance gates are met. |
 
-Current slice: Phase 3 remaining bounded construction/housing implementation batch. Demolition terrain 47267017398 PASS. Derived rooms, housing stock readiness, queued-order copy with optional Stone foundation, atomic support checks and 64-order stress fixture implemented. Owner-authorized full integration pending. No new assets or APK, no automatic recruitment, no persistent clipboard, no device claims. Remaining acceptance: full CI, physical device and broader room/blueprint variants. Phase 9 remains deferred.
+Phase 3 integrated automated acceptance: Full Godot 47304089180 PASS on e36322d; settlement_test room/copy/64-order stress PASS. Physical Android, broader room variants, completed-building copying and recruitment remain open.
 
 ## 2026-12-03 — Phase 2 focused economy acceptance PASS
 
@@ -434,9 +448,21 @@ Dependencies: construction, recoverable needs, day/night, stable saves and relev
 - [ ] **7.3 Environmental challenges:** dry spell, heavy rain, cold/heat period, crop shortage; first use warning and reversible resource/growth modifiers. Flood, wildfire, disease and structural collapse require corresponding validated prevention/recovery systems and owner approval for destructive effects.
 - [ ] **7.4 Director fairness:** read colony population, stock, health, capacity, season and recent events. Provisional starting policy: grace period at least 3 simulated days; one major challenge at a time; at least 2 simulated days recovery between challenges; no severe event while basic needs are unrecoverable. Centralize and balance values at 1×; offer calm/normal tuning only after tested.
 - [ ] **7.5 Event UI:** forecast, reason, impact, suggested response, inspect/location shortcut, dismiss or acknowledge, history. Pause option for critical notices; no forced camera movement. Keep event notifications distinct from tool selection feedback.
-- [ ] **7.6 Optional defense proposal — implementation approval required:** only after recovery and housing work. Start with one enemy, warning, small capped encounters, retreat/guard and repair, peaceful mode. Specify health, pathfinding, damage, recovery, save state and no-path behavior. No raids, monsters, permanent death, bosses or structural destruction added automatically. Expand only after owner approval and mobile tests.
+- [ ] **7.6 Owner-approved RTS survival direction — implementation deferred:** only after recovery and housing work. Start with one enemy, warning, small capped encounters, retreat/guard and repair, peaceful mode. Specify health, pathfinding, damage, recovery, save state and no-path behavior. See future RTS specification below; implementation deferred, destructive effects separately gated.
 
 Exit: same seed/state yields same events, eligibility and cooldown respected, events can be resolved, pause/speed/reload safe, no unavoidable failure, measured event processing bounded.
+
+### Owner-approved future direction — persistent RTS + night zombie survival (2026-12-04)
+
+Additive expansion only. Preserve existing procedural voxel world, save identity, terrain edits, controls, jobs, construction, equipment, economy, farming, needs and clock. No stages, map switching, settlement reset, fixed enemy lanes or compulsory combat. Implement after existing dependencies and physical gates; Phase 9 remains the final deferred natural-language milestone.
+
+- RTS-01: bounded local combat foundation, reversible recovery, civilian roles preserved; optional guard/militia duty.
+- RTS-02: night-only zombie director on the existing map; preparation warnings, provisional 21:00–06:00 attack window, no daylight spawning, resolve remaining attackers at sunrise. Dynamic pressure, not numbered stages; save/reload without duplicated enemies.
+- RTS-03: player-designed voxel walls, gates, towers, moats and shelters; no fixed construction slots. Optional structure damage and repair only after safe recovery design.
+- RTS-04: military roles, melee/ranged equipment, group orders, formations, patrol, guard and retreat. Reuse existing selection and jobs.
+- RTS-05: customizable peaceful/invasion mode, difficulty, grace days, attack frequency, night/cycle options, enemy caps, scaling and optional damage. Existing worlds default peaceful; permanent loss disabled by default and separately gated.
+- RTS-06: expand original zombie types, weapons, animations and feedback after one Walker slice passes. No unapproved asset generation.
+- RTS-07: deterministic day/night, pause/speed/save, terrain/repath, recovery, mobile stress and fair no-path acceptance. Numeric tuning and caps provisional until measured. No combat runtime changes in Phase 4.
 
 ### Phase 8 — exploration, trading, research and long-term progression (P3)
 

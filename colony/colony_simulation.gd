@@ -215,7 +215,8 @@ func _interrupt_exhausted(c: Colonist) -> void:
 # Prefer overnight rest only at job boundaries. A farmer or hauler may
 # replenish scarce supplies, but ordinary exhaustion recovery still applies.
 func night_rest_preferred(c: Colonist) -> bool:
-	if not recovery_enabled or not clock.rest_window(): return false
+	if not recovery_enabled: return false
+	if (not clock.rest_window() if c.work_shift == "night" else clock.rest_window()) == false: return false
 	if c.job_role in ["Farmer","Hauler"]:
 		var low := living_workers()*Balance.LOW_PER_WORKER
 		if logistics.available_units(Resources.FOOD) < low or logistics.available_units(Resources.DRINKING_WATER) < low:
@@ -251,7 +252,9 @@ func _try_rest(c: Colonist) -> bool:
 			return true
 	c.actions.clear()
 	Needs.rest_tick(c,bed,STEP)
-	if night: c.activity = "Night rest by bed" if bed else "Night rest"
+	if night:
+		if c.work_shift == "night": c.activity = "Day rest by bed" if bed else "Day rest"
+		else: c.activity = "Night rest by bed" if bed else "Night rest"
 	return true
 
 # Stable worker IDs and optional v1 data; paths/claims are rebuilt on load.
@@ -260,6 +263,43 @@ func living_workers() -> int:
 	for c in colonists:
 		if c.health > 0.0: total += 1
 	return total
+
+# Read-only snapshot; reservations are already included in stored quantities.
+func inventory_ledger() -> Dictionary:
+	var rows := {}
+	for item in Resources.ITEMS:
+		var main := int(logistics.inventory.get(item,0))
+		var satellite := 0
+		var reserved: int = logistics.reserved_units(item)
+		for id in logistics.satellites:
+			satellite += int(logistics.satellites[id]["inventory"].get(item,0))
+			reserved += logistics._transfer_reserved(int(id),item)
+		rows[item] = {"main":main,"satellite":satellite,"reserved":reserved,"available_main":logistics.available_units(item),"ground":0,"cargo":0,"build":0,"production":0}
+	for entry in mining.drops.values():
+		var item := int(entry["block"])
+		if rows.has(item): rows[item]["ground"] += int(entry["count"])
+	for entry in logistics.carried.values():
+		var item := int(entry["block"])
+		if rows.has(item): rows[item]["cargo"] += int(entry["count"])
+	for p in builder.delivered_wood:
+		var item := int(builder.delivered_material.get(p,Resources.WOOD))
+		if rows.has(item): rows[item]["build"] += builder.material_cost(item)
+	for processor in [craft,furnace]:
+		var recipe := Recipes.recipe(processor.recipe_id)
+		var item := int(recipe.get("input",0))
+		if rows.has(item): rows[item]["production"] += int(processor.buffered)+(1 if processor.in_transit else 0)
+		if processor.fuel_paid: rows[Resources.WOOD]["production"] += 1
+	for row in rows.values():
+		row["total"] = int(row["main"])+int(row["satellite"])+int(row["ground"])+int(row["cargo"])+int(row["build"])+int(row["production"])
+	return rows
+
+func set_worker_shift(id: int,shift: String) -> bool:
+	if shift not in ["day","night"]: return false
+	for c in colonists:
+		if c.id == id and c.health > 0.0:
+			c.work_shift = shift
+			return true
+	return false
 
 func worker_needs() -> Dictionary:
 	var result := {}
