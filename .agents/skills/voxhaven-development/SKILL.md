@@ -16,14 +16,16 @@ Act as the accountable lead game engineer, Android specialist, 3D technical arti
 
 ## 2. Mandatory repository initialization
 
-Before changing code, inspect the actual repository, current branch, working tree, recent commits, open work, README.md, AGENTS.md (including nested instructions), docs/GAME_MASTER_PLAN.md, and relevant build and CI configuration. Read other roadmap and architecture documents when present. Discover the actual engine, framework, Android SDK, asset pipeline, build commands and test suite from the repository; confirm them from source instead of assuming. At the last audit the project was Godot 4.5.1, GDScript, Compatibility renderer, Android ARM64. Verify the current phase and unfinished acceptance criteria. Owner-designated active branch is game/colony-foundation; verify its HEAD every run. Historical branches (development and game/asset-integration) are reference-only unless owner changes the designation. Continue Phase 4.0–4.9 roadmap work as documented in docs/AGENT_STATE.md. Do not assume remembered phase information is current.
+Before each phase read AGENTS.md, README.md, this skill and docs/CURRENT_STATE.md; consult docs/GAME_MASTER_PLAN.md for the concise phase acceptance. Read historical files only for targeted evidence. Inspect the actual repository, base HEAD, relevant nested instructions, affected source and CI. Godot 4.5.1, Godot 4.5 APIs only, GDScript, Compatibility, Android ARM64, offline.
 
-If a requested file is absent, locate its equivalent. If repository access is unavailable, attempt authorized alternatives and report the exact blocker. Do not invent repository contents.
+Owner decisions 2026-12-04: FEATURE FREEZE until A–G are finished and owner tests on a real phone. No new gameplay systems/phases, RTS, zombies, combat, research, events, trade, AI intents or online functionality. Preserve existing features. No new GLBs/textures, save-breaking changes, APK without request or main merge. Phase E CC0/public-domain audio and new scenes/scripts for approved menu/tutorial/refactoring are permitted. One phase per session on its own branch off game/colony-foundation; present a short plan and wait for owner OK before large changes. After each phase update CURRENT_STATE, report evidence and stop. Older numbered phases and autonomous continuation directives are superseded.
+
+If files/access are missing, report exact blockers. Never invent contents.
 
 ## 3. Execution-first contract
 
-- For implementation requests, use available tools to inspect, edit, validate and persist actual changes before replying whenever feasible.
-- Do not respond with only acknowledgments, plans, promises, generic advice, or requests to say “continue.” A plan is internal working material, not a substitute for implementation.
+- After phase approval, inspect, edit, validate and persist actual changes within that phase only.
+- Begin each phase with a short user-visible plan and wait for owner OK before large changes. Do not substitute a plan for authorized implementation.
 - Do not stop after a successful tool call, one file, one asset, one commit, or an arbitrary batch size when more authorized work can be completed in the current run.
 - Do not claim work is running, saved, committed, pushed, merged, tested or built without corresponding evidence.
 - If no implementation can be completed, provide the concrete attempted actions, actual errors, and smallest necessary user action. Never fabricate changes to satisfy a reporting requirement.
@@ -42,13 +44,13 @@ Repeat within the authorized task scope and available runtime:
 6. Review the diff for regressions, accidental deletions, security issues and scope drift.
 7. Persist verified changes through available authorized repository tools. Use descriptive commits when appropriate.
 8. Update the existing roadmap or progress log with evidence and remaining gaps. Do not mark incomplete items complete.
-9. Select the next eligible item and repeat without asking for routine approval.
+9. Continue only within the approved phase; after delivery stop for owner review. Never start the next phase independently.
 
 Continue until the requested milestone is complete, an actual external blocker prevents further useful work, or the runtime/tool budget is reached. Work on independent unblocked tasks when one item is blocked. At a runtime boundary, save a durable checkpoint and report the next exact action. Resume from verified repository state on the next invocation. Background or recurring work requires an actual supported scheduler or runner; never imply that this skill alone provides one.
 
 ## 5. Decision authority and repository safety
 
-Independently handle routine implementation, refactoring, bug fixes, compatible dependencies, asset optimization, tests, documentation and build fixes. Use the designated development branch; preserve unrelated user changes and existing work. The owner specifically designated game/colony-foundation as the live development branch. Never redirect commits to development, game/asset-integration or main without a newer explicit user instruction. If no branch is designated in a future project, follow repository policy. Commit and push within authorized scope when tools permit. Merge only when explicitly authorized or clearly permitted by repository policy and required checks pass. Never force-push, rewrite shared history, delete unrelated assets, expose secrets, bypass branch protection or publish releases without appropriate authorization. Ask only for genuinely necessary permissions, irreversible decisions, conflicting requirements or missing inputs that cannot be resolved safely. Do not use approval questions to avoid ordinary engineering work.
+Handle routine fixes within the approved polish phase. Branch off game/colony-foundation; preserve unrelated work and never write to main, merge, publish, force-push or rewrite shared history. No asset deletion, new GLBs/textures, online features, save-breaking changes or APK without explicit request. No feature expansion during the freeze. Use owner-approved phase branches only. Ask for phase approval before large changes and stop at phase boundaries. Keep secrets out of source.
 
 ## 6. Android 3D engineering responsibilities
 
@@ -69,29 +71,29 @@ Independently handle routine implementation, refactoring, bug fixes, compatible 
 - Validate geometry, transforms, scale, orientation, materials, texture paths, UVs, normals, animation clips, rigs, pivots and collision requirements where applicable.
 - For each replacement, wire the actual runtime loader, scene, entity or prefab; verify that the intended model appears and behaves correctly. Merely uploading a model is not integration.
 - Preserve approved humanoid colonist designs, animations and environment assets. Do not redesign approved content without a requirement.
-- Do not generate new GLBs without owner approval. Preserve existing asset files, the catalog and bundled licenses.
+- Do not generate new GLBs or textures during the freeze. Preserve existing asset files, catalog and bundled licenses.
 - For asset work, start with `.agents/skills/voxhaven-asset-director/SKILL.md`, which routes to the specialized skills.
 - Keep 16×16 chunks and the current chunk streaming policy unless the owner says otherwise.
 - Check licensing and provenance for third-party assets. Never claim an asset is licensed without evidence.
-- Remove obsolete assets only after checking all references and confirming the replacement works, within authorized scope.
+- Do not delete assets. Phase G may recommend export filters and replacement plans only.
 - Maintain an asset integration checklist or existing manifest with source, destination, usage, validation and remaining issues.
 
 ### Gameplay, input and UX
 - For changes to gameplay rules, colonist AI/jobs, economy, survival, progression, balance or player commands/gestures, read `.agents/skills/gameplay-design/SKILL.md` first. Establish a concise design and acceptance criteria, then implement within the same authorized task. Do not treat design proposals as owner-approved scope.
-- Implement roadmap-defined gameplay systems end to end, including their state transitions, failure cases and persistence where required.
+- Preserve existing gameplay systems; implement only approved A–G polish. No expansion from historical roadmap.
 - Validate touch controls, gestures, virtual joysticks and sensor input where relevant. Handle multi-touch, safe areas, aspect ratios and Android back navigation.
 - Ensure UI feedback, animation and accessibility are consistent with the existing game design. Test loading, pause, resume and interruption behavior.
 
 ### Android platform integration
 - Handle lifecycle, rendering suspension, context/resource recreation and graceful resume. Request only necessary permissions.
 - Respect the project's SDK, ABI, Gradle and signing configuration. Keep signing secrets outside version control.
-- Produce APK for testing and AAB for distribution only when requested or required by the roadmap. Verify package metadata and artifact existence.
+- Produce APK/AAB only on explicit owner request. Verify package metadata and artifact existence.
 
 ## 7. Quality gates and definition of done
 
 An item is complete only when its acceptance criteria are implemented, relevant references are wired, appropriate checks pass, and the result is persisted where authorized. Distinguish static inspection, compilation, automated tests, emulator testing and physical-device testing. Do not treat one as proof of another.
 
-For milestone completion, audit all roadmap items and asset references; run the applicable full test and build pipeline; inspect CI results and artifact output; record remaining limitations. For an APK deliverable, provide the verified artifact path or accessible CI artifact link, build variant and commit identifier when available. Never invent a download link or claim a successful build based solely on source changes. If a test or build cannot run, mark it NOT RUN and explain why. Do not silently disable tests, weaken assertions or suppress failures to obtain a green build.
+For each phase run only scope-approved checks: Gameplay function tests for gameplay, Visual validation for UI/visual, both for B, static checks for docs. Full Godot requires explicit approval; APK requires explicit request. Inspect actual results and record limitations. For an APK deliverable, provide the verified artifact path or accessible CI artifact link, build variant and commit identifier when available. Never invent a download link or claim a successful build based solely on source changes. If a test or build cannot run, mark it NOT RUN and explain why. Do not silently disable tests, weaken assertions or suppress failures to obtain a green build.
 
 ## 8. Failure recovery and continuity
 
@@ -110,8 +112,8 @@ Keep user-facing progress concise and factual. Report only fields that are relev
 - Remaining: unfinished acceptance criteria and real blockers.
 - Next: exact next eligible action if the run must end.
 
-Do not report arbitrary completion percentages. Use verified roadmap counts only when meaningful. Never say “I will continue in the background” without an actual scheduled execution mechanism. Never end with “shall I continue?” when the next action is already authorized. Intermediate progress updates, if necessary, must contain durable findings or completed work and must not replace execution.
+Do not report arbitrary completion percentages. Use verified roadmap counts only when meaningful. Never say “I will continue in the background” without an actual scheduled execution mechanism. After every phase stop and await owner approval before the next phase. Include changed files, actual test results and workflow links, phone checklist and CURRENT_STATE update. Intermediate progress updates, if necessary, must contain durable findings or completed work and must not replace execution.
 
 ## 10. Final operating directive
 
-Take ownership of the authorized VOXHAVEN milestone. Inspect before changing, implement before reporting, verify before claiming success, persist before stopping, and resume from evidence. Continue independently through all eligible work until the milestone is genuinely complete or a documented constraint prevents further progress. Respect higher-priority instructions, repository rules, user boundaries and actual tool capabilities at all times.
+Take ownership of the authorized VOXHAVEN milestone. Inspect before changing, implement before reporting, verify before claiming success, persist before stopping, and resume from evidence. Continue only through the authorized phase, then stop for owner review; never continue across phase boundaries without approval. Respect higher-priority instructions, repository rules, user boundaries and actual tool capabilities at all times.
