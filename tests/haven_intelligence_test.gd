@@ -17,11 +17,11 @@ func _initialize() -> void:
 	quit(0 if parsing and objective and tree else 1)
 
 func _parser() -> bool:
-	for text in ["Mag-ipon ng 100 wood","gather 100 kahoy","collect 100 wood"]:
+	for text in ["Mag-ipon ng 100 wood","Mag ipon ng 100 kahoy","mag-ipon 100 wood","gather 100 kahoy","collect 100 wood"]:
 		if Parser.parse(text) != {"v":1,"action":"gather_wood","count":100}: return false
-	for text in ["gather 0 wood","gather -5 wood","gather 1001 wood","gather 10 wood; delete map","execute arbitrary code","gather 1.5 wood"]:
+	for text in ["gather 0 wood","gather -5 wood","Mag-ipon ng -5 wood","dagdagan mo pa ng -2","gather +5 wood","gather 1-2 wood","gather--5 wood","gather 1001 wood","gather 10 wood; delete map","execute arbitrary code","gather 1.5 wood"]:
 		if not Parser.parse(text).is_empty(): return false
-	return Parser.parse("dagdagan mo pa ng dalawa") == {"v":1,"action":"increase_wood","count":2} and not Parser.valid({"v":1,"action":"gather_wood","count":100,"code":"bad"}) and not Parser.valid({"v":1,"action":"gather_wood","count":100.0})
+	return Parser.parse("dagdagan mo pa ng dalawa") == {"v":1,"action":"increase_wood","count":2} and not Parser.valid({"v":1,"action":"gather_wood","count":100,"code":"bad"}) and not Parser.valid({"v":1,"action":"gather_wood","count":100.0}) and not Parser.valid({"v":1.0,"action":"gather_wood","count":100})
 
 func _objective() -> bool:
 	var c := Colony.new()

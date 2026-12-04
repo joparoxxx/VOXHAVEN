@@ -8,7 +8,9 @@ static func parse(raw: String) -> Dictionary:
 	if raw.length() > MAX_TEXT: return {}
 	var text := raw.strip_edges().to_lower()
 	if text.ends_with("?") or text.ends_with("."): text = text.left(-1).strip_edges()
-	var words := text.replace("-"," ").split(" ",false)
+	# Normalize only the Tagalog verb; never erase signs from quantities.
+	if text.begins_with("mag-ipon "): text = "mag ipon "+text.substr(9)
+	var words := text.split(" ",false)
 	var normalized := " ".join(words)
 	if normalized in ["status","wood status","ilan ang wood","ilang wood","how much wood","kamusta ang wood","progress"]: return {"v":VERSION,"action":"status"}
 	if normalized in ["cancel","cancel objective","kanselahin","itigil ang objective"]: return {"v":VERSION,"action":"cancel"}
@@ -29,13 +31,16 @@ static func parse(raw: String) -> Dictionary:
 	elif words.size() == 5 and words[0] == "dagdagan" and words[1] == "mo" and words[2] == "pa" and words[3] == "ng":
 		amount = "2" if words[4] == "dalawa" else words[4]
 		action = "increase_wood"
-	if amount.is_empty() or amount.length() > 4 or not amount.is_valid_int(): return {}
+	if amount.is_empty() or amount.length() > 4: return {}
+	for i in amount.length():
+		var digit := amount.unicode_at(i)
+		if digit < 48 or digit > 57: return {}
 	var count := amount.to_int()
 	if count <= 0 or count > MAX_TARGET: return {}
 	return {"v":VERSION,"action":action,"count":count}
 
 static func valid(intent: Dictionary) -> bool:
-	if intent.get("v") != VERSION: return false
+	if not intent.get("v") is int or intent.get("v") != VERSION: return false
 	var action = intent.get("action")
 	if action in ["status","cancel","pause","resume","help"]: return intent.size() == 2
 	if action not in ["gather_wood","increase_wood"] or intent.size() != 3: return false

@@ -1,6 +1,6 @@
 # Voxhaven
 
-Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; focused validation pending. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.
+Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; Phase 9 economy 47325155959 FAIL (14/15 suites), signed-quantity parser fixed; corrected validation pending. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.
 
 Phase 8 initial progression: nearby survey expedition and return ledger, once-daily local barter, paid irrigation/workshop research. Phase 7 economy 47317652278 PASS; focused Phase 8 economy validation pending. Physical merchant, map overlay, advanced industry and diplomacy remain open.
 

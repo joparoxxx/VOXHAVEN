@@ -8,7 +8,7 @@ Phase 8 focused economy 47320664445 PASS on bd76abd. Owner explicitly requests P
 - 9.3: modal Haven Intelligence chat via Colony Overview, strict preview/confirm, live progress/blockers, capped session transcript (not saved), no camera tap-through. No automatic command execution on text submission.
 - 9.4: cloud gateway NOT IMPLEMENTED; owner online-policy amendment, credential rotation and secure deployment still required. No API calls/keys in game.
 - 9.5/9.6: first Wood objective only; bounded local scan and contextual increase previous target (e.g. dagdagan mo pa ng dalawa). Copper, housing, multi-objective planning, selected entities, other intents and richer continuity pending. Cancel stops additional planning; existing orders remain manually cancellable using existing tool.
-- 9.7: parser, malformed input, duplicate objective, saved pause/resume, reserved stock, actual tree designation and cancellation fixtures registered in economy/all/full. Focused economy CI pending. End-to-end physical harvest/haul roundtrip, Android interaction and broader tests remain open. No full Godot or APK requested.
+- 9.7: parser, malformed input, duplicate objective, saved pause/resume, reserved stock, actual tree designation and cancellation fixtures registered in economy/all/full. Focused economy 47325155959 FAIL on acadd0b (14/15 suites); fixed global hyphen normalization that accepted negative quantities, require digits-only counts and strict integer schema version. Expanded regression cases; corrected economy CI pending. End-to-end physical harvest/haul roundtrip, Android interaction and broader tests remain open. No full Godot or APK requested.
 
 ## 2026-12-04 — Phase 8 local progression first vertical slice
 

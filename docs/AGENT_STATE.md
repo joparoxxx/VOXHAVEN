@@ -5,7 +5,7 @@
 - Phase 8 focused economy 47320664445 PASS on bd76abd.
 - Implemented ai/offline_command_parser.gd and ai/objective_manager.gd, persistent single Wood stock target, contextual increase, query/pause/resume/cancel and bounded real woodcut designations. Existing jobs/roles/stock accounting authoritative. Cancel stops planning, does not revoke accepted jobs.
 - Haven chat via Overview, explicit preview and confirmation, live progress and bounded unsaved transcript. No remote AI, API credentials, combat, or map change. Copper, housing and multi-step intents not yet implemented.
-- haven_intelligence_test registered economy/all/full; focused economy pending. Physical Android, end-to-end harvest/haul objective, optional cloud approval/deployment and remaining Phase 9 gates open.
+- haven_intelligence_test registered economy/all/full. Run 47325155959 on acadd0b failed (14/15 suites passed; parser failed, persistence and real tree designation passed). Root cause: global hyphen replacement converted negative input to positive. Normalize only the mag-ipon verb; require ASCII digits and integer schema version. Expanded signed/malformed-input regressions; corrected economy CI pending. Physical Android, end-to-end harvest/haul objective, optional cloud approval/deployment and remaining Phase 9 gates open.
 
 ## 2026-12-04 — Phase 8 local progression foundation
 
