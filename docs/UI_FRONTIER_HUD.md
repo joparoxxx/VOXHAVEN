@@ -2,7 +2,8 @@
 
 Branch: ui/mobile-usability-v2. Godot 4.5.1, Compatibility, offline. UI presentation only; no new textures or simulation changes.
 
-- 960×540 canvas_items base, expand aspect, landscape orientation; docked top/bottom use safe-area offsets on mobile. HUD root ignores input; docked panels stop it.
+- 960×540 canvas_items base, expand aspect, landscape orientation; docked top/bottom use safe-area offsets on mobile. HUD root and transparent dock containers ignore empty-space input; individual buttons keep their touch targets and skins.
+- Owner update: remove all gameplay HUD backing panels (including resource and status backplates) and on-screen zoom buttons; retain text outlines, button skins, pinch zoom and desktop wheel zoom. Dialog backgrounds remain for readability.
 - Existing Frontier atlas: population, wood, stone, food, water chips; short clock/weather row; text updated on value changes. Decorated buttons target 56×56 logical pixels and normal type 18 px. Physical millimetres and cutout fit require phone validation.
 - Default Pan: Colony opens Overview; People opens individual profiles; Stock opens Inventory; Select enters work selection; Build opens construction catalog; Haven opens offline chat. Existing Menu retains secondary commands.
 - Select: one finger drag draws rectangle, release finalizes preview. Two-finger orbit/pinch takes precedence and cancels in-progress drag. Two-corner taps remain a fallback; desktop drag retained. Mine or Place then Confirm; new drag resets depth and height to 1. Cutaway layer mining retains the existing safety behavior.
