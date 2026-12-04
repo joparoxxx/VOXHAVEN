@@ -534,17 +534,30 @@ func _craft_test() -> bool:
 	ok = ok and colony.craft.has_assignment(1) and colony.logistics.reserved_units(Resources.WOOD) == 1
 	colony.craft.cancel()
 	ok = ok and colony.logistics.inventory[Resources.WOOD] == 8 and colony.logistics.reserved_units(Resources.WOOD) == 0
+	ok = ok and colony.daily_economy.count(Resources.WOOD,false) == 0 and colony.daily_economy.count(Resources.PLANKS,true) == 0
 	ok = ok and colony.craft.enqueue()
 	for tick in range(150):
 		colony.advance(Colony.STEP)
 		if colony.logistics.inventory.get(Resources.PLANKS,0) == 2: break
 	ok = ok and colony.craft.queued == 0 and colony.logistics.inventory.get(Resources.WOOD,0) == 7 and colony.logistics.inventory.get(Resources.PLANKS,0) == 2
+	ok = ok and colony.daily_economy.count(Resources.WOOD,false) == 1 and colony.daily_economy.count(Resources.PLANKS,true) == 2
 	colony.craft.repeat = true
 	for tick in range(480):
 		colony.advance(Colony.STEP)
 		for worker in colony.colonists: ok = ok and colony.active_job_count(worker.id) <= 1
 		if colony.logistics.inventory.get(Resources.PLANKS,0) == Craft.STOCK_TARGET: break
 	ok = ok and colony.logistics.supply_units(Resources.PLANKS) == Craft.STOCK_TARGET and colony.logistics.inventory.get(Resources.WOOD,0) == 2
+	# Persist committed daily counters with the existing production state.
+	colony.clock.restore(Clock.TICKS_PER_DAY-1)
+	colony.daily_economy.roll(colony.clock.day())
+	var economy_saved: Dictionary = JSON.parse_string(JSON.stringify(colony.production_snapshot()))
+	var economy_copy := Colony.new()
+	economy_copy.initialize(Vector3i.ZERO)
+	economy_copy.clock.restore(colony.clock.ticks)
+	economy_copy.restore_production(economy_saved)
+	ok = ok and economy_copy.daily_economy.count(Resources.PLANKS,true) == Craft.STOCK_TARGET
+	economy_copy.advance(Colony.STEP)
+	ok = ok and economy_copy.daily_economy.count(Resources.PLANKS,true) == 0 and economy_copy.daily_economy.count(Resources.PLANKS,true,true) == Craft.STOCK_TARGET and not economy_copy.daily_economy.previous_complete
 	var path := "user://voxhaven-craft-test.json"
 	ok = ok and colony.craft.enqueue() and Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],{},{},{},false,[],[],{},Clock.START_TICK,colony.craft.snapshot())
 	var restored := Colony.new()

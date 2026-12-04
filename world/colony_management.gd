@@ -23,7 +23,7 @@ const PAGES := {
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],
 		["Skills & experience","Skill levels, training and progress.","skills",""],
-		["Relationships & traits","Social history, traits and preferences.","happiness",""],
+		["Relationships & traits","Profile shows bounded familiarity from nearby idle/resting contacts; existing traits and shift preferences.","happiness","profile"],
 		["Recruit / population","Recruitment and family management.","population",""]],
 	"Work orders": [
 		["Mine / harvest","Designate digging, ore and tree work using the unified tool.","mine","mine"],
@@ -34,7 +34,7 @@ const PAGES := {
 	"Inventory": [
 		["Storage settings","Configure the main depot and satellite storage.","stockpile","storage"],
 		["Resource targets","Desired stock, shortages and production limits.","filter",""],
-		["Live inventory ledger","Main and satellite stock, reservations, drops, cargo and escrow are shown in the summary. Historical transactions remain planned.","checklist",""]],
+		["Live inventory ledger","Main and satellite stock, reservations, drops, cargo and escrow are shown in the summary. Daily committed production/consumption and previous-day summary also shown; equipment/utility spending excluded.","checklist",""]],
 	"Storage": [
 		["Place stockpile","Move the main depot to walkable ground.","stockpile","stockpile"],
 		["Capacity & filters","Existing capacity expansion and delivery acceptance.","filter","storage"],
@@ -49,7 +49,7 @@ const PAGES := {
 		["Furniture · Bed","Queue a two-cell bed for resting; 2 Wood or 4 Planks.","rest","build_bed"],
 		["Blueprint · House","Preview the 62-component house, including door, bed and stairs.","blueprint","build_house"],
 		["Inspect blueprint","Tap a queued component to see its state, recipe and priority.","inspect","inspect"],
-		["Housing and rooms","Live summary counts supported roofed rooms with beds, doors and bounded depot access. Additional utilities remain planned.","rest",""],
+		["Housing and rooms","Live summary counts supported roofed rooms with beds, doors and bounded depot access. Workshop/furnace enclosure and access are classified; additional utilities remain planned.","rest",""],
 		["Copy blueprint","Select an area with queued orders; Work orders → Copy queued blueprints or Stone foundation. Preview and confirm at a new site.","blueprint","select"],
 		["Cancel construction","Cancel a designated site via the existing Cancel tool.","cancel_order","cancel"]],
 	"Zones": [

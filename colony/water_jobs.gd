@@ -10,6 +10,7 @@ const TARGET_STOCK := Balance.WATER_TARGET
 const BATCH := 3
 const WORK_SECONDS := 1.0
 signal changed(p: Vector3i)
+signal collected_water(item: int,amount: int)
 var terrain: World
 var workers: Array[Colonist] = []
 var sites: Dictionary = {} # dry standing cell -> true
@@ -103,6 +104,7 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 	if not logistics.collect_at_source(c,Resources.DRINKING_WATER,amount):
 		c.activity = "Water delivery blocked"
 		return false
+	collected_water.emit(Resources.DRINKING_WATER,amount)
 	c.stamina = maxf(0.0,c.stamina-1.0*c.energy_multiplier())
 	return true
 

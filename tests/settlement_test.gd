@@ -29,10 +29,12 @@ func _initialize() -> void:
 	var room_ok := _rooms()
 	var copy_ok := _copy()
 	var stress_ok := _stress()
+	var phase5_ok := _phase5()
 	print("Derived functional rooms and housing: ","PASS" if room_ok else "FAIL")
 	print("Atomic copied blueprint and material substitution: ","PASS" if copy_ok else "FAIL")
 	print("64-order construction save and refund stress: ","PASS" if stress_ok else "FAIL")
-	quit(0 if room_ok and copy_ok and stress_ok else 1)
+	print("Phase 5 room classification, growth readiness and social save: ","PASS" if phase5_ok else "FAIL")
+	quit(0 if room_ok and copy_ok and stress_ok and phase5_ok else 1)
 
 func _rooms() -> bool:
 	var c := _fixture()
@@ -99,3 +101,42 @@ func _stress() -> bool:
 	for p in keys:
 		if not other.builder.cancel(p) or other.builder.cancel(p): return false
 	return other.builder.orders.is_empty() and other.builder.delivered_wood.is_empty() and other.logistics.inventory.get(Resources.PLANKS,0) == 64*Builder.PLANK_COST
+
+func _phase5() -> bool:
+	var c := _fixture()
+	var world = c.terrain
+	for x in range(4):
+		for z in range(4):
+			world.set_block(Vector3i(x,52,z),World.Block.OAK_PLANK)
+			if x in [0,3] or z in [0,3]:
+				if x == 1 and z == 0: continue
+				for y in [50,51]: world.set_block(Vector3i(x,y,z),World.Block.OAK_PLANK)
+	var door := Vector3i(1,50,0)
+	var station := Vector3i(1,50,1)
+	var depot := Vector3i(1,50,-2)
+	if not world.place_furniture(door,"door"): return false
+	if Housing.station_room(world,station,depot) != "Enclosed workshop room": return false
+	world.set_door_open(door,false)
+	if not Housing.station_room(world,station,depot).contains("access unverified"): return false
+	world.set_door_open(door,true)
+	if Housing.growth_readiness({"accessible":4},3,5,5,c.daily_economy).find("no complete day") < 0: return false
+	c.daily_economy.roll(2)
+	c.daily_economy.record(2,Resources.FOOD,12,true)
+	c.daily_economy.record(2,Resources.DRINKING_WATER,16,true)
+	c.daily_economy.roll(3)
+	if not Housing.growth_readiness({"accessible":4},3,5,5,c.daily_economy).begins_with("Supply readiness met"): return false
+	c.enable_recovery()
+	var a = c.colonists[0]
+	var b = c.colonists[1]
+	a.health = 100.0
+	b.health = 100.0
+	a.position = Vector3i(-2,50,-1)
+	b.position = Vector3i(-1,50,-1)
+	a.activity = "Idle"
+	b.activity = "Idle"
+	c._social_tick()
+	if a.familiarity_with(b.id) != 1 or b.familiarity_with(a.id) != 1: return false
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.worker_settings()))
+	var other := _fixture()
+	other.restore_worker_settings(saved)
+	return other.colonists[0].familiarity_with(b.id) == 1 and other.colonists[1].familiarity_with(a.id) == 1 and other.colonists[0].familiarity_with(a.id) == 0

@@ -1,6 +1,8 @@
 # Voxhaven
 
-**Active milestone — Phase 4 colony acceptance.** Phase 3 construction passed integrated Godot validation on `e36322d`. Current work covers terrain edits, the material ledger, work shifts and physical Android acceptance. See the [Phase 4–9 roadmap](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) and [next tasks](docs/GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
+Phase 5 batch: committed daily material flow history, workstation room classification, nearby colonist familiarity and supply-based growth readiness. Full Godot validation pending; no recruitment or combat. Phase 4 economy CI 47311172590 PASS; Android and earlier P0 acceptance remain open.
+
+**Active milestone — Phase 5 production and settlement expansion.** Phase 3 construction passed integrated Godot validation on `e36322d`. Current work covers terrain edits, the material ledger, work shifts and physical Android acceptance. See the [Phase 4–9 roadmap](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) and [next tasks](docs/GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
 
 **Build a world. Grow a civilization.**
 

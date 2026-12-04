@@ -15,6 +15,7 @@ const PREPARED := 1
 const GROWING := 2
 const RIPE := 3
 signal changed(p: Vector3i)
+signal harvested_food(item: int,amount: int)
 var terrain: World
 var workers: Array[Colonist] = []
 var plots: Dictionary = {} # soil cell -> stage and remaining simulated seconds
@@ -126,6 +127,7 @@ func progress(c: Colonist, logistics, seconds: float) -> bool:
 			c.activity = "Harvest blocked: clear drops"
 			return false
 		row["stage"] = PREPARED
+		harvested_food.emit(Resources.FOOD,FOOD_YIELD)
 	elif stage == QUEUED:
 		row["stage"] = PREPARED
 	else:

@@ -15,6 +15,7 @@ const BUILD_REACH_VERTICAL := 4
 const MAX_REACH_SEARCH := 256
 const OFFSETS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 signal built(position: Vector3i,block: int)
+signal material_spent(item: int,amount: int)
 signal cancelled(position: Vector3i)
 signal scaffold_queued(positions: Array)
 signal scaffold_cleanup_queued(position: Vector3i)
@@ -646,6 +647,8 @@ func complete(c) -> bool:
 		return false
 	# Simulation is single-threaded. Consume only the assigned claim; refund if
 	# the terrain write unexpectedly fails. No callbacks occur between these operations.
+	var spent_item := stock_item(block)
+	var spent_count := 1
 	if is_wood_job(block):
 		if int(delivered_wood.get(p,0)) != WOOD_COST:
 			release(c.id)
@@ -657,6 +660,8 @@ func complete(c) -> bool:
 		if not placed:
 			release(c.id)
 			return false
+		spent_item = int(delivered_material.get(p,Resources.WOOD))
+		spent_count = material_cost(spent_item)
 		delivered_wood.erase(p)
 		delivered_material.erase(p)
 	else:
@@ -671,6 +676,7 @@ func complete(c) -> bool:
 	logistics.apply_build_drop_clearance(drop_moves)
 	if scaffold_cells.has(p): scaffold_cells[p] = true
 	_remove_order(p)
+	material_spent.emit(spent_item,spent_count)
 	built.emit(p,block)
 	return true
 

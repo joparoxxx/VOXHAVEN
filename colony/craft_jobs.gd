@@ -7,6 +7,7 @@ const Nav = preload("res://colony/navigation.gd")
 const World = preload("res://world/voxel_world.gd")
 const MAX_QUEUE := 16
 const STOCK_TARGET := 12
+signal batch_committed(input: int,input_count: int,output: int,output_count: int,fuel: int)
 var logistics
 var furnace_mode := false
 var fuel_paid := false # one Wood travels with the ore or remains in the buffer
@@ -339,8 +340,10 @@ func progress(c, seconds: float) -> bool:
 		release(c.id)
 		c.activity = "Crafting blocked: output"
 		return false
+	var used_fuel := 1 if fuel_paid else 0
 	if station != null: buffered = 0
 	fuel_paid = false # successful smelt consumes escrow, never refund it
+	batch_committed.emit(input_id,input_count,output_id,output_count,used_fuel)
 	if queued > 0: queued -= 1
 	release(c.id)
 	if station != null: c.route = logistics._depot_route(c.position,c.id)

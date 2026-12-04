@@ -133,6 +133,18 @@ const MAX_WORK_RADIUS := 32
 var work_zone_center := Vector2i.ZERO
 var work_zone_radius := 0 # zero = unrestricted; X/Z square, not movement barrier
 var work_shift := "day" # old saves preserve the original timetable
+const MAX_FAMILIARITY := 100
+const MAX_SOCIAL_CONTACTS := 8
+var familiarity: Dictionary = {} # stable worker ID string -> observed contact score
+
+func familiarity_with(other_id: int) -> int:
+	return int(familiarity.get(str(other_id),0))
+
+func set_familiarity(other_id: int,score: int) -> void:
+	if other_id == id or other_id <= 0 or other_id > 1000000: return
+	var key := str(other_id)
+	if not familiarity.has(key) and familiarity.size() >= MAX_SOCIAL_CONTACTS: return
+	familiarity[key] = clampi(score,0,MAX_FAMILIARITY)
 
 # Transient job-memory: remember failed destinations without locking an
 # order against other workers. A terrain edit invalidates old failures.
@@ -176,11 +188,18 @@ func set_work_zone(center: Vector2i, radius: int) -> void:
 	work_zone_radius = clampi(radius,0,MAX_WORK_RADIUS)
 
 func work_settings() -> Dictionary:
-	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius],"progression":progression_snapshot(),"shift":work_shift}
+	return {"zone":[work_zone_center.x,work_zone_center.y,work_zone_radius],"progression":progression_snapshot(),"shift":work_shift,"familiarity":familiarity.duplicate()}
 
 func restore_work_settings(data: Dictionary) -> void:
 	restore_progression(data.get("progression",{}))
 	work_shift = "night" if data.get("shift","day") == "night" else "day"
+	familiarity.clear()
+	var contacts = data.get("familiarity",{})
+	if contacts is Dictionary:
+		for key in contacts:
+			if familiarity.size() >= MAX_SOCIAL_CONTACTS: break
+			if key is String and key.is_valid_int():
+				set_familiarity(int(key),_bounded_counter(contacts[key],MAX_FAMILIARITY))
 	set_work_zone(Vector2i.ZERO,0)
 	var row = data.get("zone",[])
 	if not row is Array or row.size() != 3: return

@@ -20,6 +20,10 @@ const WoodcutJobs = preload("res://colony/woodcut_jobs.gd")
 const DigPlanner = preload("res://colony/dig_planner.gd")
 const ResourceDiscovery = preload("res://colony/resource_discovery.gd")
 const BuilderJobs = preload("res://colony/builder_jobs.gd")
+const DailyEconomy = preload("res://colony/daily_economy.gd")
+var daily_economy := DailyEconomy.new()
+const SOCIAL_INTERVAL := 40 # ten simulated seconds
+const SOCIAL_WORKER_CAP := 16
 var terrain: World
 # Four navigable cells per second. Rendering catches up over each 0.25 s tick.
 const STEP := 0.25
@@ -113,6 +117,20 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	colonists.clear()
 	elapsed = 0.0
 	clock.restore(Clock.START_TICK)
+	daily_economy.reset(clock.day())
+	if not mining.furniture_removed.is_connected(_record_furniture_salvage):
+		mining.furniture_removed.connect(_record_furniture_salvage)
+	if not woodcut.chopped.is_connected(_record_wood_harvest):
+		woodcut.chopped.connect(_record_wood_harvest)
+	if not builder.material_spent.is_connected(_record_consumption):
+		builder.material_spent.connect(_record_consumption)
+	if not farm.harvested_food.is_connected(_record_production):
+		farm.harvested_food.connect(_record_production)
+	if not water.collected_water.is_connected(_record_production):
+		water.collected_water.connect(_record_production)
+	for processor in [craft,furnace]:
+		if not processor.batch_committed.is_connected(_record_recipe):
+			processor.batch_committed.connect(_record_recipe)
 	accumulator = 0.0
 	planner_refresh_elapsed = 0.0
 	scaffold_refresh_elapsed = 0.0
@@ -151,9 +169,11 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 func production_snapshot() -> Dictionary:
 	var saved := craft.snapshot()
 	saved["furnace"] = furnace.snapshot()
+	saved["daily_economy"] = daily_economy.snapshot()
 	return saved
 
 func restore_production(saved: Dictionary) -> void:
+	daily_economy.restore(saved.get("daily_economy",{}),clock.day())
 	var legacy_recipe = saved.get("recipe",0)
 	var nested = saved.get("furnace",{})
 	if not saved.has("furnace") and (legacy_recipe is int or legacy_recipe is float) and is_finite(float(legacy_recipe)) and float(legacy_recipe) == floor(float(legacy_recipe)) and Recipes.requires_furnace(int(legacy_recipe)):
@@ -180,6 +200,7 @@ func _try_recover(c: Colonist) -> bool:
 	if item == 0: return false
 	if logistics._near_depot(c.position):
 		if Needs.consume(c,logistics,item):
+			_record_consumption(item,1)
 			_needs_retry.erase(c.id)
 			c.actions.clear()
 			return true
@@ -301,6 +322,40 @@ func set_worker_shift(id: int,shift: String) -> bool:
 			return true
 	return false
 
+func _record_production(item: int,amount: int) -> void:
+	daily_economy.record(clock.day(),item,amount,true)
+
+func _record_consumption(item: int,amount: int) -> void:
+	daily_economy.record(clock.day(),item,amount,false)
+
+func _record_furniture_salvage(_p: Vector3i) -> void:
+	_record_production(Resources.WOOD,2)
+
+func _record_wood_harvest(_p: Vector3i,amount: int) -> void:
+	_record_production(Resources.WOOD,amount)
+
+func _record_recipe(input: int,input_count: int,output: int,output_count: int,fuel: int) -> void:
+	_record_consumption(input,input_count)
+	_record_production(output,output_count)
+	if fuel > 0: _record_consumption(Resources.WOOD,fuel)
+
+# No new tasks or movement. Familiarity is observational, capped and
+# symmetric; a nearby resting/idle pair accrues one point per 10s.
+func _social_tick() -> void:
+	if terrain == null or not recovery_enabled: return
+	var limit := mini(colonists.size(),SOCIAL_WORKER_CAP)
+	for i in limit:
+		var a = colonists[i]
+		if a.health <= 0.0 or active_job_count(a.id) > 0 or not a.route.is_empty() or (not a.resting and a.activity != "Idle"): continue
+		for j in range(i+1,limit):
+			var b = colonists[j]
+			if b.health <= 0.0 or active_job_count(b.id) > 0 or not b.route.is_empty() or (not b.resting and b.activity != "Idle"): continue
+			if a.position.y != b.position.y or a.position == b.position or Nav.heuristic(a.position,b.position) > 1: continue
+			if not Nav.standable(terrain,a.position) or not Nav.standable(terrain,b.position): continue
+			var score := mini(Colonist.MAX_FAMILIARITY,mini(a.familiarity_with(b.id),b.familiarity_with(a.id))+1)
+			a.set_familiarity(b.id,score)
+			b.set_familiarity(a.id,score)
+
 func worker_needs() -> Dictionary:
 	var result := {}
 	for c in colonists:
@@ -384,6 +439,8 @@ func advance(delta: float) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		clock.advance_tick()
+		daily_economy.roll(clock.day())
+		if clock.ticks % SOCIAL_INTERVAL == 0: _social_tick()
 		steps += 1
 
 ## Pending designations plus excavation columns awaiting their current top layer.
@@ -1639,6 +1696,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 ## Immediately unlock the next excavation layer on a completed mine. Unlike
 ## constant per-tick scans, this work only runs when actual terrain changes.
 func _on_mining_completed(_position: Vector3i, _block: int) -> void:
+	_record_production(Resources.WOOD if _block == World.Block.OAK_PLANK else _block,2 if _block == World.Block.OAK_PLANK else 1)
 	builder.forget_scaffold_cell(_position)
 	if not dig.columns.is_empty():
 		planner_refresh_elapsed = 0.0

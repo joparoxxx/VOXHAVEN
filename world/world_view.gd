@@ -35,6 +35,8 @@ var housing_cache: Dictionary = {}
 var housing_revision := -1
 var housing_world_id := -1
 var housing_depot := Vector3i.ZERO
+var station_room_cache: Dictionary = {}
+var station_room_key: Array = []
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
@@ -1094,7 +1096,16 @@ func _housing_summary() -> String:
 		housing_revision = world.edit_revision
 		housing_depot = depot
 	var report := Housing.capacity(housing_cache,colony.living_workers(),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER))
-	return "Housing: %d furnished rooms | %d beds | %d accessible (bounded search) | %d unchecked\nPopulation: %d | Supply-supported: %d | Unhoused: %d | Spare: %d\nOne meal and drink per supported resident; stock snapshot only. Recruitment remains disabled." % [housing_cache.get("rooms",0),housing_cache.get("beds",0),report["housing"],housing_cache.get("unchecked",0),report["living"],report["supported"],report["unhoused"],report["spare"]]
+	var readiness := Housing.growth_readiness(housing_cache,colony.living_workers(),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER),colony.daily_economy)
+	return "Housing: %d furnished rooms | %d beds | %d accessible (bounded search) | %d unchecked\nPopulation: %d | Supply-supported: %d | Unhoused: %d | Spare: %d\nOne meal and drink per supported resident; stock snapshot only. Recruitment remains disabled." % [housing_cache.get("rooms",0),housing_cache.get("beds",0),report["housing"],housing_cache.get("unchecked",0),report["living"],report["supported"],report["unhoused"],report["spare"]]+"\n"+readiness
+
+func _station_rooms() -> String:
+	if world == null: return ""
+	var key := [world.get_instance_id(),world.edit_revision,colony.logistics.depot,colony.craft.station,colony.furnace.station]
+	if key != station_room_key:
+		station_room_key = key
+		station_room_cache = {"workshop":Housing.station_room(world,colony.craft.station,colony.logistics.depot),"furnace":Housing.station_room(world,colony.furnace.station,colony.logistics.depot)}
+	return "Workshop: %s | Furnace: %s" % [station_room_cache["workshop"],station_room_cache["furnace"]]
 
 func _refresh_management() -> void:
 	if colony_management == null or not colony_management.visible:
@@ -1134,7 +1145,7 @@ func _refresh_management() -> void:
 				lines.append("%s — %d / %d / %d / %d / %d / %d / %d / %d / %d" % [ResourceTypes.display_name(item),row["main"],row["satellite"],row["reserved"],row["available_main"],row["ground"],row["cargo"],row["build"],row["production"],row["total"]])
 			if lines.size() == 1: lines.append("No material stock or escrow.")
 			lines.append("Claims are included in stored stock; built terrain and consumed resources excluded.")
-			result = "\n".join(lines)
+			result = "\n".join(lines)+"\n\n"+colony.daily_economy.summary()
 		"Storage":
 			result = "Main: %d / %d | Incoming: %d | Free: %d\nFilter: %s" % [logistics.stored_units(), logistics.capacity, logistics.incoming_units(), logistics.free_units(), "All resources" if logistics.accepted_item == 0 else ResourceTypes.display_name(logistics.accepted_item)]
 			for id in logistics.satellites:
@@ -1149,7 +1160,7 @@ func _refresh_management() -> void:
 			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queue_size(),colony.furnace.repeat_label(),colony.furnace.issue()]
 			result += "\nQueue: " + colony.furnace.queue_label() + (" | PAUSED" if colony.furnace.paused else "")
 		"Construction":
-			result = colony.builder.construction_summary()+"\n\n"+_housing_summary()
+			result = colony.builder.construction_summary()+"\n\n"+_housing_summary()+"\n"+_station_rooms()
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":

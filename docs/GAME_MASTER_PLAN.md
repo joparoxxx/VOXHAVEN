@@ -1,5 +1,16 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 5 implementation batch
+
+Owner authorizes Phase 5 continuation and full Godot validation. Phase 4 economy CI 47311172590 PASS on 7caaf76; physical and P0 chunk regression still open. Phase 5 uses existing systems and does not enable combat, recruitment or alter the persistent map.
+
+- 5.1: preserve workshop/furnace recipes and atomic transactions; commit signal only on successful batch, including consumed fuel, cancellation/recipe regression.
+- 5.2: classify existing workshop/furnace station inside roofed enclosed room using shared bounded room/access rules; distinguish mixed residential room and open-air or blocked station. Completed structure copying remains future.
+- 5.3: bounded daily material production/consumption counters for gather/reclaim, harvest, water collection, recipe outputs/input/fuel, build escrow consumption and meals/drinks; no hauling or reservation counts. Current and previous day persisted in existing production state; first day partial, malformed or legacy saves safe. Equipment/utility consumption and full historical journal not yet tracked.
+- 5.4: bounded symmetric familiarity from nearby idle/resting workers every 10 simulation seconds, stable IDs, max eight contacts and score 100; profile display and v1 settings roundtrip. No automatic social jobs, new bonuses or XP changes.
+- 5.5: explicit growth readiness uses accessible beds, available food/water and complete previous day actual output vs projected need. No recruitment until physical profiling and consent design gate.
+- Full Godot requested; settlement and colony simulation regressions already registered. Automated result pending; no physical Android profile, APK, completed structure copying, expanded social actions or recruitment. Phase 5 stays open until applicable remaining gates are met.
+
 ## 2026-12-04 — Phase 4 existing colony acceptance continuation
 
 Phase 4.0–4.9 remains the existing core vertical slice, not a reset. Full Godot 47304089180 PASS covers integrated existing core and Phase 3.

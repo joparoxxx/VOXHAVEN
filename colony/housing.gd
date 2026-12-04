@@ -73,3 +73,26 @@ static func capacity(housing: Dictionary,living: int,food: int,water: int) -> Di
 	var beds := int(housing.get("accessible",0))
 	var supported := mini(beds,mini(maxi(0,food)/Balance.LOW_PER_WORKER,maxi(0,water)/Balance.LOW_PER_WORKER))
 	return {"living":living,"housing":beds,"supported":supported,"spare":maxi(0,supported-living),"unhoused":maxi(0,living-beds)}
+
+# Classify existing workstation rooms without changing recipes or creating
+# new entities. The same enclosure rule as housing is authoritative.
+static func station_room(world: World,station: Variant,depot: Vector3i) -> String:
+	if station == null or world == null: return "Not designated"
+	if not Nav.standable(world,station): return "Blocked station"
+	var room := _room(world,station)
+	if room.is_empty(): return "Open-air station"
+	if not Nav.reaches_any(world,depot,{station:true}): return "Enclosed; access unverified or blocked"
+	return "Enclosed workshop room" if room["beds"].is_empty() else "Mixed residential/work room"
+
+# Readiness only: a full measured day with non-declining supplies and
+# enough production for the proposed population at existing need rates.
+static func growth_readiness(housing: Dictionary,living: int,food: int,water: int,daily) -> String:
+	var target := living+1
+	if int(housing.get("accessible",0)) < target: return "Growth blocked: insufficient accessible beds"
+	if food < target or water < target: return "Growth blocked: insufficient available food or water"
+	if not daily.previous_complete: return "Growth blocked: no complete day of supply history"
+	var food_need := ceili(float(target)*Balance.HUNGER_PER_SECOND*Balance.BENCHMARK_SECONDS/45.0)
+	var water_need := ceili(float(target)*Balance.THIRST_PER_SECOND*Balance.BENCHMARK_SECONDS/45.0)
+	if daily.count(Resources.FOOD,true,true) < maxi(food_need,daily.count(Resources.FOOD,false,true)) or daily.count(Resources.DRINKING_WATER,true,true) < maxi(water_need,daily.count(Resources.DRINKING_WATER,false,true)):
+		return "Growth blocked: previous day did not sustain proposed population"
+	return "Supply readiness met; recruitment disabled pending Android profiling and consent"

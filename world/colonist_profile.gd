@@ -476,6 +476,11 @@ func refresh() -> void:
 	var stats := PackedStringArray(["Trait: "+Colonist.TRAITS[worker.trait_index()]])
 	for key in Colonist.ATTRIBUTES: stats.append("%s %d" % [key,worker.attribute(key)])
 	attributes_label.text = " | ".join(stats)+"\nMaintenance uses available materials at main depot."
+	var contacts := PackedStringArray()
+	for other in colony.colonists:
+		if other.id != worker.id and worker.familiarity_with(other.id) > 0:
+			contacts.append("%s %d/100" % [other.display_name,worker.familiarity_with(other.id)])
+	attributes_label.text += "\nFamiliarity (nearby rest/idle): "+(" | ".join(contacts) if not contacts.is_empty() else "No recorded contacts")
 	maintenance_toggle.set_pressed_no_signal(worker.auto_maintain)
 	maintenance_toggle.disabled = not worker.progression_enabled or worker.health <= 0.0
 	var effective: int = worker.effective_tool()
