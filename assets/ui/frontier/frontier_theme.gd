@@ -308,11 +308,11 @@ static func button_skin(theme: Theme, type: String, style: String, toggle: bool 
 	theme.set_color("font_disabled_color", type, MUTED)
 	theme.set_constant("h_separation", type, 5)
 	theme.set_constant("icon_max_width", type, 24)
-	theme.set_font_size("font_size", type, 17)
+	theme.set_font_size("font_size", type, 18)
 
 static func make_theme() -> Theme:
 	var result := Theme.new()
-	result.default_font_size = 17
+	result.default_font_size = 18
 	button_skin(result, "Button", "neutral")
 	button_skin(result, "MenuButton", "neutral")
 	for variation in ["FrontierTool", "FrontierCamera", "FrontierDanger", "FrontierUtility", "FrontierPrimary"]:
@@ -329,7 +329,7 @@ static func make_theme() -> Theme:
 	result.set_color("font_color", "PopupMenu", CREAM)
 	result.set_color("font_hover_color", "PopupMenu", CREAM)
 	result.set_color("font_disabled_color", "PopupMenu", MUTED)
-	result.set_constant("v_separation", "PopupMenu", 10)
+	result.set_constant("v_separation", "PopupMenu", 18)
 	result.set_constant("icon_max_width", "PopupMenu", 24)
 	result.set_stylebox("panel", "AcceptDialog", skin("dialog", Vector4(12, 12, 12, 12)))
 	result.set_stylebox("panel", "TooltipPanel", skin("tooltip"))
@@ -350,5 +350,5 @@ static func decorate(button: Button, id: String, variation: String = "") -> void
 		button.theme_type_variation = variation
 	button.icon = icon(id)
 	button.expand_icon = true
-	button.custom_minimum_size.y = maxf(48.0, button.custom_minimum_size.y)
+	button.custom_minimum_size = button.custom_minimum_size.max(Vector2(56,56))
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
