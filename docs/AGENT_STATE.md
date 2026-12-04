@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 9 Haven Intelligence offline foundation
+
+- Phase 8 focused economy 47320664445 PASS on bd76abd.
+- Implemented ai/offline_command_parser.gd and ai/objective_manager.gd, persistent single Wood stock target, contextual increase, query/pause/resume/cancel and bounded real woodcut designations. Existing jobs/roles/stock accounting authoritative. Cancel stops planning, does not revoke accepted jobs.
+- Haven chat via Overview, explicit preview and confirmation, live progress and bounded unsaved transcript. No remote AI, API credentials, combat, or map change. Copper, housing and multi-step intents not yet implemented.
+- haven_intelligence_test registered economy/all/full; focused economy pending. Physical Android, end-to-end harvest/haul objective, optional cloud approval/deployment and remaining Phase 9 gates open.
+
 ## 2026-12-04 — Phase 8 local progression foundation
 
 - Phase 7 focused economy 47317652278 PASS on ea9cae8.

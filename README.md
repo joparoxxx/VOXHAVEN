@@ -1,5 +1,7 @@
 # Voxhaven
 
+Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; focused validation pending. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.
+
 Phase 8 initial progression: nearby survey expedition and return ledger, once-daily local barter, paid irrigation/workshop research. Phase 7 economy 47317652278 PASS; focused Phase 8 economy validation pending. Physical merchant, map overlay, advanced industry and diplomacy remain open.
 
 Phase 7 initial events: deterministic forecasts, optional supply opportunities, Calm/Normal nonlethal challenges, persisted event history and response controls. Phase 6 full Godot 47314985074 PASS. Focused economy validation pending. Night-only zombies/RTS combat remain gated; no map reset or new enemy runtime.
@@ -8,7 +10,7 @@ Phase 6 environment batch: deterministic weather/seasons, farm moisture, collect
 
 Phase 5 batch: committed daily material flow history, workstation room classification, nearby colonist familiarity and supply-based growth readiness. Full Godot validation pending; no recruitment or combat. Phase 4 economy CI 47311172590 PASS; Android and earlier P0 acceptance remain open.
 
-**Active milestone — Phase 8 exploration, trade and research foundation.** Phase 3 construction passed integrated Godot validation on `e36322d`. Current work covers terrain edits, the material ledger, work shifts and physical Android acceptance. See the [Phase 4–9 roadmap](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) and [next tasks](docs/GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
+**Active milestone — Phase 9 Haven Intelligence offline foundation.** Phase 3 construction passed integrated Godot validation on `e36322d`. Current work covers terrain edits, the material ledger, work shifts and physical Android acceptance. See the [Phase 4–9 roadmap](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) and [next tasks](docs/GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
 
 **Build a world. Grow a civilization.**
 

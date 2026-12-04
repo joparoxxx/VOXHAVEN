@@ -1,5 +1,15 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Phase 9 Haven Intelligence offline first slice
+
+Phase 8 focused economy 47320664445 PASS on bd76abd. Owner explicitly requests Phase 9 implementation. Preserve prior Android/RTS gates and offline runtime policy. Do not claim previous phases fully accepted.
+
+- 9.1/9.2: strict local versioned command grammar and validation, Tagalog/English/Taglish stock target (1–1000 available main-depot Wood), query, increase target, pause/resume/cancel. One objective with stable ID, persisted target/state/cursor, deterministic 10s planning, bounded four tree route probes, max four pending tree orders before waiting. Actual storage/claims and existing WoodcutJobs/hauling, no stock grants, role overrides or arbitrary commands. Existing job and cargo commitments retained on cancellation. Existing autonomous jobs remain unchanged; exact harvest quantity not guaranteed.
+- 9.3: modal Haven Intelligence chat via Colony Overview, strict preview/confirm, live progress/blockers, capped session transcript (not saved), no camera tap-through. No automatic command execution on text submission.
+- 9.4: cloud gateway NOT IMPLEMENTED; owner online-policy amendment, credential rotation and secure deployment still required. No API calls/keys in game.
+- 9.5/9.6: first Wood objective only; bounded local scan and contextual increase previous target (e.g. dagdagan mo pa ng dalawa). Copper, housing, multi-objective planning, selected entities, other intents and richer continuity pending. Cancel stops additional planning; existing orders remain manually cancellable using existing tool.
+- 9.7: parser, malformed input, duplicate objective, saved pause/resume, reserved stock, actual tree designation and cancellation fixtures registered in economy/all/full. Focused economy CI pending. End-to-end physical harvest/haul roundtrip, Android interaction and broader tests remain open. No full Godot or APK requested.
+
 ## 2026-12-04 — Phase 8 local progression first vertical slice
 
 Phase 7 focused economy 47317652278 PASS on ea9cae8; remaining combat/physical gates are unchanged. Owner requests Phase 8. Preserve world, jobs, offline operation and existing IDs.
@@ -9,7 +19,7 @@ Phase 7 focused economy 47317652278 PASS on ea9cae8; remaining combat/physical g
 - 8.3: two stable local unlocks: 4 Planks for irrigation methods after farm designation, then 4 Dressed Stone for workshop methods after workshop designation; both require completed survey. +5 percentage points to irrigated growth and 10% shorter existing workshop processing, respectively. Exact one-time costs, prerequisite checks and persisted unlocks. Provisional balance; no existing consumer disabled.
 - 8.4 diplomacy/quests deferred behind explicit design approval.
 - 8.5 existing workshop throughput improvement only; new industrial lines, factories and electricity remain deferred.
-- Register settlement_progression_test in economy/all/full. Focused economy CI pending; no full Godot explicitly requested for this batch. Phase 8 partial pending device acceptance and remaining content. Phase 9 remains deferred, no AI/combat or map reset.
+- Register settlement_progression_test in economy/all/full. Focused economy 47320664445 PASS on bd76abd; no full Godot explicitly requested for that batch. Phase 8 partial pending device acceptance and remaining content. Phase 9 remains deferred, no AI/combat or map reset.
 
 ## 2026-12-04 — Phase 7 event director first vertical slice
 
@@ -497,7 +507,7 @@ See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing c
 
 ## Phase 9 — Haven Intelligence: Natural Language Colony Control (owner-requested, deferred)
 
-Added 2026-12-03 at the owner's request. This is the final roadmap milestone, after the existing Phase 1–8 gameplay, stability and Android acceptance gates. **Status: PLANNED / NOT STARTED.** Do not reorder or interrupt current work. The owner requested an in-game chat that causes the game to act on player instructions, not merely an advisory chatbot. This entry authorizes roadmap placement only; the existing offline-only runtime policy remains in force until the owner explicitly approves its optional-online amendment and deployment.
+Added 2026-12-03 at the owner's request. This is the final roadmap milestone, after the existing Phase 1–8 gameplay, stability and Android acceptance gates. **Status: OFFLINE FIRST SLICE IMPLEMENTED; validation pending.** Owner requested Phase 9 on 2026-12-04; previous physical and combat gates remain open. The owner requested an in-game chat that causes the game to act on player instructions, not merely an advisory chatbot. This entry authorizes roadmap placement only; the existing offline-only runtime policy remains in force until the owner explicitly approves its optional-online amendment and deployment.
 
 ### Goal and player experience
 
@@ -525,4 +535,4 @@ Reuse [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md) for provider configuration. The
 
 Suggested modules (names provisional): `ai/action_registry.gd`, `ai/action_validator.gd`, `ai/action_executor.gd`, `ai/objective_manager.gd`, `ai/task_planner.gd`, `ai/colony_context.gd`, `ai/offline_command_parser.gd`, `ai/conversation_memory.gd`, `ai/command_interpreter.gd`, `ai/ai_gateway_client.gd` and `world/ai_chat_panel.gd` / `.tscn`. Reuse existing functions rather than replacing the simulation. Follow repository gameplay/visual/full-CI routing; no APK without owner request.
 
-Current evidence: roadmap entry only. Implementation, gateway deployment, API requests, tests and device validation NOT RUN. Existing Phase 1–8 priorities and gates are unchanged.
+Current evidence: offline first slice committed; focused gameplay validation pending. Gateway deployment, API requests and device validation NOT RUN. Existing Phase 1–8 priorities and gates are unchanged.

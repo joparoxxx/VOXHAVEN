@@ -15,6 +15,7 @@ const SECTIONS := [
 # Row format: title, description, existing Frontier icon, command (empty = planned).
 const PAGES := {
 	"Overview": [
+		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
 		["Colonist profiles","Browse workers, rename and assign occupations.","colonist","profile"],
 		["Center settlement","Return the camera to the colony.","house","center"],
 		["Storage settings","View capacity and delivery filters.","stockpile","storage"],

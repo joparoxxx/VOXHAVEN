@@ -140,6 +140,8 @@ var storage_dialog: AcceptDialog
 var storage_summary: Label
 var storage_filter: OptionButton
 var storage_expand: Button
+const HavenChat = preload("res://world/haven_chat_panel.gd")
+var haven_chat: HavenChat
 var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
 var furniture_nodes: Dictionary = {}
@@ -1011,6 +1013,7 @@ func _management_command(command: String) -> void:
 	# Only explicitly supported actions are dispatched; no placeholder command mutates state.
 	_reset_touch_gesture()
 	match command:
+		"haven_chat": _open_haven_chat()
 		"survey_start":
 			if selected_index < 0 or selected_index >= colony.colonists.size(): return
 			var issue := colony.start_survey(colony.colonists[selected_index].id)
@@ -1693,6 +1696,16 @@ func reset_camera() -> void:
 	camera_dirty = true
 	chunk_check_dirty = true
 
+func _open_haven_chat() -> void:
+	_reset_touch_gesture()
+	if haven_chat == null:
+		haven_chat = HavenChat.new()
+		add_child(haven_chat)
+		haven_chat.setup(colony)
+	haven_chat.refresh()
+	var viewport := get_viewport().get_visible_rect().size
+	haven_chat.popup_centered(Vector2i(mini(460,int(viewport.x)-24),mini(380,int(viewport.y)-24)))
+
 func _open_colonist_profile() -> void:
 	if colonist_profile == null or colony.colonists.is_empty():
 		return
@@ -1978,6 +1991,11 @@ func _update_daylight() -> void:
 
 func update_info() -> void:
 	_update_daylight()
+	if is_instance_valid(haven_chat) and haven_chat.visible: haven_chat.refresh()
+	# Sync ordinary designations created by the objective planner.
+	for p in colony.woodcut.designations: show_woodcut_marker(p)
+	for p in woodcut_markers.keys():
+		if not colony.woodcut.designations.has(p): remove_woodcut_marker(p)
 	_refresh_workshop_marker()
 	_refresh_furnace_marker()
 	_refresh_beacon_marker()
@@ -3492,6 +3510,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(haven_chat) and haven_chat.visible: return
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventScreenTouch:

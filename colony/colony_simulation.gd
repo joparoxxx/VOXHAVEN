@@ -25,6 +25,8 @@ const Climate = preload("res://colony/climate.gd")
 const Events = preload("res://colony/event_director.gd")
 const Progression = preload("res://colony/settlement_progression.gd")
 var settlement_progress := Progression.new()
+const Haven = preload("res://ai/objective_manager.gd")
+var haven := Haven.new()
 var events := Events.new()
 var _last_event_tick := -1
 var environment_enabled := false
@@ -129,6 +131,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	daily_economy.reset(clock.day())
 	events.reset(clock.ticks)
 	settlement_progress.reset()
+	haven.reset()
 	_apply_research()
 	_last_event_tick = -1
 	environment_enabled = false
@@ -190,12 +193,14 @@ func production_snapshot() -> Dictionary:
 	saved["daily_economy"] = daily_economy.snapshot()
 	saved["events"] = events.snapshot()
 	saved["settlement_progress"] = settlement_progress.snapshot()
+	saved["haven"] = haven.snapshot()
 	return saved
 
 func restore_production(saved: Dictionary) -> void:
 	daily_economy.restore(saved.get("daily_economy",{}),clock.day())
 	events.restore(saved.get("events",{}),clock.ticks)
 	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
+	haven.restore(saved.get("haven",{}))
 	_apply_research()
 	_last_event_tick = -1
 	var legacy_recipe = saved.get("recipe",0)
@@ -553,6 +558,7 @@ func advance(delta: float) -> void:
 	while accumulator >= STEP and steps < MAX_STEPS:
 		_update_environment()
 		_update_events()
+		haven.tick(self)
 		farm.tick(STEP)
 		water.tick()
 		craft.tick()
