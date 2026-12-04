@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-04 — Owner-approved character art direction
+
+Rustic stylized voxel: chunky clean color blocks, restrained natural colors, diverse skin/hair/beard silhouettes, matte material and recognizable workwear. Preserve animated CL1 rigs, tools and job logic; generate identity deterministically from existing colonist ID (no save migration). Character-only presentation pass; no new GLBs or gameplay. Inspect actual in-engine previews before visual acceptance. Wider asset redesign is not part of this batch.
+
 ## 2026-12-04 — Owner UI usability pass
 
 Full Godot 47328459613 PASS before presentation changes. Reduce mobile scrolling and clutter without removing features: grouped colony navigation (all 17 sections), four visible actions per page, separate live data and optional guide, no inactive feature buttons; five profile tabs with fixed worker selector, grouped HUD menus and direct Haven access, pinned chat composer. UI layout regression and screenshot evidence in Visual validation; physical Android usability/keyboard acceptance remains open. Preserve current camera/Select, work-order APIs, offline and save contracts. No new gameplay or assets.

@@ -9,6 +9,7 @@ const MODELS = [
 const State = preload("res://colony/colonist_state.gd")
 const CL1 = preload("res://colony/cl1_visual_library.gd")
 const CL1_COSTUME = preload("res://colony/colonist_costume.gd")
+const RUSTIC = preload("res://colony/rustic_colonist_visual.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const MALLET_SCENE = preload("res://assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/mallet.gltf")
 # Existing mallet is about 0.98 units tall; fit it to a CL1 hand.
@@ -21,6 +22,7 @@ var equipment: Node3D
 var attached_mallet: Node3D
 var active_model_id := ""
 var using_cl1 := false
+var active_visual_role := ""
 var jump_active := false
 var jump_from := Vector3.ZERO
 var jump_to := Vector3.ZERO
@@ -43,7 +45,11 @@ func setup(state: State) -> void:
 
 func _ensure_model(state: State) -> void:
 	var wanted := CL1.equipped_model_id(state.job_role,state.id,state.activity,state.tool_id)
-	if wanted == active_model_id and is_instance_valid(model): return
+	if wanted == active_model_id and is_instance_valid(model):
+		if using_cl1 and active_visual_role != state.job_role:
+			RUSTIC.apply(model,wanted,state.id,state.job_role)
+			active_visual_role = state.job_role
+		return
 	var scene := CL1.scene_for(wanted)
 	var next_model: Node3D = null
 	if scene != null:
@@ -70,7 +76,8 @@ func _ensure_model(state: State) -> void:
 	for player in model.find_children("*", "AnimationPlayer", true, false):
 		animation_players.append(player as AnimationPlayer)
 	if using_cl1:
-		CL1_COSTUME.fit(model, wanted)
+		RUSTIC.apply(model,wanted,state.id,state.job_role)
+		active_visual_role = state.job_role
 		equipment = model.find_child("equipment", true, false) as Node3D
 
 func _update_equipment(state: State) -> void:

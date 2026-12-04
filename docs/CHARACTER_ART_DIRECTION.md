@@ -1,0 +1,8 @@
+# VOXHAVEN rustic colonist art direction
+Owner-approved reference: original rustic voxel style, not a traced or copied character.
+- Palette: warm ivory, charcoal, leather, muted greens, terracotta, antique gold.
+- Block-shaped hair, step-like fringe, sideburns, beards, readable eyes and broad workwear panels.
+- 24 stable identity variants from colonist ID; six natural skin colors, six hair colors, six silhouettes including bald/elder-like, four facial-hair choices; role accents are separate from identity. Not every combination is independent.
+- Existing CL1 male/female/miner/lumberjack/hauler animated rig, bounds and sockets retained; six original mesh batches hidden and replaced by cached single-surface colored geometry in their existing joint coordinates.
+- No new textures, GLBs, gameplay, physical age or save fields. Original model files are untouched. New original procedural source: colony/rustic_colonist_visual.gd. Project-owned art, pending visual acceptance.
+- Validation: existing CL1 import/clip tests plus identity, batch replacement, reuse checks. Device measurements and actual gameplay-scale render inspection remain mandatory before acceptance.

@@ -1,5 +1,6 @@
 extends SceneTree
 const CL1 = preload("res://colony/cl1_visual_library.gd")
+const Rustic = preload("res://colony/rustic_colonist_visual.gd")
 const View = preload("res://colony/colonist_view.gd")
 const State = preload("res://colony/colonist_state.gd")
 const Tools = preload("res://colony/tool_registry.gd")
@@ -90,9 +91,39 @@ func run_tests() -> void:
 			shared_costumes[torso.mesh] = true
 		model.free()
 	check(shared_costumes.size() == 5,"Equipment variants reuse the five body styles")
+	check_rustic_variants()
 	check_equipped_tools()
 	print("CL1 Godot import and view integration: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
+
+func check_rustic_variants() -> void:
+	var variants := {}
+	for i in range(1,25):
+		var p := Rustic.identity(i)
+		variants[p["variant"]] = true
+		check(p == Rustic.identity(i),"Stable appearance for ID %d" % i)
+	check(variants.size() == 24,"24 deterministic character appearances")
+	check(Rustic.identity(1) != Rustic.identity(2),"Adjacent colonists differ")
+	for role in ["Miner","Woodcutter","Builder","Hauler","Farmer","Generalist"]:
+		var c := State.new(7,"Rustic test",Vector3i.ZERO)
+		c.job_role = role
+		var view := View.new()
+		root.add_child(view)
+		view.setup(c)
+		check(view.using_cl1 and CL1.has_all_clips(view.model),role+": original rig and animations")
+		for part in Rustic.PARTS:
+			var source := view.model.find_child("batch_"+part,true,false) as MeshInstance3D
+			var name_text: String = {"body":"Workwear","head":"FaceDetails"}.get(part,"Rustic_"+part)
+			var replacement := view.model.find_child(name_text,true,false) as MeshInstance3D
+			check(source != null and not source.visible and replacement != null,role+": replaces visual batch "+part)
+			if replacement != null and replacement.mesh != null:
+				check(replacement.mesh.get_surface_count() == 1,role+": one material surface per animated joint")
+		var face := view.model.find_child("FaceDetails",true,false) as MeshInstance3D
+		if face != null:
+			var before := face.mesh
+			Rustic.apply(view.model,view.active_model_id,c.id,role)
+			check(face.mesh == before,role+": appearance mesh reused")
+		view.free()
 
 func check_equipped_tools() -> void:
 	var c := State.new(1,"Equipment view test",Vector3i.ZERO)

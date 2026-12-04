@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Rustic voxel colonist direction
+- Owner approved rustic voxel character design, varied natural skin/hair, ivory/charcoal/earth tones, chunky geometry, job-colored outfits. First implementation replaces six CL1 body mesh batches with deterministic, cached vertex-colored cuboids while retaining original animated joints/sockets/equipment, stable ID, scale and save format. Existing GLBs preserved. 24 identity variants; role updates refresh clothing even if scene ID is unchanged. New tests in CL1 suite; actual rendered and phone acceptance pending.
+
 ## 2026-12-04 — UI touch feedback
 - Added shared node-bound tap animation (instant darkening, short release highlight and settle), tab fades, cancel/reset on hide, idempotent wiring and stable hit rectangles. Applies to decorated and plain buttons, dropdowns, check controls in HUD, management/profile, storage, settings, debug, Haven. No audio or gameplay changes. Full Godot validation pending.
 
