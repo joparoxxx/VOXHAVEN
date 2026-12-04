@@ -1303,7 +1303,7 @@ func _dock_hud_panel(parent: Control, skin: Theme, bottom: bool) -> PanelContain
 	parent.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE if bottom else Control.PRESET_TOP_WIDE)
 	_apply_hud_safe_area(parent,panel,bottom)
-	parent.resized.connect(_apply_hud_safe_area.bind(parent,panel,bottom))
+	parent.resized.connect(func(): _apply_hud_safe_area(parent,panel,bottom))
 	return panel
 
 func _hud_safe_margins(parent: Control) -> Vector4:
