@@ -99,6 +99,8 @@ var area_editing := false
 var area_cell_edits: Dictionary = {}
 var selection_cells_preview: MultiMeshInstance3D
 var area_confirm: Button
+var area_more_button: Button
+var area_more_options := false
 var area_cancel_orders_button: Button
 var area_work_menu: MenuButton
 var area_cancel_dialog: ConfirmationDialog
@@ -212,6 +214,7 @@ var worker_button: Button
 var colonist_profile: ColonistProfile
 var colony_management: ColonyManagement
 var info: Label
+var resource_labels: Array[Label] = []
 var diagnostics: Label
 var diagnostics_button: Button
 var debug_active := false
@@ -441,7 +444,7 @@ func _ready() -> void:
 	var time_row := HBoxContainer.new()
 	summary.add_child(time_row)
 	clock_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	clock_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	clock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	time_row.add_child(clock_label)
 	alerts_button = Button.new()
 	alerts_button.text = "Alerts 0"
@@ -461,7 +464,6 @@ func _ready() -> void:
 	_add_hud_button(main_bar,"Colony","house",_open_management_section.bind("Overview"))
 	_add_hud_button(main_bar,"People","colonist",_open_colonist_profile)
 	_add_hud_button(main_bar,"Stock","stockpile",_open_management_section.bind("Inventory"))
-	_add_hud_button(main_bar,"Haven","help",_open_haven_chat)
 	for label in ["Select"]:
 		var button := Button.new()
 		button.text = label
@@ -474,6 +476,7 @@ func _ready() -> void:
 		Frontier.decorate(button, tool_icon, "FrontierTool")
 		button.pressed.connect(select_action.bind(label))
 	_add_hud_button(main_bar,"Build","build",_start_build_tool)
+	_add_hud_button(main_bar,"Haven","help",_open_haven_chat)
 	var tools := MenuButton.new()
 	tools_menu = tools
 	tools.text = "Menu"
@@ -500,7 +503,7 @@ func _ready() -> void:
 	place_material_selector.add_item("Blueprint · Copied orders",COPIED_BLUEPRINT)
 	place_material_selector.set_item_disabled(place_material_selector.get_item_index(COPIED_BLUEPRINT),true)
 	place_material_selector.add_item("Structure · Stone",World.Block.STONE)
-	place_material_selector.custom_minimum_size = Vector2(136,48)
+	place_material_selector.custom_minimum_size = Vector2(136,56)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	place_material_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
 	place_material_selector.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
@@ -545,40 +548,42 @@ func _ready() -> void:
 	controls.add_child(selection_actions)
 	for action in ["Mine","Place"]:
 		var area_button := Button.new()
-		area_button.text = action + " Area"
-		area_button.custom_minimum_size = Vector2(110,48)
+		area_button.text = tr(action)
+		area_button.custom_minimum_size = Vector2(110,56)
 		Frontier.decorate(area_button,"mine" if action == "Mine" else "place","FrontierPrimary")
 		area_button.toggle_mode = true
 		area_mode_buttons[action] = area_button
 		area_button.pressed.connect(_choose_area_intent.bind(action))
 		selection_actions.add_child(area_button)
+	area_more_button = _add_hud_button(selection_actions,tr("More options"),"settings",_toggle_area_options)
+	area_more_button.toggle_mode = true
 	area_shape_selector = OptionButton.new()
-	area_shape_selector.custom_minimum_size = Vector2(124,48)
+	area_shape_selector.custom_minimum_size = Vector2(124,56)
 	for label_text in ["Rectangle","Single","Line","Outline"]: area_shape_selector.add_item(label_text)
 	area_shape_selector.get_popup().theme = frontier_theme
 	area_shape_selector.item_selected.connect(_on_area_shape)
 	selection_actions.add_child(area_shape_selector)
 	area_mine_selector = OptionButton.new()
-	area_mine_selector.custom_minimum_size = Vector2(140,48)
+	area_mine_selector.custom_minimum_size = Vector2(140,56)
 	for label_text in ["Excavate","Level terrain","Mine stairs (tunnel)","Mine ramp (tunnel)","Tunnel","Mine layer"]: area_mine_selector.add_item(label_text)
 	area_mine_selector.get_popup().theme = frontier_theme
 	area_mine_selector.item_selected.connect(_on_area_mine_mode)
 	selection_actions.add_child(area_mine_selector)
 	area_build_selector = OptionButton.new()
-	area_build_selector.custom_minimum_size = Vector2(140,48)
+	area_build_selector.custom_minimum_size = Vector2(140,56)
 	for label_text in ["Solid fill","Floor","Wall","Hollow","Pillar","Staircase"]: area_build_selector.add_item(label_text)
 	area_build_selector.get_popup().theme = frontier_theme
 	area_build_selector.item_selected.connect(_on_area_build_mode)
 	selection_actions.add_child(area_build_selector)
 	area_edit_button = Button.new()
 	area_edit_button.text = "Edit cells"
-	area_edit_button.custom_minimum_size = Vector2(112,48)
+	area_edit_button.custom_minimum_size = Vector2(112,56)
 	area_edit_button.toggle_mode = true
 	Frontier.decorate(area_edit_button,"select","FrontierUtility")
 	area_edit_button.toggled.connect(_on_area_edit)
 	selection_actions.add_child(area_edit_button)
 	area_material_selector = OptionButton.new()
-	area_material_selector.custom_minimum_size = Vector2(120,48)
+	area_material_selector.custom_minimum_size = Vector2(120,56)
 	area_material_selector.add_item("Dirt",World.Block.DIRT)
 	area_material_selector.add_item("Wood",World.Block.OAK_PLANK)
 	area_material_selector.add_item("Stone",World.Block.STONE)
@@ -607,15 +612,15 @@ func _ready() -> void:
 	layer_quick_label.custom_minimum_size.y = 44
 	layer_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	layer_quick_bar.add_child(layer_quick_label)
-	layer_down_button = _add_hud_button(layer_quick_bar,"Y −1","chevron_left",_step_layer.bind(-1))
-	layer_up_button = _add_hud_button(layer_quick_bar,"Y +1","chevron_right",_step_layer.bind(1))
+	layer_down_button = _add_hud_button(layer_quick_bar,tr("Layer down"),"chevron_left",_step_layer.bind(-1))
+	layer_up_button = _add_hud_button(layer_quick_bar,tr("Layer up"),"chevron_right",_step_layer.bind(1))
 	_add_hud_button(layer_quick_bar,"Full view","close",_restore_full_view)
 	layer_quick_bar.hide()
 	quick_bar = HFlowContainer.new()
 	controls.add_child(quick_bar)
 	selection_clear_button = Button.new()
 	selection_clear_button.text = "Cancel preview"
-	selection_clear_button.custom_minimum_size = Vector2(132,48)
+	selection_clear_button.custom_minimum_size = Vector2(132,56)
 	selection_clear_button.tooltip_text = "Clear preview only; keep existing work orders"
 	quick_bar.add_child(selection_clear_button)
 	Frontier.decorate(selection_clear_button, "clear_selection", "FrontierUtility")
@@ -623,7 +628,7 @@ func _ready() -> void:
 	area_cancel_orders_button = _add_hud_button(quick_bar,"Cancel orders…","cancel_order",_request_cancel_area_orders)
 	area_work_menu = MenuButton.new()
 	area_work_menu.text = "Work orders"
-	area_work_menu.custom_minimum_size.y = 48
+	area_work_menu.custom_minimum_size.y = 56
 	for label in ["Pause selected","Resume selected","Prefer selected","Normal priority","Copy queued blueprints","Copy with Stone foundation"]:
 		area_work_menu.get_popup().add_item(label)
 	area_work_menu.get_popup().id_pressed.connect(_on_area_work_command)
@@ -634,7 +639,7 @@ func _ready() -> void:
 	for step in [-1,1]:
 		var depth_button := Button.new()
 		depth_button.text = "-" if step < 0 else "+"
-		depth_button.custom_minimum_size = Vector2(48,48)
+		depth_button.custom_minimum_size = Vector2(48,56)
 		depth_button.tooltip_text = "Decrease excavation depth" if step < 0 else "Increase excavation depth"
 		depth_controls.add_child(depth_button)
 		Frontier.decorate(depth_button, "minus" if step < 0 else "plus", "FrontierUtility")
@@ -642,7 +647,7 @@ func _ready() -> void:
 		if step < 0:
 			depth_label = Label.new()
 			depth_label.text = "Mine depth: %d" % dig_depth
-			depth_label.custom_minimum_size = Vector2(115,48)
+			depth_label.custom_minimum_size = Vector2(115,56)
 			depth_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			depth_controls.add_child(depth_label)
@@ -652,14 +657,14 @@ func _ready() -> void:
 	for step in [-1,1]:
 		var height_button := Button.new()
 		height_button.text = "-" if step < 0 else "+"
-		height_button.custom_minimum_size = Vector2(48,48)
+		height_button.custom_minimum_size = Vector2(48,56)
 		height_button.tooltip_text = "Decrease build height" if step < 0 else "Increase build height"
 		Frontier.decorate(height_button,"minus" if step < 0 else "plus","FrontierUtility")
 		place_height_controls.add_child(height_button)
 		height_button.pressed.connect(adjust_place_height.bind(step))
 		if step < 0:
 			place_height_label = Label.new()
-			place_height_label.custom_minimum_size = Vector2(105,48)
+			place_height_label.custom_minimum_size = Vector2(105,56)
 			place_height_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			place_height_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			place_height_label.text = "Height: %d" % place_height
@@ -695,6 +700,33 @@ func _ready() -> void:
 	info.add_theme_font_size_override("font_size", 16)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_child(info)
+	info.hide()
+	var resources := HBoxContainer.new()
+	resources.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	summary.add_child(resources)
+	summary.move_child(resources,0)
+	for icon_id in ["population","wood","stone","food","water"]:
+		var chip := PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.add_theme_stylebox_override("panel",Frontier.skin("panel_inset",Vector4(8,4,8,4)))
+		resources.add_child(chip)
+		var pair := HBoxContainer.new()
+		pair.alignment = BoxContainer.ALIGNMENT_CENTER
+		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(pair)
+		var symbol := TextureRect.new()
+		symbol.texture = Frontier.icon(icon_id)
+		symbol.custom_minimum_size = Vector2(24,24)
+		symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(symbol)
+		var amount := Label.new()
+		amount.text = "0"
+		amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(amount)
+		resource_labels.append(amount)
 	diagnostics = Label.new()
 	diagnostics.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	diagnostics.add_theme_color_override("font_color", Frontier.MUTED)
@@ -716,7 +748,7 @@ func _restore_gathering_jobs(path: String) -> void:
 func _add_hud_button(parent: Control, caption: String, icon_id: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(78,48)
+	button.custom_minimum_size = Vector2(78,56)
 	parent.add_child(button)
 	Frontier.decorate(button,icon_id)
 	button.pressed.connect(callback)
@@ -906,7 +938,7 @@ func _confirm_cancel_area_orders() -> void:
 	_update_action_buttons()
 
 func _cancel_hud_preview() -> void:
-	select_action("Pan")
+	_clear_selection_action()
 	status.text = "Selection cleared; existing work orders kept"
 
 func _reset_area_options() -> void:
@@ -1261,11 +1293,23 @@ func _dock_hud_panel(parent: Control, skin: Theme, bottom: bool) -> PanelContain
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	parent.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE if bottom else Control.PRESET_TOP_WIDE)
-	panel.offset_left = 12
-	panel.offset_right = -12
-	panel.offset_top = -12 if bottom else 12
-	panel.offset_bottom = -12 if bottom else 12
+	_apply_hud_safe_area(parent,panel,bottom)
+	parent.resized.connect(_apply_hud_safe_area.bind(parent,panel,bottom))
 	return panel
+
+func _apply_hud_safe_area(parent: Control,panel: PanelContainer,bottom: bool) -> void:
+	var margins := Vector4(12,12,12,12)
+	if OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		if safe.has_area():
+			var inverse := parent.get_viewport().get_screen_transform().affine_inverse()
+			var start: Vector2 = inverse * Vector2(safe.position)
+			var end: Vector2 = inverse * Vector2(safe.end)
+			margins += Vector4(maxf(0,start.x),maxf(0,start.y),maxf(0,parent.size.x-end.x),maxf(0,parent.size.y-end.y))
+	panel.offset_left = margins.x
+	panel.offset_right = -margins.z
+	panel.offset_top = -margins.w if bottom else margins.y
+	panel.offset_bottom = -margins.w if bottom else margins.y
 
 func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_dialog = AcceptDialog.new()
@@ -1281,7 +1325,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_dialog.add_child(scroll)
 	scroll.add_child(body)
 	storage_site_selector = OptionButton.new()
-	storage_site_selector.custom_minimum_size.y = 48
+	storage_site_selector.custom_minimum_size.y = 56
 	body.add_child(storage_site_selector)
 	storage_site_selector.item_selected.connect(_select_storage_site)
 	storage_summary = Label.new()
@@ -1291,7 +1335,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	filter_label.text = "Accept new deliveries"
 	body.add_child(filter_label)
 	storage_filter = OptionButton.new()
-	storage_filter.custom_minimum_size.y = 48
+	storage_filter.custom_minimum_size.y = 56
 	storage_filter.add_item("All resources",0)
 	for item in ResourceTypes.ITEMS:
 		storage_filter.add_item(ResourceTypes.display_name(item),item)
@@ -1299,39 +1343,39 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_filter.item_selected.connect(_set_storage_filter)
 	storage_expand = Button.new()
 	storage_expand.text = "Expand capacity +512 (prototype)"
-	storage_expand.custom_minimum_size.y = 48
+	storage_expand.custom_minimum_size.y = 56
 	Frontier.decorate(storage_expand,"plus")
 	body.add_child(storage_expand)
 	storage_expand.pressed.connect(_expand_storage)
 	storage_priority = OptionButton.new()
-	storage_priority.custom_minimum_size.y = 48
+	storage_priority.custom_minimum_size.y = 56
 	for label in ["Priority: Low","Priority: Normal","Priority: High"]: storage_priority.add_item(label)
 	body.add_child(storage_priority)
 	storage_priority.item_selected.connect(_set_storage_priority)
 	storage_export = CheckButton.new()
 	storage_export.text = "Export stored goods"
-	storage_export.custom_minimum_size.y = 48
+	storage_export.custom_minimum_size.y = 56
 	body.add_child(storage_export)
 	storage_export.toggled.connect(_set_storage_export)
 	storage_export_target = OptionButton.new()
-	storage_export_target.custom_minimum_size.y = 48
+	storage_export_target.custom_minimum_size.y = 56
 	body.add_child(storage_export_target)
 	storage_export_target.item_selected.connect(_set_storage_export_target)
 	storage_auto_balance = CheckButton.new()
 	storage_auto_balance.text = "Auto-balance overflow"
-	storage_auto_balance.custom_minimum_size.y = 48
+	storage_auto_balance.custom_minimum_size.y = 56
 	body.add_child(storage_auto_balance)
 	storage_auto_balance.toggled.connect(_set_storage_auto_balance)
 	var add := Button.new()
 	add.text = "Add satellite stockpile"
-	add.custom_minimum_size.y = 48
+	add.custom_minimum_size.y = 56
 	body.add_child(add)
 	add.pressed.connect(func():
 		storage_dialog.hide()
 		select_action("Add Stockpile"))
 	storage_remove = Button.new()
 	storage_remove.text = "Remove empty satellite"
-	storage_remove.custom_minimum_size.y = 48
+	storage_remove.custom_minimum_size.y = 56
 	body.add_child(storage_remove)
 	storage_remove.pressed.connect(_remove_storage_site)
 	storage_feedback = Label.new()
@@ -1467,7 +1511,7 @@ func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	debug_population = Label.new()
 	debug_actions.add_child(debug_population)
 	debug_role = OptionButton.new()
-	debug_role.custom_minimum_size.y = 48
+	debug_role.custom_minimum_size.y = 56
 	for role in Developer.ROLES:
 		debug_role.add_item("Timber" if role == "Woodcutter" else role)
 	debug_actions.add_child(debug_role)
@@ -2019,10 +2063,12 @@ func update_info() -> void:
 	var event_notice := colony.events.notice()
 	if not event_notice.is_empty(): active_alerts.append(event_notice)
 	if alerts_button != null:
-		alerts_button.text = "Alerts %d" % active_alerts.size()
+		var alert_text := tr("Alerts %d") % active_alerts.size()
+		if alerts_button.text != alert_text: alerts_button.text = alert_text
 	if clock_label != null:
-		clock_label.text = "%s | %s | %s" % [colony.clock.clock_label(),colony.clock.period(),"Paused" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
-		if not colony.climate_state.is_empty(): clock_label.text += " | "+Climate.SEASONS[int(colony.climate_state["season"])]+" / "+Climate.WEATHER[int(colony.climate_state["weather"])]
+		var time_text := "%s · %s · %s" % [colony.clock.clock_label(),colony.clock.period(),tr("Paused") if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
+		if not colony.climate_state.is_empty(): time_text += " · "+Climate.SEASONS[int(colony.climate_state["season"])]+" / "+Climate.WEATHER[int(colony.climate_state["weather"])]
+		if clock_label.text != time_text: clock_label.text = time_text
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
@@ -2040,7 +2086,12 @@ func update_info() -> void:
 	_refresh_move_controls()
 	if selection_stage == 2 and area_confirm != null: _update_action_buttons()
 	if info == null: return
-	info.text = ("DEBUG | " if debug_active else "") + "Pop %d  •  Wood %d  •  Stone %d  •  Food %d  •  Water %d" % [colony.colonists.size(),colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(World.Block.STONE),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER)]
+	var amounts := [colony.colonists.size(),colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(World.Block.STONE),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER)]
+	for i in resource_labels.size():
+		var value := str(amounts[i])
+		if resource_labels[i].text != value: resource_labels[i].text = value
+	info.visible = debug_active
+	if debug_active and info.text != tr("DEBUG"): info.text = tr("DEBUG")
 	if diagnostics == null or not diagnostics.visible:
 		return
 	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]
@@ -2136,7 +2187,7 @@ func _selection_status() -> void:
 	if selection_count() > colony.dig.MAX_COLUMNS:
 		status.text = "Too large: %d columns (maximum %d). Select a smaller area" % [selection_count(),colony.dig.MAX_COLUMNS]
 	elif selection_stage == 1 and not select_drag_active:
-		status.text = "Select: tap the second corner"
+		status.text = tr("Drag to select an area, or tap the second corner")
 	elif area_editing:
 		status.text = "%d cells selected • Tap to add/remove • Done editing to confirm" % selection_count()
 	else:
@@ -2397,20 +2448,29 @@ func _show_place_status() -> void:
 	else:
 		status.text = "Place Dirt: tap to preview, tap again to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
 
+func _toggle_area_options() -> void:
+	area_more_options = not area_more_options
+	_update_action_buttons()
+
 func _update_action_buttons() -> void:
 	if hud_mode_label != null:
 		hud_mode_label.text = "Mode: Camera pivot" if camera_control_enabled else "Mode: " + action_mode
 		if layer_y < World.HEIGHT-1: hud_mode_label.text += " | Y %d" % layer_y
 	var area_ready := not camera_control_enabled and selection_stage == 2
 	if selection_actions != null: selection_actions.visible = area_ready
-	if main_bar != null: main_bar.visible = not area_ready
+	if main_bar != null: main_bar.visible = not area_ready and (action_mode != "Select" or camera_control_enabled)
 	if depth_controls != null: depth_controls.visible = area_ready and (area_confirm == null or area_intent == "Mine") or (action_mode == "Mine" and not camera_control_enabled)
 	if place_height_controls != null: place_height_controls.visible = area_ready and (area_confirm == null or area_intent == "Place")
 	if area_material_selector != null: area_material_selector.visible = area_ready and (area_confirm == null or area_intent == "Place")
-	if area_shape_selector != null: area_shape_selector.visible = area_ready
-	if area_mine_selector != null: area_mine_selector.visible = area_ready and area_intent == "Mine"
-	if area_build_selector != null: area_build_selector.visible = area_ready and area_intent == "Place"
-	if area_edit_button != null: area_edit_button.visible = area_ready and _allows_cell_edit()
+	var advanced := area_more_options or area_editing
+	if area_more_button != null:
+		area_more_button.visible = area_ready
+		area_more_button.set_pressed_no_signal(advanced)
+		area_more_button.text = tr("Fewer options") if advanced else tr("More options")
+	if area_shape_selector != null: area_shape_selector.visible = area_ready and advanced
+	if area_mine_selector != null: area_mine_selector.visible = area_ready and advanced and area_intent == "Mine"
+	if area_build_selector != null: area_build_selector.visible = area_ready and advanced and area_intent == "Place"
+	if area_edit_button != null: area_edit_button.visible = area_ready and advanced and _allows_cell_edit()
 	if area_ready and area_intent == "Mine" and depth_controls != null and area_mine_mode in [TerrainPlan.MineMode.LEVEL,TerrainPlan.MineMode.TUNNEL,TerrainPlan.MineMode.LAYER]: depth_controls.hide()
 	if area_ready and area_intent == "Place" and place_height_controls != null and area_build_mode == TerrainPlan.BuildMode.FLOOR: place_height_controls.hide()
 	if area_confirm != null:
@@ -2418,12 +2478,12 @@ func _update_action_buttons() -> void:
 		area_confirm.disabled = area_editing or selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS or (area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
 	for intent in area_mode_buttons:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
-	if exit_tool_button != null: exit_tool_button.visible = not area_ready and (camera_control_enabled or action_mode != "Pan") and selection_stage == 0
+	if exit_tool_button != null: exit_tool_button.visible = camera_control_enabled or action_mode != "Pan"
 	if quick_bar != null: quick_bar.visible = selection_stage > 0 or camera_control_enabled or (action_mode != "Pan" and action_mode != "Move colonist")
 	_refresh_move_controls()
 	_refresh_layer_controls()
-	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready
-	if area_work_menu != null: area_work_menu.visible = area_ready
+	if area_cancel_orders_button != null: area_cancel_orders_button.visible = area_ready and advanced
+	if area_work_menu != null: area_work_menu.visible = area_ready and advanced
 	if selection_clear_button != null:
 		selection_clear_button.visible = selection_stage > 0
 	if place_material_selector != null:
@@ -2461,7 +2521,7 @@ func select_action(action: String) -> void:
 					camera_switch.set_pressed_no_signal(false)
 					camera_switch.text = "Camera OFF"
 				_update_action_buttons()
-				status.text = "Select: tap the second corner before pressing Mine"
+				status.text = tr("Finish selecting before pressing Mine")
 				return
 			if selection_stage == 2:
 				if camera_control_enabled:
@@ -2473,7 +2533,7 @@ func select_action(action: String) -> void:
 				return
 		"Place":
 			if selection_stage == 1:
-				status.text = "Select: tap the second corner before pressing Place"
+				status.text = tr("Finish selecting before pressing Place")
 				return
 			if selection_stage == 2:
 				_place_selected()
@@ -2500,7 +2560,7 @@ func select_action(action: String) -> void:
 		"Move colonist":
 			status.text = "Move %s: tap clear ground; tap another worker to switch." % _controlled_worker().display_name
 		"Mine": status.text = "Mine: tap terrain to dig or a tree to cut; Depth %d" % dig_depth
-		"Select": status.text = "Tap first and second corners; then choose Mine or Place"
+		"Select": status.text = tr("Drag to select an area; choose Mine or Place")
 		"Pan": status.text = "Drag to move • Two fingers to rotate / zoom • Select to work"
 		"Stockpile": status.text = "Move main stockpile: tap walkable ground"
 		"Add Stockpile": status.text = "Add satellite: tap clear reachable ground"
@@ -3488,6 +3548,10 @@ func _drag_select(start: Vector2, current: Vector2) -> void:
 		var first_hit := _ray_hit(start)
 		if first_hit.is_empty() or (first_hit["normal"] as Vector3).y <= 0.8:
 			return
+		dig_depth = 1
+		place_height = 1
+		if depth_label != null: depth_label.text = tr("Mine depth: %d") % dig_depth
+		if place_height_label != null: place_height_label.text = tr("Height: %d") % place_height
 		var normal: Vector3 = first_hit["normal"]
 		var location: Vector3 = first_hit["position"]
 		selection_first = Vector3i((location-normal*0.01).floor())
@@ -3558,8 +3622,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				var fingers := touch_points.values()
 				pinch_reference_distance = (fingers[0] as Vector2).distance_to(fingers[1] as Vector2)
 				pinch_reference_zoom = zoom
-			if touch_points.is_empty() and not multi_touch and not event.canceled and not touch_dragged and event.position.distance_to(touch_start) <= 12.0:
-				_tap_world(event.position)
+			if touch_points.is_empty() and not multi_touch and not event.canceled:
+				if select_drag_active:
+					_drag_select(touch_start,event.position)
+					_finish_drag_selection()
+				elif not touch_dragged and event.position.distance_to(touch_start) <= 12.0:
+					_tap_world(event.position)
 			select_drag_active = false
 		return
 	if event is InputEventScreenDrag:
@@ -3588,7 +3656,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				last_inspected_worker = -1
 				touch_dragged = true
 			if touch_dragged:
-				pan_camera(event.relative)
+				if action_mode == "Select" and not camera_control_enabled:
+					_drag_select(touch_start,event.position)
+				else:
+					pan_camera(event.relative)
 		touch_points[event.index] = event.position
 		return
 	if event is InputEventMagnifyGesture:
