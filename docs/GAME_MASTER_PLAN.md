@@ -12,7 +12,7 @@ Phase 4.0–4.9 remains the existing core vertical slice, not a reset. Full Godo
 - 4.8: clock/timetable baseline PASS; optional individual day/night work preference and compatible save field implemented; focused validation pending.
 - 4.9: passive wildlife observation baseline PASS; other animal interactions remain design-gated.
 
-Phase 4 remains open pending remaining acceptance. No clock or default shift change for old saves. Future RTS direction recorded in Phase 7.6, no implementation now.
+Local Godot 4.5.1 on `7caaf76`: terrain 12/12 and economy 11/11 passed, including ledger and shift regressions. The local suites cover simulation behavior; physical acceptance remains open. No clock or default shift change for old saves. Future RTS direction recorded in Phase 7.6, no implementation now.
 
 ## Phase 3 — Construction & Settlement Development (2026-12-03)
 
@@ -215,7 +215,7 @@ Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VO
 | 2. Asset registry and smoke scene | Implemented; automated validation PASS | License review, device appearance |
 | 3. Deterministic chunks, edits, collision, persistence | Prototype implemented; baseline tests PASS | Device save upgrade and frame-time checks |
 | 4. Small offline colony vertical slice | In progress: 4.0–4.2 baseline, 4J jobs/profile, 4.3 partial ledger, 4.4 single-depot capacity/filter/claims CI PASS | Device QA, multiple depots, full ledger UI, resource targets and broader AI |
-| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01 through 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
+| 5. Construction and needs; farming, crafting, equipment, relationships, exploration, progression | 4.5 house integration CI PASS on 9596540; 4T-01 starter tools, visuals and hardness CI PASS 33cbb94; 4N-01, 4N-02, 4N-03, 4N-04, 4N-05 CI PASS d747fd0; world clock CI PASS c849675; schedule source pending | Device QA, equipment visuals/progression, later systems pending |
 | 6. Logic, rendering, Android and physical testing | Full Godot CI PASS on c3527c2; water pending CI; older UI/wood APK PASS dd55236 | Verify equipment revision; physical Android QA open |
 
 **Current position:** Phase 5.1; concurrent owner-directed HUD, Hauler bag and Haven Beacon slices. Latest documented full Godot PASS acda8d5 (46634312593); contextual HUD follow-up at 092103e0 is implemented in source, latest checks unverified. Wood/Stone/Copper equipment and durability require explicit lifecycle acceptance evidence. Tier prerequisites, Iron, optional Gold, Diamond and final alloy remain open. See [Equipment progression](EQUIPMENT_PROGRESSION.md).
@@ -332,105 +332,40 @@ Evidence: `world/world_view.gd`, `world/world_save.gd`, `colony/colony_simulatio
 
 Asset progress remains in BLOCK_LIBRARY: BL-R1–R9 visual scope implemented with automated baseline; BL-R8 physical performance and BL-R10 current Android/device gate open. Frontier UI, editable names and debug sandbox automated regressions PASS; Android layout/touch NOT RUN. No overall completion percentage inferred.
 
-### Phase 4 — complete the existing colony vertical slice (P0/P1)
+### Phase 4 — finish the existing colony loop on Android
 
-#### 4.0–4.2R — foundation, controls, excavation and worker reliability (P0)
+Active on `game/colony-foundation`. The IDs below identify features across delivery batches. Phase 2 delivered production and logistics work under 4L and 5.1. Phase 3 delivered construction and housing work under 4B, 5.2 and 5.5. Extend those systems in place. Use this section and the [execution queue](#immediate-execution-queue-and-handoff) for current work. Dated entries above record earlier decisions and results.
 
-Owner feedback 2026-11-30: camera and selection usability is a blocking P0 device issue. Revised gesture mapping and Select toggle (runtime `93bafda`, regression `a5d14cb`) are covered by passing latest CI; physical usability remains unverified.
+| Scope | Working baseline | Remaining work and acceptance |
+| --- | --- | --- |
+| 4.0–4.2R · 4R-01, 4R-02 | Streamed terrain, layer view, unified Mine, camera and selection modes, bounded area preview and cancellation. | Fix lost chunk rebuilds when the camera crosses a chunk boundary after an edit. Keep edited chunks dirty until their current mesh and collision are installed. Test mining and placement across an edge, with a worker already generating a mesh. On Android, pan, pinch, rotate, cancel and resume without issuing an accidental order. |
+| 4R-03, 4R-04, 4R-05 · 4J-01, 4J-02, 4J-03 | Occupations, nearby ore/tree discovery, staged excavation, temporary access, work priorities, limited rescue and bounded navigation. | Exercise two workers competing for a stand, a blocked corridor and a cancelled stair job. Check that support remains safe, claims are released once, and the player can inspect why work stopped. Keep valid assignments through unrelated edits. Profile low-stamina bed searches on device. |
+| 4R-06 · save and device | Versioned world data, worker settings, invalid-save protection and New World with backup. | Resume an older save on ARM64, cancel an in-flight delivery, save again and compare stock and assigned jobs. Record build SHA, device, touch behavior, frame time and memory under the cross-phase gates. |
+| 4.3–4.4 · 4L-01, 4L-02, 4L-03 | Live material ledger, main depot and satellite stores, filters, incoming reservations, collection priority, direct transfers and blueprint supply. | Follow one stack from pickup to delivery, cancellation and reload. Reconcile stock, cargo, drops and materials held for construction or production. Reservations are claims on stock. Count each physical unit once. Historical production/consumption totals belong to 5.3. |
+| 4.5 · 4B-01, 4B-02 | Dirt and wood orders, recipes, worker delivery, previews and multi-level prerequisites. | Retain the 64-order cap, 8-order scan, real material deliveries and reachable stand checks. Run two orders against one available recipe. After a terrain change or reload, only the eligible order may consume it. |
+| 4.5 · 4B-03, 4B-04 | Typed refunds, safe demolition, the 62-component house, enclosed bed rooms and queued-blueprint copying passed their integrated baseline. | Verify door/bed footprints and refunds under interruption. Check house entrance, stairs, layer picking and roof placement on a touch device. Reuse the Phase 3 room and copy implementations for 5.2. |
+| 4.6 · 4T-01, 4T-02 | Tool registry, material tiers, durability, repair, enhancement and Hauler bag capacity. | Exercise tool breakage during work, repair cost and migration of older equipment. Verify grip, wheel and narrow-path presentation separately. The Hauler models have prototype import coverage; runtime attachment and device art acceptance remain open. |
+| 4.7 · 4N-01, 4N-02, 4N-03, 4N-04, 4N-05 | Starter provisions, farming, shoreline collection, depot consumption, bed/ground recovery and bounded balance fixtures. | Run procedural seeds with an inaccessible bed, a depleted store and an interrupted haul. Verify recovery, conservation and the existing nonlethal needs policy. Irrigation depends on 6.3. |
+| 4.8 · 4D-01, 4D-02, 4D-03 | World clock, pause/speed, alerts and individual day/night preference, with day as the old-save default. | Test both shifts across midnight and reload. Urgent production and committed work retain their existing rules. Check alert legibility and responsiveness on device. |
+| 4.9 · 4W-01, 4W-02 | Passive wildlife and inspection. | Stream an occupied area out and back in. Check bounded population, observation and worker routing. Husbandry and harvesting need their own approved design. |
 
-Existing baseline includes deterministic terrain, unified Mine, Select/depth, role-specific workers, bounded alternate routes and camera switch. These are acceptance refinements, not new phases or a reset.
+Phase 4 acceptance follows one playable sequence on the same world: designate, gather, haul, build, eat/drink/rest, produce, then save and resume. Record automated results and physical observations separately. Keep the original [wood-block recipe, lifecycle and regression specification](https://github.com/joparoxxx/VOXHAVEN/blob/7caaf7673b9b27f33362bd924ab664f7ba9e3efd/docs/GAME_MASTER_PLAN.md#4b-01-implementation-specification--first-wooden-building-block-prepared-2026-11-30) as design history.
 
-- [ ] **4R-01 Input and camera:** [IMPLEMENTED BASELINE / CI PASS; device gate open] owner-directed mobile controls: one-finger pan and two-finger rotation/pinch in both modes; Camera ON permits pivot taps and OFF permits work taps. UI captures input first; no pinch, orbit, focus loss or stale touch may create orders. Preserve Center Colony, camera speed and Reset Camera. Test rapid mode changes, rotation/pan, multitouch and app resume on actual Android.
-- [ ] **4R-02 Selection and order ownership:** [PARTIAL / CI PASS baseline] preview two touch corners (desktop drag retained), Select ON/OFF toggle, selected columns, depth 1–8, valid/protected targets and existing cap (64 columns). Unified Mine auto-resolves dig/mine/chop; adding an area during active work must not erase or duplicate existing jobs. Clear preview separately from cancelling submitted orders; cancellation releases only affected reservations. Show explicit blocked/invalid feedback.
-- [ ] **4R-03 Excavation access:** [PARTIAL / CI PASS baseline] top-down staging; higher eligible work preferred, already assigned jobs may finish; never mine beneath living workers or standing trees. Target a reachable adjacent stand cell; revalidate before commit. Show inaccessible depth and ramp/stair access suggestions. Floor/layer view follows only after reliable picking/occlusion tests.
-- [ ] **4R-04 Navigation and traffic:** [PARTIAL / CI PASS baseline] preserve existing bounded A* and yield/detour logic. Replan on relevant terrain edit or persistent blockage, not each frame. Stable worker-ID tie-break, short occupancy reservations and retry backoff prevent head-on oscillation. In genuinely impassable corridors yield/backtrack when safe, otherwise release job and retry later. Test crossing paths, head-on corridor, occupied destination, blocked alternate route, terrain edits and chunk boundary; no overlap, teleport or permanently retained reservation.
-- [ ] **4R-05 Jobs and priorities:** [PARTIAL / CI PASS baseline] one occupation and at most one active job per worker. Explicit states pending/reserved/moving/working/completing/blocked/cancelled. Role eligibility, safety and feasibility before scoring; stable tie-break and fair rotating scans. Add low/normal/high designation priorities and inspectable idle reasons without preempting valid active work arbitrarily. Role change/cancel/load releases claims and reconciles carried resources.
-- [ ] **4J-01 Colonist profile and occupations:** [IMPLEMENTED PROTOTYPE / CI PASS; device QA pending] Profiles inspect needs/activity and assign Miner, Timber, Builder or Hauler. Timber keeps the existing `Woodcutter` save ID; Generalist remains legacy compatibility only. Verify job changes, save upgrades and mobile layout.
-- [ ] **4J-02 Miner and Timber autonomy:** [PARTIAL PROTOTYPE / CI PASS] Miner incrementally searches a nearby 9×9 area and ±4 vertical cells for reachable ore; Timber checks bounded nearby chunks for trees. Explicit marked jobs remain supported. Broader exploration, player-controlled work zones, exhausted-resource feedback and Android profiling remain pending.
-- [ ] **4J-03 Builder and Hauler:** [PARTIAL / focused mining CI PASS; previous construction CI PASS] Builder non-ore breaking now takes 0.5 simulated seconds instead of 0.75, costs 1 stamina instead of 4, and clears the idle-search cooldown after successful breaks. Failed searches remain throttled; Miner timing/cost and existing protection rules unchanged. Focused low-stamina two-block regression (at most six 0.25s ticks between nearby completions) PASS on 31e5f7f; actual Android responsiveness NOT RUN. Dirt/Wood construction, material claims and delivery exist; finish house traffic, comprehensive lifecycle and physical QA.
-- [ ] **4R-06 Device/save gate:** [House full CI PASS 9596540; prior APK PASS; device NOT RUN] use verified dd55236 APK for its supported scope; newer APK NOT RUN. Test existing save, New World (Backup), mining cadence, traffic, camera, frame pacing, streaming and save/resume.
+### Phase 5 — extend production, buildings and settlement growth
 
-Exit: existing control, mining, pathfinding, role, save and rendering tests pass; actual Android gestures and performance documented separately. Any missing device evidence remains NOT RUN.
+| ID | Build on | Next implementation and acceptance |
+| --- | --- | --- |
+| 5.1 Crafting workstations | Existing workshop, fueled furnace, mixed FIFO queues, repeat targets, stable tool IDs and the approved [equipment progression](EQUIPMENT_PROGRESSION.md). | Extend the recipe registry when adding a consumer. Test an unavailable ingredient, cancel after pickup and reload during processing. Each completed batch consumes its reserved input and fuel exactly once. |
+| 5.2 Building systems | Phase 3 catalog, room assessment, demolition and transient copying of queued orders with Stone foundation substitution. | Add room variants one at a time. For copy extensions, share footprint, support and material validation with normal build orders. Preview the whole footprint; a failed paste leaves orders, reservations and delivered materials intact. Completed-building copying is a future extension. |
+| 5.3 Economy panel | 4L-01 already provides a live stock breakdown. | Add daily production and consumption counters at the existing commit points. Test a cancelled transfer, a completed recipe and a save spanning midnight. A transfer changes location and contributes zero to production. |
+| 5.4 Colonist progression | Existing names, traits, role XP, equipment and profile. | Add bounded preferences, relationships and local interactions to the existing state. Award XP on completion, cap stored memories and verify reload during a job cannot award it twice. |
+| 5.5 Settlement growth | Existing housing report counts accessible beds and currently available meals/drinks. | Before enabling recruitment, measure sustained food/water supply and the cost of one more worker on Android. Offer a newcomer only after the growth rules are approved. Show the reason when housing or supplies are insufficient and let the player decline. |
 
-#### 4.3–4.4 — inventory, hauling and storage (P0/P1)
-
-Current baseline: logical drops, resource counts and autonomous hauling to one visible stockpile. Single-depot capacity/filter/expansion implemented and CI PASS; physical acceptance and multiple depots remain open.
-
-- [ ] **4L-01 Inventory ledger:** [PARTIAL / earlier baseline CI PASS; stock claims CI PASS] Builder now reserves stock at assignment and releases or consumes its own claim; reserved stock remains included in totals and transient claims rebuild after reload. data-driven item IDs, quantities, available/reserved/in-transit/consumed accounting; transaction boundaries at gather, pickup, delivery and use. No accidental duplication or loss during cancellation, role change, interruption or reload. Show resource totals and unhauled amounts. Physical item presentation may use pooled existing assets; simulation must not depend on mesh.
-- [ ] **4L-02 Stockpile capacity:** [PARTIAL / CI PASS single-depot baseline] 1024 starting units, free +512 expansion via Storage Settings (provisional until construction), all or single-resource filter for new deliveries, existing stock preserved. define slots or unit capacity, accepted resource filters, reachable delivery cells, full-storage feedback and safe overflow policy. First close the single-stockpile acceptance; then allow multiple zones/containers with nearest feasible delivery, filter priority and relocation/removal without deleting inventory.
-- [ ] **4L-03 Hauling scheduler:** [PARTIAL / CI PASS single-depot baseline] Incoming units claimed before pickup; split oversized stacks, preserve accepted in-flight claims across filter changes and release on cancellation. exclusive pickup and delivery reservation, bounded searches, retry if destination becomes full/unreachable, return or drop carried stock on failure. Hauler remains a distinct occupation. Persist enough state to recover transactions safely without duplicating reservations.
-
-Exit: mine/chop → pickup → deliver → inspect; tests for full/filtered storage, two workers racing, cancelled pickup, changed depot, reload mid-haul and resource conservation.
-
-#### 4.5 — construction and blueprints (P1, next gameplay milestone after prerequisites)
-
-- [ ] **4B-01 First blueprint:** [DIRT + WOOD PREVIEW/DELIVERY PROTOTYPE / preview and inspect feedback CI PASS; device and lifecycle verification pending] extend existing BuilderJobs; choose one existing cataloged wood structure (e.g. floor/wall segment); define exact recipe and build time as provisional tuning before implementation. Build tool previews footprint, rotation, support, access and material availability. Designation is not completed geometry.
-- [ ] **4B-02 Construction lifecycle:** [PARTIAL / wood delivery and progress CI PASS; physical QA pending] dirt orders and wood planned → waiting stock → reserved delivery → delivered → builder working → completed are implemented; continue validating edge cases. Preserve existing Builder occupation with one active job; material claim is atomic, hauling deposits to blueprint, consume once on completion. Revalidate support, occupancy and target version; update affected mesh/collision/navigation only.
-- [ ] **4B-03 Cancel/repair/remove:** [PARTIAL / wood delivery and progress CI PASS; physical QA pending] cancellations release wood reservations and return delivered materials, including full-stock cases; extend lifecycle coverage and specify any intentional salvage loss from completed demolition. Block unsafe demolition under workers/trees; no automatic structural collapse yet. Persist blueprint IDs, positions, costs, delivered quantities and progress; restore safely.
-- [ ] **4B-04 House slice:** [62/62 integration and full CI PASS 9596540; device NOT RUN] 4×4 shell, stairs, door and bed pass the original 4,000-step integration and access checks. Rest/health belongs to 4.7; device and advanced room acceptance remain open.
-
-#### 4B-01 implementation specification — first wooden building block (prepared 2026-11-30)
-
-Status: wood terrain, tracked Hauler delivery, Builder placement, bounded access preview and side-supported wood for anchored roofs are implemented as a prototype; access and anchored wood CI PASS; idle build-site clearance CI PASS. Pinned Godot 4.5.1 CI passed on the delivery flow; physical testing and remaining lifecycle cases are pending.
-
-- Goal: one placeable full-cell wood building element, using the existing original `oak_plank_block` appearance from `world/architecture_data.gd` / `architecture_visual_library.gd`. A full voxel has no meaningful rotation; defer slabs/stairs/walls with non-cubic geometry until their collision/navigation rules are ready. No new GLB, third-party assets, or per-block scene nodes.
-- Provisional tuning: 2 stored Wood (existing item 100) per block, 1.5 simulated seconds of Builder work at 1x; retain 64 queued build orders, 8-order scan and existing bounded navigation. Do not change dirt cost (1) or speed (0.75 s). Verify resource bootstrap from normal Timber → Hauler → stockpile.
-- Terrain/persistence: append a new persisted block ID after WATER (10), never change old IDs. Keep wood resource ID 100 distinct from the placed block ID. Audit every block bounds check (world.set_block, save loader, atlas, mesh, mining/drop resource validation, inspection, navigation) before introducing the ID. Reuse existing oak plank pixels in unused terrain-atlas tiles with padding and existing mipmap policy; validate texels, seams, UVs, and atlas lookup keys. Do not use the architecture library's separate mesh for each voxel.
-- Commands: keep existing Place dirt behavior; add a material selection for the current Place tool, show cost and available Wood, tap supported empty cell to queue, show a queued ghost and clear waiting/blocked reason. Tap queued cell again or use Cancel to remove it. No camera/selection gesture changes.
-- Lifecycle: queued → waiting stock → reserve materials once → material delivery to target → Builder work → completed. Extend the current BuilderJobs and ResourceLogistics rather than introducing a parallel job scheduler. Builder/Hauler roles remain distinct. Treat delivery as a tracked transfer of reserved stock, not an extra resource grant. No resource deduction on a mere designation. At completion, consume exactly the recipe, commit terrain once and update existing chunk mesh/collision/navigation. Distinguish delivered quantities from reserved and in-transit amounts to avoid double spending. Persist delivered quantities if implemented; restore queued orders without stale worker/path claims. On cancel or invalid target, release undelivered stock and return delivered stock without silent deletion, including full stockpile cases (preserve recoverable drops or an explicit overflow record). Revalidate support, living worker occupancy, trees and depot footprint at assignment and completion. Do not mine a supporting block underneath a worker or tree.
-- Demolition accounting: define a reclaim mapping for a built wooden block before enabling mining it (initial proposal: return 2 Wood, exactly matching recipe; do not add an unintended second output). Use existing drop registry conservation path; leave terrain unchanged if a drop cannot be registered. No structural-collapse mechanic.
-- Validation: new tests must cover 0/1/2 Wood, two orders competing for one recipe, assignment and cancellation, material delivery and cancellation, role changes, invalid site/support, blocked route, reload before and after delivery, full depot refunds, build→mine conservation, old version-1 saves, new ID/atlas lookup, chunk remesh/collision and existing dirt tests. Physical QA remains separate. Start with deterministic small flat-world fixtures; use existing Godot validation workflow and do not weaken existing P0 tests.
-
-Implementation gate: tracked wood delivery/progress, preview, anchored roof and build-site clearance passed prior pinned CI. House shell and bounded two-order deliveries PASS on b675fd4; door/bed integrated variant FAIL on 31e5f7f. Current priority is the passage regression, not additional gameplay.
-
-Exit: starting colony gathers materials and constructs one structure through real jobs; insufficient materials, occupied tile, cancellation at every stage, reload mid-build and route invalidation pass; visual asset availability is not completion.
-
-#### 4.6 — equipment and tools (P1)
-
-- [ ] **4T-01 Tool/equipment registry:** [automated baseline PASS 33cbb94; physical QA open] primary tools, compatibility, timing, Profile, v1 saves, existing visuals and hardness/Inspect verified; grip and device QA pending.
-- [ ] **4T-02 Progression:** pickaxe, axe and basic building tool; introduce improved tools only when production chain exists. Durability and repair are optional later tuning; if introduced, provide repair/replacement before tools can permanently block jobs. Store stable item/equipment IDs and test missing tool, tool replacement, invalid old-save IDs and reservation cleanup.
-
-Exit: correct tool enables work, wrong/missing tool gives actionable reason, upgraded tool effect is measurable, save round trip succeeds.
-
-#### 4.7 — food, farming, drinking and needs (P1)
-
-- [ ] **4N-01 Recovery first:** [automated baseline PASS 945f9bd] starter food/water, depot recovery, warnings, nonlethal grace and migration. Renewable water, balance and device acceptance remain pending.
-- [ ] **4N-02 Farm zone:** [automated baseline PASS c3527c2] Farmer, reusable seed plots, growth, harvesting, hauling and persistence. Crop models, seed production/irrigation and device QA pending.
-- [ ] **4N-03 Water loop:** [automated baseline PASS ccfb828] dry shoreline, capacity/filter, ordinary cargo, target 18, source invalidation, persistence and consumption. Container visuals/device QA open.
-- [ ] **4N-04 Rest and health:** [automated baseline PASS 2ced81a] bed/ground recovery, bounded health, work interruption/resume and optional needs save. Medical supplies, sleep visuals and device QA open.
-- [ ] **4N-05 Balance:** [automated baseline PASS d747fd0] 600s three-worker +120s two-worker fixture delivered 12 food/23 water, consumed 3/6, stored 10/18; peak needs 54.99/55.215, no warning. Procedural and device balance remain open. No lethal starvation.
-
-Exit: gathering/farming and water supply sustain a small colony; need interrupts return work safely; storage/consumption ledger reconciles; warning and recovery tests pass.
-
-#### 4.8 — time, day/night and scheduling (P1)
-
-- [ ] **4D-01 World clock:** [automated baseline PASS c849675] 600s/day, 0.25s tick, 08:00 default, optional v1 clock, bounded catch-up, pause/speed and single-light transitions. Physical QA open.
-- [ ] **4D-02 Work/rest scheduling:** [automated baseline PASS 484c5d1] 06:00–21:00 work preference, 21:00–06:00 rest, atomic jobs finish, low-stock override, live timetable. Individual shifts/sleep visuals open.
-- [ ] **4D-03 HUD:** [PARTIAL clock/schedule CI PASS 484c5d1; alerts pending combined CI] compact alert count and actionable page. Physical readability and persistent event history open.
-
-#### 4.9 — wildlife and animals (P1/P2)
-
-- [ ] **4W-01 Passive wildlife:** [automated baseline PASS 9a12ed0] original primitive meadow hare, bounded spawn/flee/despawn. Existing model license unverified; visual/device QA open.
-- [ ] **4W-02 Animal interaction:** [observation automated baseline PASS 2cf8b84] Inspect visible hare; live activity/position list. Husbandry and gathering design-gated; device QA open.
-
-Exit: stable spawn/save behavior, navigation separation from workers, bounded AI cost, no duplication across streaming.
-
-### Phase 5 — production, construction expansion and living colonists (P2)
-
-Dependencies: complete Phase 4 core loop and relevant validation gates.
-
-- [ ] **5.1 Crafting workstations:** [wood/stone/copper processing and construction consumers automated PASS f82b39a] bounded queue/repeat, input delivery, output hauling, persistence, Planks and Dressed Stone consumers; Copper Pickaxe/Axe/Mallet consumer source pending batched CI. Furnace/fuel, lifecycle and device QA open.
-  - Owner-directed equipment track: [Equipment progression](EQUIPMENT_PROGRESSION.md). Wood → Stone → Copper → Iron → Diamond → final alloy; Gold optional fastest/low-durability branch. Upgrade models delegated externally by owner; implement gameplay with existing placeholders and stable integration IDs. Resource sources, durability, migration and batched verification gates apply.
-- [ ] **5.2 Building systems:** construction categories, roofs/doors/windows/stairs, furniture, rooms, storage buildings, repair and safe demolition; multi-level floor view, copy blueprint and material substitution only after support and transactions are stable. No unsupported structural physics by default.
-- [ ] **5.3 Economy panel:** production/consumption per simulated day, available/reserved/in-transit totals, bottleneck alerts and storage filters. No external currency or monetization needed; player can trace source to consumer.
-- [ ] **5.4 Colonist progression:** names, traits, preferences, skill XP based on completed work, role-specific levels with capped modifiers. Relationships and short local-template interactions at bounded intervals; happiness signals rather than expensive continuous social simulation. Persist relevant memories with explicit caps.
-- [ ] **5.5 Settlement growth:** propose housing/food/water capacity check and newcomer choice; recruit only with sufficient support or player consent. Start with measured small population and increase cap only after Android profiling. Avoid forced population growth and irreversible expulsion.
-
-Exit: complete gather → craft → build → consume cycle and a sustainable expanding settlement; deterministic economy and persistence tests.
+Accept an expansion with a complete gather → craft → build → consume cycle, conservation through reload, and the relevant device evidence. Keep established equipment IDs and existing saves compatible.
 
 ### Phase 6 — environment and water management (P2)
 
-Dependencies: water collection, farm and time loops working.
+Start with one seeded weather transition driven by the existing world clock. Reuse the atmosphere renderer for presentation. Introduce a farm or collection modifier only after its simulation rule passes a deterministic replay test. Extend to seasons, then bounded irrigation; retain static water in legacy worlds.
 
 - [ ] **6.1 Weather:** clear/cloudy/rain as original low-cost visual and logical states; local deterministic schedule, transitions, optional effects on crops and collection. No expensive full-world particles or lighting rebuilds.
 - [ ] **6.2 Seasons:** season length and forecast shown in HUD; crop growth and water availability modifiers, clear preparation windows and storage remedies. Verify a full deterministic seasonal cycle, speed/pause and reload.
@@ -441,7 +376,7 @@ Exit: weather/season changes are understandable, farming responds predictably, w
 
 ### Phase 7 — dynamic events and optional survival pressure (P2/P3)
 
-Dependencies: construction, recoverable needs, day/night, stable saves and relevant environment systems. Event director is original, local and deterministic; never call cloud services.
+Start with one reversible event that exercises forecast, response and cooldown. Test save/reload before and after resolution. Connect later events only to working construction, needs, clock and environment systems. Event director is original, local and deterministic; never call cloud services.
 
 - [ ] **7.1 Event framework:** data definitions contain stable ID, category, prerequisites, weight, severity, warning duration, cooldown, active duration, effects, resolution and recovery. Seeded RNG state persists; evaluate at bounded simulation intervals, not each frame. States eligible → forecast → offered/active → resolved → cooldown; no duplicate rewards/effects on load.
 - [ ] **7.2 Positive/neutral events:** newcomer request, traveling visitor (trade unlocked in Phase 8), abundant harvest, resource discovery, animal migration, festival. Gate by systems available; player may accept/decline where relevant, no unusable rewards.
@@ -466,6 +401,8 @@ Additive expansion only. Preserve existing procedural voxel world, save identity
 
 ### Phase 8 — exploration, trading, research and long-term progression (P3)
 
+Start with one reachable expedition and its return ledger. Use the same reservations for the first barter transaction. Add a research unlock only when its consumer is playable and its inputs are obtainable on an ordinary seed. Test reload between commitment and reward before extending the catalog.
+
 - [ ] **8.1 Exploration:** local discovery map, points of interest, reachable ruins/caves and resource surveys; distinguish known from unexplored; keep expedition simulation bounded. Return path and reward ledger; no automatic new GLBs.
 - [ ] **8.2 Trading:** visiting merchant and local trade ledger; explicit offer, stock reservation, accept/cancel and atomic exchange. Prevent duplicate trade on reload and trading reserved resources. First bartering, optional currency later.
 - [ ] **8.3 Research:** small dependency-based technology tree with meaningful unlocks (better tools, production, storage, irrigation); reachable bootstrap, clear costs and prerequisites; no pay-to-progress. Stable unlock IDs and old-save defaults.
@@ -484,9 +421,9 @@ Keep current toolbar and Frontier UI; reuse assets. Future categories are logica
 | Select (existing) | Toggle ON/OFF; two touch corners or desktop drag, preview bounds/depth, add/remove selection pending, clear preview independent of queue | 4R |
 | Priority / order inspector | Low/normal/high, pending/assigned/blocked states, cancel selected order only | 4R |
 | Camera (existing) | One finger pan; two fingers rotate/pinch; ON pivot taps, OFF work taps; center, reset, persisted speed; camera gestures never issue orders | 4R |
-| Profile (existing) | Browse colonists, needs/activity, four selectable jobs; detailed idle reasons, carried resources and skills pending | 4R–5.4 |
-| Stockpile / Zone | Placement, capacity/filter, allowed resources; later farm, restricted zones | 4L, 4.7 |
-| Place / Build | Existing queued dirt placement/cancel; pending category, costs, ghost, rotation, building blueprints, demolish/repair/copy | 4.5, 5.2 |
+| Profile (existing) | Browse colonists, needs/activity, role assignment, needs, shifts and skill progress; verify device readability | 4R–5.4 |
+| Stockpile / Zone | Main and satellite placement, capacity, filters, transfers and farm zones; verify access and reservations | 4L, 4.7 |
+| Place / Build | Catalog, previews, costs, queued blueprints, cancellation, demolition and queued-order copy; confirm footprint and refunds | 4.5, 5.2 |
 | Inspect / overlays | Block info, accessible path, blocked targets, job/resource overlay; floor/layer view | 4R, 4.5 |
 | Time / alerts | Pause/speed, day/time, forecast, actionable notices, event log | 4.8, 7 |
 | Colony / economy | Inventory, production, needs, professions and settlement statistics | 4L–5 |
@@ -506,17 +443,14 @@ Interaction rule: one active world tool at a time; explicit preview versus commi
 
 ### Optional online AI track — configuration only
 
-See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing credits or keys; gateway/provider routing and local fallback are documented only. The offline-only runtime policy in AGENTS.md remains in force until explicitly amended. No API credentials, gateway deployment, cloud command interpreter or connectivity tests are verified. Pending approval/dependencies: secure rotated server-side secrets, authentication, global cost limits, allowlisted commands and offline fallback. Nearby ore/tree discovery and Builder dirt jobs are local simulation, not an LLM integration; target-stock orders and full house blueprints remain pending.
+See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing credits or keys; gateway/provider routing and local fallback are documented only. The offline-only runtime policy in AGENTS.md remains in force until explicitly amended. No API credentials, gateway deployment, cloud command interpreter or connectivity tests are verified. Pending approval/dependencies: secure rotated server-side secrets, authentication, global cost limits, allowlisted commands and offline fallback. Phase 9 can later expose supported local jobs through its action registry. The existing house blueprint and production repeat targets provide concrete integration fixtures.
 
 ### Immediate execution queue and handoff
 
-1. Validate contextual HUD at 092103e0 in the next authorized major batch: preview cancellation must preserve orders; explicit queued-order cancellation must require confirmation; live placement capacity must reject overflow. Retain documented 62-component house PASS 9596540 and verify physical Android gestures, traffic and FPS when requested.
-2. Preserve verified 4.3/4.4 single-depot capacity, filter, incoming and stock claims; full ledger UI and multiple stockpiles remain future acceptance work.
-3. After full house CI passes, finish remaining 4B-01/02/03/04 lifecycle and device acceptance. Preserve working delivery, preview and shell systems; do not restart them from scratch.
-4. Preserve documented 4.6–4.9 automated baselines; finish outstanding acceptance gates and continue Phase 5.1 equipment prerequisites, Iron, optional Gold, Diamond and Havensteel in approved order.
-5. Advance Phase 5–8 one complete vertical slice at a time after dependency gates. Major optional mechanics remain gated by owner approval. Record each completed ID, commit, test evidence, remaining blocker and exact next task in AGENT_STATE; do not estimate completion percentages from unchecked items.
-
-Status at reconciliation: documentation only; delivered baselines and verified CI are identified in the current implementation matrix; unchecked items retain outstanding acceptance work. No new game code, assets, GLBs, APK, save migration, branch merge or release is implied by this roadmap.
+1. **Terrain reliability (4R/4B).** Add a regression that edits a block and immediately pans across a chunk boundary. Assert that both the edited cell and its affected neighbor agree with the visible mesh and collision after the worker finishes. Run the terrain group.
+2. **Ledger and shifts (4L/4D).** Use the economy group for the new ledger and shift regressions. Check conservation during transit and reload, and verify older saves retain their work preference. Record commit and scope in the checkpoint.
+3. **Physical acceptance (4R-06).** On an authorized ARM64 build, exercise mining, placement, a blocked route, low-stamina recovery, background/resume and an older save. Record device, seed, frame-time distribution and memory. Keep unmeasured cases open.
+4. **Dependent expansion.** Take the next eligible Phase 5 consumer, then the Phase 6–8 slices with their stated dependencies. Optional night survival starts with the peaceful migration and recovery rules in RTS-01–07. Phase 9 follows the gameplay and device gates.
 
 ## Phase 9 — Haven Intelligence: Natural Language Colony Control (owner-requested, deferred)
 
@@ -527,6 +461,8 @@ Added 2026-12-03 at the owner's request. This is the final roadmap milestone, af
 Provide a touch-friendly Haven Intelligence chat panel accepting Tagalog, English and Taglish. The player can issue single or multi-step objectives, ask about actual colony state, refer to selected terrain/colonists, clarify follow-up commands, monitor real progress, pause/cancel and revise objectives. Examples: "Mag-ipon ng 100 wood", "Maghanap ng copper", "Gumawa ng bahay dito", "Pagpahingahin ang mga pagod", "Unahin ang pagkain", and "Bakit walang ginagawa si Juan?". Only supported, implemented capabilities may be offered; never claim an objective has completed without simulation evidence.
 
 ### Delivery sequence and acceptance
+
+The first end-to-end example is a local “Mag-ipon ng 100 wood” objective. Reuse the stock ledger and work-order API, show outstanding demand, then cancel or reload mid-haul and verify the same reservations and progress. Apply the same checks to any later optional interpreter.
 
 | ID | Planned slice | Acceptance gate |
 |---|---|---|

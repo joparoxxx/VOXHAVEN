@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 4–9 roadmap reconciliation
+
+- The [Phase 4 acceptance table](GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) maps the live terrain, stockpile, construction, survival and scheduling systems to their remaining work. Phase 5 reuses the Phase 2 production and Phase 3 settlement systems. Phase 7.6 retains the optional persistent RTS direction. Phase 9 stays deferred.
+- Local Godot 4.5.1 gameplay at `7caaf76`: terrain 12/12 and economy 11/11 passed. No full CI dispatch, APK export or physical-device run for this documentation change.
+- Next terrain regression: edit a loaded chunk and cross a chunk boundary before the queued rebuild starts. Check that the edited mesh and collision update. See the [execution queue](GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
+
 ## 2026-12-04 — Phase 4 and persistent survival RTS direction
 
 - Full Godot 47304089180 PASS e36322d; three settlement_test sections PASS. Integrated automated Phase 3 accepted, physical and expanded variants open.

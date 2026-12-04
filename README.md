@@ -1,16 +1,6 @@
 # Voxhaven
 
-Phase 4 continuation: Phase 3 integrated Godot 47304089180 PASS. Live inventory ledger and optional individual shifts implemented; focused economy validation pending. Future additive persistent RTS with optional night-only zombies, no stages or map reset; no combat runtime changes.
-
-Phase 3 remaining slice: derived furnished rooms and housing readiness, queued blueprint copy with Stone foundation option, and construction-cap save/cancel stress regressions. Demolition terrain 47267017398 PASS. Full integrated validation pending; Android physical and recruitment acceptance separate.
-
-Current Phase 3.4: construction catalog validated (terrain 47262659094, 11/11); furniture demolition now revalidates full footprint, protection and reach, with exact salvage and full-drop recovery regression pending. Device QA separate.
-
-Current Phase 3.3: construction catalog shortcuts and read-only queue inspection; Phase 3.2 terrain CI 11/11 PASS (47232473322). New focused validation pending; physical device QA separate.
-
-## Current milestone — Phase 3 construction
-
-Phase 2 focused economy validation passed 10/10 (run 47102162406). Phase 3 reconciles existing construction, room and settlement milestones; see [master plan](docs/GAME_MASTER_PLAN.md). Initial lifecycle slice reconciles replaced furniture footprints and typed material refunds, preserves temporarily unsupported orders, and guards overlapping restored blueprints. Full validation pending; device acceptance remains separate.
+**Active milestone — Phase 4 colony acceptance.** Phase 3 construction passed integrated Godot validation on `e36322d`. Current work covers terrain edits, the material ledger, work shifts and physical Android acceptance. See the [Phase 4–9 roadmap](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) and [next tasks](docs/GAME_MASTER_PLAN.md#immediate-execution-queue-and-handoff).
 
 **Build a world. Grow a civilization.**
 
@@ -170,7 +160,7 @@ The redesigned Frontier HUD separates the summary from contextual work controls.
 - Continue from the actual branch HEAD and [agent checkpoint](docs/AGENT_STATE.md), not from an old chat report or a fixed commit SHA.
 - The roadmap and approved design are in [docs/GAME_MASTER_PLAN.md](docs/GAME_MASTER_PLAN.md); separate asset refinement progress is in [docs/BLOCK_LIBRARY.md](docs/BLOCK_LIBRARY.md).
 
-## Current playable prototype (implementation status)
+## Prototype snapshot from December 1, 2026
 
 | Area | Implemented in source | Limitations / validation |
 | --- | --- | --- |
@@ -185,30 +175,9 @@ The redesigned Frontier HUD separates the summary from contextual work controls.
 
 These entries describe **prototype functionality**, supported by passing automated checks. CI validation does not substitute for Android device gameplay, touch controls, screenshots or performance testing.
 
-## Roadmap — current Phase 4 focus
+## Development roadmap
 
-Audit: 2026-12-01; last full CI PASS `f82b39a`; Wood/Stone/Copper equipment and wear source pending batched CI.
-
-| Phase | Milestone | Status / remaining acceptance |
-| --- | --- | --- |
-| 4.0 | Cube World terrain, characters and asset integration | Implemented / Godot CI PASS; device art and performance QA open |
-| 4.1 | Block selection and mining designations | Implemented baseline / selection concurrency, cancellation, depth and controls CI PASS; add/remove selection and Android gestures open |
-| 4.2 | Autonomous mining and woodcutting | Implemented baseline / bounded nearby ore/tree discovery and CI PASS; long-range targets and device QA open |
-| 4.3 | Resource drops and inventory | Partial / stock claims and conservation CI PASS; full ledger/UI pending |
-| 4.4 | Hauling and storage | Partial / single-depot capacity, filter, incoming reservations and split pickup CI PASS; multiple depots pending |
-| 4.5 | Construction and blueprints | 62-component house and full CI PASS on 9596540; device and remaining lifecycle QA open |
-| 4.6 | Colonist equipment and tools | Gameplay, visual and hardness CI PASS 33cbb94; advanced progression and device QA pending |
-| 4.7 | Survival, food, farming and drinking | Automated baseline and balance CI PASS d747fd0; medical care, procedural and device QA open |
-| 4.8 | Day/night cycle | Clock/schedule CI PASS 484c5d1; alerts pending combined CI; device QA open |
-| 4.9 | Animals and wildlife | Wildlife and observation automated baseline PASS 2cf8b84; device QA open |
-
-**Current position:** 5.1 Wood/Stone/Copper equipment, persistent wear and repair source implemented; CI deferred.
-
-**Validation gates:** Audit 2026-12-01: [Godot validation 46582274020](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46582274020) PASS on `9596540`, including 62/62 house components within 4,000 steps, entrance/roof access, furniture delivery and all later colony and rendering regressions. Latest Android APK remains [run 46551120058](https://github.com/joparoxxx/VOXHAVEN/actions/runs/46551120058) on `dd55236`; newest runtime APK and physical Android QA NOT RUN. Clock CI PASS c849675; schedule source pending validation.
-
-**Next actions:** [Equipment progression](docs/EQUIPMENT_PROGRESSION.md): tier prerequisites and Iron ore/recipe, optional Gold, Diamond and final alloy; batch major validation. Models delegated externally. Furnace/fuel and physical QA remain open.
-
-After this vertical slice, continue with crafting, relationships, exploration and technology progression in the approved order. The [expanded roadmap status matrix](docs/GAME_MASTER_PLAN.md#current-implementation-and-acceptance-matrix-audit-2026-11-30) records delivered baselines, partial acceptance and pending functions/tools/events. See the [master game plan](docs/GAME_MASTER_PLAN.md), [agent checkpoint](docs/AGENT_STATE.md) and [block library](docs/BLOCK_LIBRARY.md) for separate gameplay, validation and visual milestones. Use the [gameplay-design skill](.agents/skills/gameplay-design/SKILL.md) for gameplay rules and controls.
+Follow the [Phase 4 acceptance table](docs/GAME_MASTER_PLAN.md#phase-4--finish-the-existing-colony-loop-on-android) for implemented baselines, remaining work and tests. Phases 5–8 extend the existing settlement. Optional night survival shares the existing world and save. Phase 9 natural-language control remains deferred until the gameplay and device gates are met.
 
 Optional owner-funded online AI configuration is documented in [AI_GATEWAY_SETUP.md](docs/AI_GATEWAY_SETUP.md); no gateway or provider integration is implemented and the offline runtime policy remains unchanged.
 
