@@ -59,7 +59,10 @@ func _run() -> void:
 	var options := Style.preset(2)
 	var low := Style.preset(0)
 	check(not low["sky"] and not low["clouds"],"low skips sky shader")
-	check(Style.normalized({"weather":99})["weather"] == 3,"weather setting clamped")
+	check(Style.normalized({"weather":99})["weather"] == 4,"weather upper bound includes automatic climate mode")
+	check(Style.normalized({"weather":-1})["weather"] == 0,"weather lower bound clamps to clear")
+	for mode in range(5):
+		check(Style.normalized({"weather":mode})["weather"] == mode,"valid weather mode %d retained" % mode)
 	sky.apply(env,12.0,1.0,low,true)
 	check(env.background_mode == Environment.BG_COLOR,"low uses solid background")
 	Style.lighting(env,sun,12.0,1.0,options)
