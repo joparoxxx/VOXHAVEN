@@ -16,7 +16,7 @@ const SECTIONS := [
 const PAGES := {
 	"Overview": [
 		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
-		["Center settlement","Return the camera to the colony.","house","center"],
+		["Center settlement","Return the camera to the colony.","house","center"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],
@@ -119,7 +119,7 @@ const PAGES := {
 		["Decline opportunity","Decline without resource loss; starts cooldown.","close","event_decline"],
 		["Acknowledge notice","Hide the event notification; history remains.","checklist","event_ack"],
 		["Calm / Normal events","Calm: opportunities only. Normal adds reversible environmental challenges. Combat remains disabled.","settings","event_mode"],
-		["Pause to prepare","Stop simulation time while reviewing forecasts.","pause","pause"],
+		["Pause to prepare","Stop simulation time while reviewing forecasts.","pause","pause"]],
 	"Game & settings": [
 		["Return to world","Close management and resume interaction.","back","close"],
 		["Save world","Manual local save.","save","save"],
@@ -269,6 +269,7 @@ func _add_card(row: Array) -> void:
 	panel.add_theme_stylebox_override("panel",Frontier.skin("panel_inset"))
 	cards.add_child(panel)
 	var box := VBoxContainer.new()
+	box.name = "CardBody"
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel.add_child(box)
 	var action := Button.new()
