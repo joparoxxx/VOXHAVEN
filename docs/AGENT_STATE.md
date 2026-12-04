@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 3.2 scaffold access lifecycle
+
+- Independently verified [Full Godot 47111936354](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47111936354) PASS on 5841a71; all job steps succeeded. Phase 3.1 automated gate cleared, Android physical acceptance open.
+- Existing scaffold abandonment suppression was transient and could regenerate cancelled access on reload. Persist bounded optional scaffold_suppressed coordinates in existing build save; only valid existing targets restored, including abandonment saved before housekeeping. Cancel/reissue of the original order clears its suppression. If placed temporary Dirt is replaced, cancel any owned automatic cleanup designation before erasing ownership so it cannot mine the replacement.
+- Added deterministic before/after-housekeeping JSON roundtrip, explicit reissue and replaced cleanup fixtures to scaffold_test (already registered in terrain/all/full). Focused terrain CI selected; result pending. No full Godot or APK initiated in this batch. Next verify terrain, then 3.3 categories/blueprint inspector.
+
 ## 2026-12-03 — Phase 3 construction roadmap and lifecycle slice
 
 - Owner authorized Phase 3 and full Godot validation. Phase 2 economy 47102162406 PASS 10/10; requested Android QA APK 47105020474 on 2baf971 PASS (physical testing remains open).

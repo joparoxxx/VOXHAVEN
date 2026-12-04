@@ -12,9 +12,13 @@ class FlatWorld extends "res://world/voxel_world.gd":
 func _initialize() -> void:
 	var access_ok := _access_and_cleanup()
 	var persistence_ok := _saved_positions()
+	var cancel_ok := _cancelled_access_save()
+	var replace_ok := _replaced_cleanup()
 	print("Temporary access lifecycle: ","PASS" if access_ok else "FAIL")
 	print("Safe restored worker positions: ","PASS" if persistence_ok else "FAIL")
-	quit(0 if access_ok and persistence_ok else 1)
+	print("Cancelled access persists through reload: ","PASS" if cancel_ok else "FAIL")
+	print("Replacement blocks protected from old scaffold cleanup: ","PASS" if replace_ok else "FAIL")
+	quit(0 if access_ok and persistence_ok and cancel_ok and replace_ok else 1)
 
 func _fixture() -> Colony:
 	var world := FlatWorld.new()
@@ -101,3 +105,42 @@ func _saved_positions() -> bool:
 		if occupied.has(c.position) or not Nav.standable(old.terrain,c.position) or c.position == positions[0]: return false
 		occupied[c.position] = true
 	return old.restore_worker_positions({"1":{"zone":[0,0,0]}}) == 0
+
+func _cancelled_access_save() -> bool:
+	var colony := _fixture()
+	var jobs = colony.builder
+	var target := Vector3i(0,55,0)
+	colony.logistics.inventory[World.Block.DIRT] = 7
+	if not jobs.designate(target,World.Block.DIRT) or not jobs.try_scaffold(colony.colonists[0]): return false
+	var cells: Array = jobs.scaffold_cells.keys()
+	if not jobs.cancel(cells[0]): return false
+	# Save immediately, before the one-second housekeeping tick.
+	var before := _fixture()
+	before.logistics.inventory[World.Block.DIRT] = 7
+	before.builder.restore(JSON.parse_string(JSON.stringify(jobs.snapshot())))
+	before.builder.tick_scaffold()
+	if not before.builder.orders.has(target) or not before.builder.scaffold_cells.is_empty() or before.builder.try_scaffold(before.colonists[0]): return false
+	jobs.tick_scaffold()
+	# Save again after all temporary orders have disappeared.
+	var after := _fixture()
+	after.logistics.inventory[World.Block.DIRT] = 7
+	after.builder.restore(JSON.parse_string(JSON.stringify(jobs.snapshot())))
+	if not after.builder.orders.has(target) or not after.builder.scaffold_suppressed.has(target) or after.builder.try_scaffold(after.colonists[0]): return false
+	# Cancelling and explicitly reissuing the original target permits a
+	# new access plan without requiring an intervening simulation tick.
+	if not after.builder.cancel(target) or not after.builder.designate(target,World.Block.DIRT): return false
+	return after.builder.try_scaffold(after.colonists[0]) and after.builder.scaffold_cells.size() == 6
+
+func _replaced_cleanup() -> bool:
+	var colony := _fixture()
+	var jobs = colony.builder
+	var p := Vector3i(1,50,2)
+	jobs.scaffold_target = Vector3i(0,55,0)
+	jobs.scaffold_entry = Vector3i(1,50,3)
+	jobs.scaffold_cells[p] = true
+	colony.terrain.set_block(p,World.Block.DIRT)
+	colony.mining.scaffold_cleanup[p] = true
+	colony.mining.designations[p] = 0
+	colony.terrain.set_block(p,World.Block.STONE)
+	jobs.tick_scaffold()
+	return not colony.mining.designations.has(p) and not colony.mining.scaffold_cleanup.has(p) and jobs.scaffold_cells.is_empty() and colony.terrain.block_at(p) == World.Block.STONE

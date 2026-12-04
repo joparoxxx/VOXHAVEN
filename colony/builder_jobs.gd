@@ -457,6 +457,7 @@ func _remove_order(p: Vector3i) -> void:
 	area_groups.erase(p)
 	paused_orders.erase(p)
 	priority_orders.erase(p)
+	scaffold_suppressed.erase(p)
 	orders.erase(p)
 	for worker_id in escape_requests.keys():
 		if escape_requests[worker_id] == p: escape_requests.erase(worker_id)
@@ -711,6 +712,9 @@ func tick_scaffold() -> void:
 	for p in scaffold_cells.keys():
 		if bool(scaffold_cells[p]):
 			if terrain.block_at(p) != World.Block.DIRT:
+				# A queued automatic cleanup must never turn into an ordinary
+				# mining order against a replacement block.
+				if mining.scaffold_cleanup.has(p): mining.cancel(p)
 				scaffold_cells.erase(p)
 				mining.scaffold_cleanup.erase(p)
 				if not scaffold_finished(): scaffold_abandoned = true
@@ -813,7 +817,15 @@ func snapshot() -> Dictionary:
 	var controls: Array = []
 	for p in orders:
 		if paused_orders.has(p) or priority_orders.has(p): controls.append([p.x,p.y,p.z,paused_orders.has(p),priority_orders.has(p)])
-	return {"orders":rows,"prerequisites":gates,"area_groups":groups,"controls":controls,"scaffold":scaffold_snapshot()}
+	var suppressed: Array = []
+	for p in scaffold_suppressed:
+		if orders.has(p): suppressed.append([p.x,p.y,p.z])
+	# Abandonment can be saved before the next cleanup tick.
+	if scaffold_abandoned and scaffold_target != null and orders.has(scaffold_target):
+		var target: Vector3i = scaffold_target
+		var row := [target.x,target.y,target.z]
+		if not suppressed.has(row): suppressed.append(row)
+	return {"orders":rows,"prerequisites":gates,"area_groups":groups,"controls":controls,"scaffold":scaffold_snapshot(),"scaffold_suppressed":suppressed}
 
 func restore(data: Dictionary) -> void:
 	reset(false)
@@ -905,3 +917,9 @@ func restore(data: Dictionary) -> void:
 			if row[4]: priority_orders[p] = true
 
 	restore_scaffold(data.get("scaffold",{}))
+	var suppressed = data.get("scaffold_suppressed",[])
+	if suppressed is Array:
+		for i in mini(suppressed.size(),MAX_ORDERS):
+			var target = _saved_cell(suppressed[i])
+			if target != null and orders.has(target):
+				scaffold_suppressed[target] = true
