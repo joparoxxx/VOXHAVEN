@@ -34,15 +34,17 @@ func _run() -> void:
 		for row in Management.PAGES[menu.section_name()]:
 			if not str(row[3]).is_empty(): expected.append(row[0])
 		var shown := []
-		for page in menu.page_count():
-			check(menu.cards.get_child_count() <= Management.PAGE_SIZE,"bounded action page")
-			for button in menu.cards.get_children():
-				if button is Button: shown.append(button.text)
-			if page+1 < menu.page_count(): menu._page(1)
-		check(shown == expected,"all active actions visible exactly once")
-		check(menu.next_page.disabled,"last page cannot overflow")
-		menu._page(-100)
-		check(menu.previous_page.disabled,"first page cannot underflow")
+		for card in menu.cards.get_children():
+			if not card.has_meta("command") or str(card.get_meta("command")).is_empty(): continue
+			shown.append(str(card.get_meta("action_title")))
+			var button := card.get_node("VBoxContainer/Action") as Button
+			check(button.custom_minimum_size.y >= 56,"large action target")
+			check(button.mouse_filter == Control.MOUSE_FILTER_PASS,"action permits scrolling")
+		expected.sort()
+		shown.sort()
+		check(shown == expected,"all active actions visible in one scroll list")
+		check(menu.cards.get_parent() == menu.action_scroll,"no pagination")
+	check(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand","expand aspect")
 	menu.show_section(9)
 	menu.popup_centered(Vector2i(700,440))
 	await process_frame
