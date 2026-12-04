@@ -51,6 +51,15 @@ func _run() -> void:
 	await process_frame
 	check(menu.size.y <= root.size.y,"management fits landscape window")
 	_capture("ui_management_actions")
+	for dimensions in [Vector2i(1280,720),Vector2i(2400,1080),Vector2i(1600,720)]:
+		root.size = dimensions
+		await process_frame
+		await process_frame
+		check(menu.size.y <= root.size.y and menu.size.x <= root.size.x,"management fits %s" % str(dimensions))
+		check(menu.action_scroll.get_v_scroll_bar().max_value > menu.action_scroll.get_v_scroll_bar().page,"production list scrolls %s" % str(dimensions))
+		_capture("ui_management_%dx%d" % [dimensions.x,dimensions.y])
+	root.size = Vector2i(960,540)
+	await process_frame
 	menu.tabs.current_tab = 1
 	menu.set_live_summary("Workshop  |  2 queued batches\nFurnace  |  Waiting for fuel")
 	await process_frame
