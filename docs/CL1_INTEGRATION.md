@@ -13,3 +13,9 @@ The offline authoring pass reimported all 11 models using trimesh, verified all 
 ## Primary tool presentation — 2026-12-01
 
 Equipment follows stable primary-tool state. Existing CL1 pickaxe/axe variants are reused, baked tools hide for empty hands, and cargo takes priority for Haulers. When an explicit axe/pickaxe differs from a dedicated role, the existing male/female variant is selected by worker ID; appearance may change for that mismatch. Builder automatic/explicit mallet uses the existing KayKit RPG Tools Bits mallet (catalog path `assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/mallet.gltf`, pack credited CC0 in assets/CREDITS.md and original licenses retained). The mallet is attached to socket_hand_r at provisional scale 0.45, instantiated at most once per active model and hidden when unequipped. No new GLB, texture or catalog entry. Imported dimensions from source POSITION bounds are approximately 0.64 × 0.98 × 0.43 units before scale. Exact grip orientation, visual preview and device QA NOT RUN; Godot integration and full CI PASS on 038bb31 (run 46584845765). CL1 license selection remains pending owner review. Existing legacy fallback does not attach tools.
+
+## Colonist workwear and faces
+
+![Miner, Woodcutter, Hauler and two general colonist body styles rendered in Godot](images/colonist-lineup.png)
+
+The animated head carries the ears, nose and stepped fringe or cap band. The torso carries the folded neckerchief, pocket and buckle. Each of the five body styles shares its two detail meshes across workers and equipment variants. The existing GLBs supply the underlying bodies, sockets and animation clips.

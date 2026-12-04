@@ -8,6 +8,7 @@ const MODELS = [
 ]
 const State = preload("res://colony/colonist_state.gd")
 const CL1 = preload("res://colony/cl1_visual_library.gd")
+const CL1_COSTUME = preload("res://colony/colonist_costume.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const MALLET_SCENE = preload("res://assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/mallet.gltf")
 # Existing mallet is about 0.98 units tall; fit it to a CL1 hand.
@@ -69,6 +70,7 @@ func _ensure_model(state: State) -> void:
 	for player in model.find_children("*", "AnimationPlayer", true, false):
 		animation_players.append(player as AnimationPlayer)
 	if using_cl1:
+		CL1_COSTUME.fit(model, wanted)
 		equipment = model.find_child("equipment", true, false) as Node3D
 
 func _update_equipment(state: State) -> void:

@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — CL1 colonist presentation
+
+The five CL1 body styles share joint-mounted face and workwear details across all 11 model variants. Godot 4.5.1 Compatibility passed CL1 view integration, legacy colonist imports, the local visual-only suite and frozen-world startup. See the [rendered lineup](images/colonist-lineup.png). Physical Android frame time and owner art review remain open.
+
 ## 2026-12-04 — Phase 6 climate, irrigation and terrain queue
 
 - Phase 5 full 47313022394 PASS; physical acceptance remains open.

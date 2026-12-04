@@ -56,6 +56,7 @@ func run_tests() -> void:
 		root.add_child(view)
 		view.setup(c)
 		check(view.using_cl1, role + ": no legacy fallback")
+		check(view.model.find_child("Workwear",true,false) != null,role + ": dressed in runtime view")
 		check(view.model.scale.is_equal_approx(Vector3.ONE), role + ": scale")
 		var active_id := view.active_model_id
 		c.position = Vector3i(1,0,0)
@@ -77,6 +78,18 @@ func run_tests() -> void:
 				view.sync_state(c, 0.1)
 				check(view.using_cl1 and view.active_model_id == CL1.model_id(role, c.id, activity), "Generalist: " + activity)
 		view.free()
+	var shared_costumes := {}
+	for id in CL1.IDS:
+		var model := CL1.scene_for(id).instantiate() as Node3D
+		View.CL1_COSTUME.fit(model,id)
+		var torso := model.find_child("body",true,false).get_node_or_null("Workwear") as MeshInstance3D
+		var head := model.find_child("head",true,false).get_node_or_null("FaceDetails") as MeshInstance3D
+		check(torso != null and head != null,id + ": costume follows both animated joints")
+		if torso != null and head != null:
+			check(torso.mesh.get_surface_count() == 1 and head.mesh.get_surface_count() == 1,id + ": batched detail geometry")
+			shared_costumes[torso.mesh] = true
+		model.free()
+	check(shared_costumes.size() == 5,"Equipment variants reuse the five body styles")
 	check_equipped_tools()
 	print("CL1 Godot import and view integration: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
