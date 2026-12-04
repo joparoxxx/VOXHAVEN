@@ -1,5 +1,6 @@
 extends SceneTree
 ## UI layout and navigation regression, not gameplay changes.
+const WorldView = preload("res://world/world_view.gd")
 const Management = preload("res://world/colony_management.gd")
 const Profile = preload("res://world/colonist_profile.gd")
 const Chat = preload("res://world/haven_chat_panel.gd")
@@ -17,6 +18,22 @@ func check(ok: bool,message: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(960,540)
+	# Exercise the actual dock helper twice on the same parent, as WorldView does.
+	var view := WorldView.new()
+	var hud := Control.new()
+	root.add_child(hud)
+	hud.size = Vector2(960,540)
+	var theme := Frontier.make_theme()
+	var top := view._dock_hud_panel(hud,theme,false)
+	var bottom := view._dock_hud_panel(hud,theme,true)
+	check(hud.resized.get_connections().size() == 2,"both HUD docks own distinct resize callbacks")
+	top.offset_left = 0
+	bottom.offset_left = 0
+	hud.size = Vector2(1000,540)
+	await process_frame
+	check(top.offset_left == 12 and bottom.offset_left == 12,"resize updates both dock margins")
+	hud.free()
+	view.free()
 	var colony := Colony.new()
 	colony.initialize(Vector3i(0,50,0))
 	var menu := Management.new()
