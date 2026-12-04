@@ -1,6 +1,7 @@
 extends AcceptDialog
 ## Local command preview/confirmation. No network or persistent raw chat.
 const Parser = preload("res://ai/offline_command_parser.gd")
+const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 var colony
 var entry: LineEdit
 var transcript: RichTextLabel
@@ -12,7 +13,7 @@ var history: Array[String] = []
 func setup(simulation) -> void:
 	colony = simulation
 	title = "Haven Intelligence · Offline"
-	ok_button_text = "Close"
+	ok_button_text = tr("Back")
 	exclusive = true
 	var rows := VBoxContainer.new()
 	rows.custom_minimum_size = Vector2(300,180)
@@ -55,7 +56,9 @@ func setup(simulation) -> void:
 		if not visible:
 			pending.clear()
 			apply_button.disabled = true)
-	_append("Haven: Type a Wood target, status, pause, resume or cancel. Preview before confirming.")
+	Frontier.size_controls(rows)
+	Frontier.touch_target(get_ok_button())
+	_append(tr("Haven: Type a Wood target, status, pause, resume or cancel. Preview before confirming."))
 	refresh()
 
 func _append(message: String) -> void:

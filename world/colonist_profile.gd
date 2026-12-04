@@ -50,7 +50,7 @@ var profile_tabs: TabContainer
 
 func _ready() -> void:
 	title = "Colonist Profile"
-	ok_button_text = "Close"
+	ok_button_text = tr("Back")
 	if theme == null:
 		theme = Frontier.make_theme()
 	Frontier.decorate(get_ok_button(), "close")
@@ -297,12 +297,13 @@ func _ready() -> void:
 	Frontier.decorate(bag_material_button,"build","FrontierUtility")
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
+	Frontier.size_controls(body)
 	refresh()
 
 func _profile_page(page_name: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = page_name
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Frontier.touch_scroll(scroll)
 	profile_tabs.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL

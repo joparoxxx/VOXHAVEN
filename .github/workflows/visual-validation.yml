@@ -2,7 +2,7 @@ name: Visual validation
 on:
   workflow_dispatch:
   push:
-    branches: [game/colony-foundation]
+    branches: [game/colony-foundation, ui/mobile-usability]
     paths:
       - '.github/workflows/visual-validation.yml'
 concurrency:
@@ -56,9 +56,15 @@ jobs:
       - name: Mobile UI hierarchy and layout regression
         run: |
           set -o pipefail
-          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/ui_layout_test.gd 2>&1 | tee visual-ui-layout.log
+          timeout 180 xvfb-run -a -s '-screen 0 2560x1440x24' godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/ui_layout_test.gd 2>&1 | tee visual-ui-layout.log
           if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-ui-layout.log; then exit 1; fi
           grep -Fx 'UI layout failures: 0' visual-ui-layout.log
+      - name: Selection and UI command regression
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/controls_test.gd 2>&1 | tee visual-controls.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-controls.log; then exit 1; fi
+          grep -Fx 'Controls regression: PASS' visual-controls.log
       - name: Hauler model import and wheel geometry
         run: |
           set -o pipefail

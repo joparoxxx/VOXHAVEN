@@ -268,6 +268,8 @@ const MARGINS := {
 	"menu_background": Vector4(7, 7, 7, 7),
 	"focus_overlay": Vector4(7, 7, 7, 7),
 }
+const MIN_TOUCH := 64
+const UI_FONT := 18
 const CREAM := Color("e6dfc7")
 const INK := Color("202a29")
 const MUTED := Color("a6b09e")
@@ -308,11 +310,11 @@ static func button_skin(theme: Theme, type: String, style: String, toggle: bool 
 	theme.set_color("font_disabled_color", type, MUTED)
 	theme.set_constant("h_separation", type, 5)
 	theme.set_constant("icon_max_width", type, 24)
-	theme.set_font_size("font_size", type, 17)
+	theme.set_font_size("font_size", type, UI_FONT)
 
 static func make_theme() -> Theme:
 	var result := Theme.new()
-	result.default_font_size = 17
+	result.default_font_size = UI_FONT
 	button_skin(result, "Button", "neutral")
 	button_skin(result, "MenuButton", "neutral")
 	for variation in ["FrontierTool", "FrontierCamera", "FrontierDanger", "FrontierUtility", "FrontierPrimary"]:
@@ -329,7 +331,7 @@ static func make_theme() -> Theme:
 	result.set_color("font_color", "PopupMenu", CREAM)
 	result.set_color("font_hover_color", "PopupMenu", CREAM)
 	result.set_color("font_disabled_color", "PopupMenu", MUTED)
-	result.set_constant("v_separation", "PopupMenu", 10)
+	result.set_constant("v_separation", "PopupMenu", 40)
 	result.set_constant("icon_max_width", "PopupMenu", 24)
 	result.set_stylebox("panel", "AcceptDialog", skin("dialog", Vector4(12, 12, 12, 12)))
 	result.set_stylebox("panel", "TooltipPanel", skin("tooltip"))
@@ -350,5 +352,22 @@ static func decorate(button: Button, id: String, variation: String = "") -> void
 		button.theme_type_variation = variation
 	button.icon = icon(id)
 	button.expand_icon = true
-	button.custom_minimum_size.y = maxf(48.0, button.custom_minimum_size.y)
+	touch_target(button)
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+# Apply once when constructing screens; existing engine controls own input.
+static func touch_target(control: Control) -> void:
+	control.custom_minimum_size.x = maxf(MIN_TOUCH,control.custom_minimum_size.x)
+	control.custom_minimum_size.y = maxf(MIN_TOUCH,control.custom_minimum_size.y)
+
+static func size_controls(node: Node) -> void:
+	if node is BaseButton or node is LineEdit: touch_target(node)
+	for child in node.get_children(): size_controls(child)
+
+# Native touch scrolling requires PASS on intermediate controls and release
+# activation on cards; ScrollContainer cancels a press when scrolling starts.
+static func touch_scroll(scroll: ScrollContainer) -> void:
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+	scroll.follow_focus = true
+	scroll.get_v_scroll_bar().custom_minimum_size.x = 16

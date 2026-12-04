@@ -1,5 +1,8 @@
 # Selection-first terrain controls
 
+## Mobile basic path (2026-12-04)
+Select → first corner → second corner → Mine or Place → Confirm (five taps; no mandatory settings). Each new area starts Rectangle, Excavate or Solid fill, depth/height 1 and Dirt. More options remembers expanded/collapsed only for this session and exposes every existing advanced preset, height/depth, material, edit cells and area-order command. Back exits tools; Cancel preview discards uncommitted selection only. No change to queued job semantics.
+
 Normal HUD: Colony (profiles), Stock (inventory), Select, Build (single-cell/house/furniture catalog), Menu (advanced commands, camera pivot/reset/sensitivity, save, management, stats and debug-only sandbox). Top summary shows population, available Wood/Stone/Food/Water, time, alerts and speed. One-finger drag pans; two-finger movement or pinch rotates/zooms. Idle tap inspects a visible worker, hare or block without issuing work; double-tap a worker within 450 ms opens their profile.
 
 Select → tap first corner → tap second corner (same block twice for one column) → choose Mine or Place → set depth or height/material → Confirm. Only the chosen action exposes its settings; the yellow neutral area becomes red for mining or blue for construction. Cancel preview returns to Pan without removing submitted orders. Success returns to Pan; rejection leaves the preview editable. Existing advanced Inspect, single-place, stockpile, farm, water, workshop, beacon and queued-order cancellation remain routed to the original systems. Menu → Set camera pivot is optional; Back leaves this mode. Desktop mouse drag selection remains.

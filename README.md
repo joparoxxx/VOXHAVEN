@@ -1,5 +1,7 @@
 # Voxhaven
 
+Mobile UI refactor (ui/mobile-usability): Godot 4.5.1, 960×540 expanded landscape canvas, safe-area docks, 64 logical touch targets, five-tap default area work, grouped scrollable management actions and visible descriptions. Visual validation pending; physical Android acceptance NOT RUN. No gameplay changes.
+
 UI usability pass: grouped Colony navigation, paginated action grid, separate live data/guide, five colonist profile tabs, direct Haven shortcut and grouped tool menus. Full Godot 47328459613 PASS before UI changes; visual-only validation pending. Physical Android usability remains unverified.
 
 Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; Phase 9 economy 47325155959 FAIL (14/15 suites), signed-quantity parser fixed; corrected economy 47326780858 PASS 15/15; full Godot 47328459613 PASS. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.

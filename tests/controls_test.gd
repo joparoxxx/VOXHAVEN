@@ -174,6 +174,12 @@ func _initialize() -> void:
 	view.selection_actions = HFlowContainer.new()
 	view.area_confirm = Button.new()
 	view.main_bar = HFlowContainer.new()
+	view.area_more_button = Button.new()
+	view.area_shape_selector = OptionButton.new()
+	view.area_mine_selector = OptionButton.new()
+	view.area_build_selector = OptionButton.new()
+	view.area_edit_button = Button.new()
+	for selector in [view.area_shape_selector,view.area_mine_selector,view.area_build_selector,view.area_material_selector]: selector.add_item("Default")
 	view.select_action("Pan")
 	_check(not view.camera_control_enabled and view.hud_mode_label.text == "Mode: Pan", "Pan exits pivot mode and labels active mode")
 	_check(not view.depth_controls.visible and not view.selection_clear_button.visible and not view.place_material_selector.visible, "Pan hides contextual work controls")
@@ -186,9 +192,16 @@ func _initialize() -> void:
 	view._confirm_area_intent()
 	_check(not view.area_mined and not view.area_placed, "Confirm without intent does not submit work")
 	view._choose_area_intent("Mine")
-	_check(view.depth_controls.visible and not view.place_height_controls.visible and not view.area_material_selector.visible and view.area_confirm.visible and not view.area_mined, "Mine shows depth but does not submit before confirmation")
+	_check(not view.area_more_expanded and not view.area_shape_selector.visible and not view.area_mine_selector.visible and not view.depth_controls.visible and view.area_confirm.visible and not view.area_mined and view.dig_depth == 1, "Basic Mine is ready on tap 4; advanced collapsed")
+	view._confirm_area_intent()
+	_check(view.area_mined,"Basic Mine submits on tap 5")
+	view._toggle_area_more()
+	_check(view.depth_controls.visible and view.area_shape_selector.visible and view.area_mine_selector.visible,"More options exposes mining presets")
+	view._toggle_area_more()
 	view._choose_area_intent("Place")
-	_check(not view.depth_controls.visible and view.place_height_controls.visible and view.area_material_selector.visible and not view.area_placed, "Place shows only construction settings")
+	_check(not view.depth_controls.visible and not view.place_height_controls.visible and not view.area_material_selector.visible and view.area_confirm.visible and view.place_height == 1 and not view.area_placed, "Basic Place ready without extra settings taps")
+	view._toggle_area_more()
+	_check(view.place_height_controls.visible and view.area_material_selector.visible and view.area_build_selector.visible,"More options exposes construction settings")
 	view.adjust_place_height(1)
 	_check(view.place_height == 2 and view.status.text.contains("Height 2"), "Place height updates and is explained")
 	view._confirm_area_intent()
@@ -214,6 +227,11 @@ func _initialize() -> void:
 	_touch(view,0,true,Vector2(1,1))
 	_touch(view,0,false,Vector2(1,1))
 	_check(view.work_taps == water_taps+1,"Water tap submits one work action")
+	view.area_more_button.free()
+	view.area_shape_selector.free()
+	view.area_mine_selector.free()
+	view.area_build_selector.free()
+	view.area_edit_button.free()
 	view.area_confirm.free()
 	view.main_bar.free()
 	view.hud_mode_label.free()
@@ -263,7 +281,7 @@ func _check_frontier_theme() -> void:
 	var button := Button.new()
 	button.theme = theme
 	frontier.decorate(button, "mine", "FrontierTool")
-	_check(button.custom_minimum_size.y >= 48 and button.icon is AtlasTexture, "Touch target and icon")
+	_check(button.custom_minimum_size.y >= frontier.MIN_TOUCH and button.custom_minimum_size.x >= frontier.MIN_TOUCH and button.icon is AtlasTexture, "Touch target and icon")
 	var selected_style := theme.get_stylebox("pressed", "FrontierTool") as StyleBoxTexture
 	_check(selected_style != null and selected_style.region_rect == frontier.REGIONS["button_primary_selected"], "Selected work tool has distinct border")
 	button.free()
@@ -304,8 +322,9 @@ func _check_debug_sandbox() -> void:
 func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
-	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","build_door","build_bed","build_house","inspect","water","farm","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","haven_chat","survey_start","survey_resume","survey_cancel","trade_accept","research_irrigation","research_workshop","event_accept","event_decline","event_ack","event_mode","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","build_door","build_bed","build_house","inspect","water","farm","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","haven_chat","survey_start","survey_resume","survey_cancel","trade_accept","research_irrigation","research_workshop","event_accept","event_decline","event_ack","event_mode","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","graphics","layer","debug"]
 	var titles := {}
+	var commands := {}
 	var planned := 0
 	var active := 0
 	for section in menu.SECTIONS:
@@ -319,9 +338,13 @@ func _check_management_catalog() -> void:
 				planned += 1
 			else:
 				active += 1
+				_check(not commands.has(row[3]), "Canonical command: " + row[3])
+				commands[row[3]] = true
 				_check(row[3] in allowed, "Management action is allowlisted: " + row[3])
 	_check(titles.size() == 17 and menu.PAGES.size() == titles.size(), "All 17 management sections exist")
 	_check(planned > 0 and active > 0, "Planned and active controls are represented")
+	for command in allowed: _check(commands.has(command),"Reachable command: "+command)
+	_check(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand","Aspect expand")
 
 func _check_alerts() -> void:
 	var colony := Colony.new()
