@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
   # Triggered only when the APK workflow itself changes.
   # Ordinary gameplay commits do not launch an APK export.
-  # QA export: owner-requested Phase 2 economy acceptance and Android device testing (2026-12-03).
+  # Owner-requested mobile UI QA: export the selected branch, not main.
   push:
     branches:
       - game/colony-foundation
+      - ui/mobile-usability-v2
     paths:
       - '.github/workflows/android-build.yml'
 concurrency:
@@ -22,6 +23,11 @@ jobs:
       GODOT_VERSION: 4.5.1
     steps:
       - uses: actions/checkout@v4
+      - name: Verify build revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Building $GITHUB_REF at $GITHUB_SHA"
       - uses: actions/cache/restore@v4
         id: tools-cache
         with:
