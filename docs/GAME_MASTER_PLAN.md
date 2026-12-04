@@ -7,8 +7,8 @@ Owner explicitly requests Phase 3 roadmap reconciliation, implementation and ful
 | ID | Scope / existing roadmap mapping | State and acceptance |
 | --- | --- | --- |
 | 3.1 | 4B-01/02/03 construction lifecycle and material conservation | Full Godot 47111936354 PASS on 5841a71, including secondary-footprint reconciliation, typed refunds and overlapping saved-order guard. Physical QA open. |
-| 3.2 | 4B-02/04 and 4R multi-level construction and access | Existing layer groups, prerequisites, clearance and temporary stairs PASS in full 47111936354. New scaffold cancellation persistence and stale cleanup ownership guard implemented; focused terrain validation pending. Android open. |
-| 3.3 | 5.2 building categories and blueprint management | Existing contextual placement, order pause/priority and house preview; extend coherent category selection and blueprint inspection without replacing controls. |
+| 3.2 | 4B-02/04 and 4R multi-level construction and access | Existing layer groups, prerequisites, clearance and temporary stairs PASS in full 47111936354. Scaffold cancellation persistence and stale cleanup ownership guard PASS: terrain 47232473322, 11/11 on 8c16134. Android open. |
+| 3.3 | 5.2 building categories and blueprint management | Catalog shortcuts for Door, Bed and House, categorized selector, full-footprint inspection, typed escrow and bounded queue summary implemented. Focused terrain validation pending; Android layout open. |
 | 3.4 | 4B-03 safe demolition and material recovery | Existing wood reclaim and protected mining baseline; validate furniture/structure removal, safe supports and exact salvage. |
 | 3.5 | 4B-04/5.2 furniture and functional rooms | Existing open doors, beds, 62-component house; room identification and meaningful capacity remain pending. |
 | 3.6 | 5.2 blueprint copying and material substitution | Pending; bounded preview and atomic admission, reject overlap, preserve dependencies and show true material costs. |
@@ -16,7 +16,7 @@ Owner explicitly requests Phase 3 roadmap reconciliation, implementation and ful
 | 3.8 | Cross-phase construction stress acceptance | Pending; queue cap, competing workers, blocked routes, pause/cancel and save/load, material conservation, physical FPS/frame time/memory. |
 | 3.9 | Integrated acceptance | Full Godot on corrected Phase 3 batch explicitly authorized; record exact CI, device QA separately. Full phase remains open until all acceptance gates are met. |
 
-Current slice: 3.2 access cancellation/cleanup lifecycle. Full 47111936354 PASS verifies 3.1 and existing multi-level baselines. Persist cancelled scaffold target suppression across v1 save/reload (including before cleanup tick); explicit target cancel/reissue clears suppression; cancel automatic mining designation when its temporary dirt block is replaced. New deterministic scaffold fixtures in existing terrain/all/full registrations. Focused terrain result pending. No new GLBs or APK; Android QA open. Next: verify terrain then 3.3 building categories/blueprint inspection. Phase 9 remains deferred.
+Current slice: 3.3 building catalog and blueprint inspection. Terrain 47232473322 PASS 11/11 verifies 3.2. Door/Bed/House shortcuts use existing placement; read-only inspector distinguishes recipe alternatives, delivered escrow and available stock. Focused terrain CI pending. No new GLBs, persisted IDs or APK. Next: verify then 3.4 safe demolition/recovery. Phase 9 remains deferred.
 
 ## 2026-12-03 — Phase 2 focused economy acceptance PASS
 

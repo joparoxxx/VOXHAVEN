@@ -1,5 +1,7 @@
 # Voxhaven
 
+Current Phase 3.3: construction catalog shortcuts and read-only queue inspection; Phase 3.2 terrain CI 11/11 PASS (47232473322). New focused validation pending; physical device QA separate.
+
 ## Current milestone — Phase 3 construction
 
 Phase 2 focused economy validation passed 10/10 (run 47102162406). Phase 3 reconciles existing construction, room and settlement milestones; see [master plan](docs/GAME_MASTER_PLAN.md). Initial lifecycle slice reconciles replaced furniture footprints and typed material refunds, preserves temporarily unsupported orders, and guards overlapping restored blueprints. Full validation pending; device acceptance remains separate.

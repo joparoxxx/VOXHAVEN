@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-04 — Phase 3.3 construction catalog and inspector
+
+- [Focused terrain 47232473322](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47232473322) PASS 11/11 on 8c16134; both scaffold regressions PASS. Phase 3.2 automated gate cleared; device QA open.
+- Existing Door, Bed and House shortcuts now route to single placement after clearing stale preview. Categorized selector, accurate alternative Wood/Planks preview, full furniture footprint inspection, typed escrow/priority and read-only bounded construction queue demand summary.
+- Extended controls_test (already registered in terrain/economy/all and full) for command routing, footprint lookup and nonmutating accounting. Focused terrain pending. No full Godot, APK, asset or save schema change. Next verify, then 3.4 safe demolition and recovery.
+
 ## 2026-12-04 — Phase 3.2 scaffold access lifecycle
 
 - Independently verified [Full Godot 47111936354](https://github.com/joparoxxx/VOXHAVEN/actions/runs/47111936354) PASS on 5841a71; all job steps succeeded. Phase 3.1 automated gate cleared, Android physical acceptance open.

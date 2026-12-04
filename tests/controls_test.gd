@@ -53,6 +53,7 @@ func _initialize() -> void:
 	_check_terrain_modes()
 	_check_frontier_theme()
 	_check_management_catalog()
+	_check_construction_catalog()
 	_check_debug_sandbox()
 	_check_alerts()
 	var view := TestView.new()
@@ -303,7 +304,7 @@ func _check_debug_sandbox() -> void:
 func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
-	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","inspect","water","farm","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","build_door","build_bed","build_house","inspect","water","farm","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
 	var titles := {}
 	var planned := 0
 	var active := 0
@@ -534,5 +535,44 @@ func _check_direct_worker_control() -> void:
 	_check(view.focus == Vector3(view.colony.colonists[0].position)+Vector3(0.5,0.9,0.5) and terrain.edits == before_edits,"Locate centers worker without mutating terrain")
 	view._restore_full_view()
 	_check(view.layer_y == World.HEIGHT-1 and view.move_group_enabled,"Full view preserves move authorization")
+	view.status.free()
+	view.free()
+
+func _check_construction_catalog() -> void:
+	var view := AreaView.new()
+	var world := FlatWorld.new()
+	for x in range(-2,12):
+		for z in range(-2,5): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	view.world = world
+	view.colony.initialize(Vector3i(-2,50,0))
+	view.colony.terrain = world
+	view.colony.builder.terrain = world
+	view.colony.logistics.terrain = world
+	view.status = Label.new()
+	view.place_material_selector = OptionButton.new()
+	var jobs = view.colony.builder
+	var menu := {"build_door":jobs.DOOR_JOB,"build_bed":jobs.BED_JOB,"build_house":view.HOUSE_SHELL}
+	for command in menu:
+		view.place_material_selector.add_item(command,int(menu[command]))
+	for command in menu:
+		view.selection_stage = 2
+		view._management_command(command)
+		_check(view.place_material == int(menu[command]) and view.action_mode == "Place" and view.selection_stage == 0,"Construction catalog shortcut: "+command)
+	_check(view.status.text.contains("248 Planks"),"House catalog shows alternate recipes")
+	var bed := Vector3i(3,50,0)
+	var door := Vector3i(5,50,0)
+	var dirt := Vector3i(7,50,0)
+	var stone := Vector3i(8,50,0)
+	_check(jobs.designate(bed,jobs.BED_JOB) and jobs.designate(door,jobs.DOOR_JOB) and jobs.designate(dirt,World.Block.DIRT) and jobs.designate(stone,World.Block.STONE),"Mixed construction catalog orders")
+	jobs.delivered_wood[bed] = jobs.WOOD_COST
+	jobs.delivered_material[bed] = Resources.PLANKS
+	jobs.set_order_state([Vector2i(bed.x,bed.z)],"high")
+	_check(jobs.order_anchor_at(bed+Vector3i.BACK) == bed and jobs.order_anchor_at(door+Vector3i.UP) == door,"Inspect entire furniture footprint")
+	_check(jobs.order_details(bed).contains("4 Planks delivered") and jobs.order_details(bed).contains("Priority: High"),"Inspector reports actual typed escrow")
+	var before: Dictionary = jobs.snapshot()
+	var summary: String = jobs.construction_summary()
+	_check(summary.contains("Queued: 4 / 64") and summary.contains("Alternative total recipes: 2 Wood OR 4 Planks") and summary.contains("Delivered escrow: 0 Wood, 4 Planks") and summary.contains("1 Dirt, 1 Dressed Stone"),"Construction summary separates demand from escrow")
+	_check(jobs.snapshot() == before,"Construction inspector is read-only")
+	view.place_material_selector.free()
 	view.status.free()
 	view.free()

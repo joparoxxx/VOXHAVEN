@@ -344,6 +344,57 @@ func preview_access(p: Vector3i, block: int) -> Dictionary:
 		return {"warning":true,"message":"No Hauler assigned"}
 	return {"warning":false,"message":"Builder route found; delivery route checked when assigned" if is_wood_job(block) else "Builder route found"}
 
+# Read-only inspection, bounded by the existing 64-order cap.
+func order_anchor_at(cell: Vector3i) -> Variant:
+	if orders.has(cell): return cell
+	for p in orders:
+		if cell in job_footprint(p,int(orders[p])): return p
+	return null
+
+func order_details(p: Vector3i) -> String:
+	if not orders.has(p): return ""
+	var block := int(orders[p])
+	var name := "Door" if block == DOOR_JOB else ("Bed" if block == BED_JOB else ("Wood" if block == World.Block.OAK_PLANK else Resources.display_name(block)))
+	var material := "1 "+Resources.display_name(stock_item(block))
+	if is_wood_job(block):
+		material = "%d Wood or %d Planks" % [WOOD_COST,PLANK_COST]
+		if delivered_wood.has(p):
+			var item := int(delivered_material.get(p,Resources.WOOD))
+			material = "%d %s delivered" % [material_cost(item),Resources.display_name(item)]
+	return "%s order at %s: %s | %s | Priority: %s" % [name,str(p),order_status(p),material,"High" if priority_orders.has(p) else "Normal"]
+
+func construction_summary() -> String:
+	var counts := {}
+	var pending := 0
+	var wood := 0
+	var planks := 0
+	var hauling := 0
+	var reasons := {}
+	for p in orders:
+		var block := int(orders[p])
+		counts[block] = int(counts.get(block,0))+1
+		if is_wood_job(block):
+			if delivered_wood.has(p):
+				if int(delivered_material.get(p,Resources.WOOD)) == Resources.PLANKS: planks += PLANK_COST
+				else: wood += WOOD_COST
+			else:
+				pending += 1
+				if logistics != null and logistics.blueprint_reservations.has(p): hauling += 1
+		var reason := order_status(p)
+		reasons[reason] = int(reasons.get(reason,0))+1
+	var lines := PackedStringArray(["Queued: %d / %d | Free slots: %d" % [orders.size(),MAX_ORDERS,MAX_ORDERS-orders.size()],
+		"Assigned Builders: %d | Paused: %d | High priority: %d" % [assignments.size(),paused_orders.size(),priority_orders.size()],
+		"Terrain: %d Dirt, %d Stone, %d Wood | Furniture: %d Door, %d Bed" % [counts.get(World.Block.DIRT,0),counts.get(World.Block.STONE,0),counts.get(World.Block.OAK_PLANK,0),counts.get(DOOR_JOB,0),counts.get(BED_JOB,0)],
+		"Not yet delivered: %d wood components (includes %d Hauler claims)" % [pending,hauling],
+		"Alternative total recipes: %d Wood OR %d Planks (mix by component)" % [pending*WOOD_COST,pending*PLANK_COST],
+		"Delivered escrow: %d Wood, %d Planks" % [wood,planks],
+		"Direct build demand (includes reservations): %d Dirt, %d Dressed Stone" % [counts.get(World.Block.DIRT,0),counts.get(World.Block.STONE,0)]])
+	if logistics != null:
+		lines.append("Main stock available: %d Dirt, %d Dressed Stone, %d Wood, %d Planks" % [logistics.available_units(World.Block.DIRT),logistics.available_units(Resources.DRESSED_STONE),logistics.available_units(Resources.WOOD),logistics.available_units(Resources.PLANKS)])
+		lines.append("Wood delivery may also use receiving satellites with a complete recipe.")
+	for reason in reasons: lines.append("%d × %s" % [int(reasons[reason]),reason])
+	return "\n".join(lines)
+
 # A read-only status for the Inspect tool; this does not run pathfinding.
 func order_status(p: Vector3i) -> String:
 	if not orders.has(p): return ""

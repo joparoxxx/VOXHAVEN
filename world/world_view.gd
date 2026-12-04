@@ -478,12 +478,12 @@ func _ready() -> void:
 	if Developer.available(): tools.get_popup().add_item("Debug sandbox",104)
 	tools.get_popup().id_pressed.connect(_on_hud_menu_selected)
 	place_material_selector = OptionButton.new()
-	place_material_selector.add_item("Dirt (1)",World.Block.DIRT)
-	place_material_selector.add_item("Wood (2 Wood / 4 Planks)",World.Block.OAK_PLANK)
-	place_material_selector.add_item("Door (2)",BuilderJobs.DOOR_JOB)
-	place_material_selector.add_item("Bed (2)",BuilderJobs.BED_JOB)
-	place_material_selector.add_item("House (124)",HOUSE_SHELL)
-	place_material_selector.add_item("Stone (1 Dressed Stone)",World.Block.STONE)
+	place_material_selector.add_item("Terrain · Dirt (1)",World.Block.DIRT)
+	place_material_selector.add_item("Structure · Wood",World.Block.OAK_PLANK)
+	place_material_selector.add_item("Access · Door",BuilderJobs.DOOR_JOB)
+	place_material_selector.add_item("Furniture · Bed",BuilderJobs.BED_JOB)
+	place_material_selector.add_item("Blueprint · House",HOUSE_SHELL)
+	place_material_selector.add_item("Structure · Stone",World.Block.STONE)
 	place_material_selector.custom_minimum_size = Vector2(136,48)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	place_material_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
@@ -1029,10 +1029,12 @@ func _management_command(command: String) -> void:
 		"cancel": select_action("Cancel")
 		"clear": _clear_selection_action()
 		"stockpile": select_action("Stockpile")
-		"build_dirt", "build_wood", "build_stone":
-			var block := World.Block.DIRT if command == "build_dirt" else (World.Block.STONE if command == "build_stone" else World.Block.OAK_PLANK)
-			var index := place_material_selector.get_item_index(block)
+		"build_dirt", "build_wood", "build_stone", "build_door", "build_bed", "build_house":
+			var catalog := {"build_dirt":World.Block.DIRT,"build_wood":World.Block.OAK_PLANK,"build_stone":World.Block.STONE,"build_door":BuilderJobs.DOOR_JOB,"build_bed":BuilderJobs.BED_JOB,"build_house":HOUSE_SHELL}
+			if place_material_selector == null: return
+			var index := place_material_selector.get_item_index(int(catalog[command]))
 			if index >= 0:
+				clear_selection()
 				place_material_selector.select(index)
 				_on_place_material_selected(index)
 				select_action("Place")
@@ -1101,7 +1103,7 @@ func _refresh_management() -> void:
 			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queue_size(),colony.furnace.repeat_label(),colony.furnace.issue()]
 			result += "\nQueue: " + colony.furnace.queue_label() + (" | PAUSED" if colony.furnace.paused else "")
 		"Construction":
-			result = "Queued sites: %d\nAvailable Dirt: %d | Wood: %d | Planks: %d\nWood components accept 2 Wood or 4 Planks.\nDressed Stone: %d | 1 per Stone block." % [colony.builder.orders.size(), logistics.available_units(World.Block.DIRT), logistics.available_units(ResourceTypes.WOOD), logistics.available_units(ResourceTypes.PLANKS),logistics.available_units(ResourceTypes.DRESSED_STONE)]
+			result = colony.builder.construction_summary()
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":
@@ -2251,7 +2253,7 @@ func _on_place_material_selected(index: int) -> void:
 func _show_place_status() -> void:
 	if status == null: return
 	if place_material == HOUSE_SHELL:
-		status.text = "House: 124 Wood. Tap to preview; tap again to queue. Includes an openable door, bed and block stairs."
+		status.text = "House: 62 components, 124 Wood or 248 Planks (mix by component). Tap to preview; tap again to queue. Includes an openable door, bed and block stairs."
 	elif place_material in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
 		status.text = "Place %s: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	elif place_material == World.Block.OAK_PLANK:
@@ -2513,13 +2515,10 @@ func pick_block(screen: Vector2) -> void:
 			if colony.farm.plots.has(p):
 				status.text = "Farm: " + colony.farm.stage_label(p)
 				return
-			var site := p
-			if not colony.builder.orders.has(site) and colony.builder.orders.has(p+Vector3i.UP):
-				site = p+Vector3i.UP
-			if colony.builder.orders.has(site):
-				var job := int(colony.builder.orders[site])
-				var block_name := "Door" if job == BuilderJobs.DOOR_JOB else ("Bed" if job == BuilderJobs.BED_JOB else ("Wood" if job == World.Block.OAK_PLANK else ResourceTypes.display_name(job)))
-				status.text = "%s order at %s: %s" % [block_name,str(site),colony.builder.order_status(site)]
+			var site = colony.builder.order_anchor_at(p)
+			if site == null: site = colony.builder.order_anchor_at(p+Vector3i.UP)
+			if site != null:
+				status.text = colony.builder.order_details(site)
 			else:
 				var block := world.block_at(p)
 				status.text = "%s at %s | Surface y=%d" % [str(World.Block.keys()[block]),str(p),world.surface_at(p.x,p.z)]
@@ -2564,12 +2563,14 @@ func pick_block(screen: Vector2) -> void:
 					elif not build_preview_active or build_preview_position != p or build_preview_block != place_material:
 						var access: Dictionary = colony.builder.preview_access(p,place_material)
 						show_build_preview(p,place_material,true,bool(access["warning"]))
-						var item: int = ResourceTypes.WOOD if colony.builder.is_wood_job(place_material) else colony.builder.stock_item(place_material)
-						var cost := 2 if colony.builder.is_wood_job(place_material) else 1
-						var available: int = colony.logistics.available_units(item)
-						var supply := "waiting for materials" if available < cost else "materials available"
-						var material_name := ResourceTypes.display_name(item)
-						status.text = "Preview: tap again to queue. Need %d %s; %d available (%s). %s" % [cost,material_name,available,supply,str(access["message"])]
+						if colony.builder.is_wood_job(place_material):
+							var supply := "a complete recipe available" if colony.logistics.has_blueprint_recipe() else "waiting for materials"
+							status.text = "Preview: tap again to queue. Need 2 Wood or 4 Planks; main stock %d Wood / %d Planks (%s). %s" % [colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS),supply,str(access["message"])]
+						else:
+							var item: int = colony.builder.stock_item(place_material)
+							var available: int = colony.logistics.available_units(item)
+							var supply := "waiting for materials" if available < 1 else "materials available"
+							status.text = "Preview: tap again to queue. Need 1 %s; %d available (%s). %s" % [ResourceTypes.display_name(item),available,supply,str(access["message"])]
 					elif colony.builder.designate(p,place_material):
 						clear_build_preview()
 						show_build_marker(p)
