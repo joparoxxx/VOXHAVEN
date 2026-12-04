@@ -1,4 +1,11 @@
-# VOXHAVEN agent checkpoint
+# VOXHAVEN agent checkpoint — mobile usability branch
+
+## 2026-12-04 — Mobile UI V2
+- New branch ui/mobile-usability-v2 from 7f58c6c; no merge. Responsive 960×540 expand, landscape, Frontier 56×56 targets, resource chips and safe-area offsets.
+- Colony groups/sections direct buttons, scrolling action cards and visible descriptions, Production headings; duplicate storage/center/save management shortcuts removed.
+- Touch drag selects in Select mode, preview only on release, two-finger handling retained. More options collapsed by default; legacy two-corner fallback. Profile and Haven sizing updates.
+- Visual CI and real-device acceptance not yet verified. Full Godot and APK not authorized for this batch. Corner handles/animation polish pending.
+
 
 ## 2026-12-04 — Touch-first UI organization
 
