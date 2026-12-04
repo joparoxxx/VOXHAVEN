@@ -4,7 +4,7 @@
 
 - Isolated ui/mobile-usability branch from 3e858b5. 960×540 expand, landscape, 64 logical touch targets and 18px base font; safe insets applied on resize/resume. HUD chips and concise time row. Primary shortcuts and canonical management commands; no nested tool menu.
 - Five-tap default area work with collapsed session-only More options; all prior advanced presets, edit cells, area order operations retained. Group tabs + section buttons + scrollable action descriptions, no paging; Workshop/Furnace/Beacon grouping. Existing profile and chat controls enlarged.
-- No simulation/save/chunk/job edits or new assets. Updated docs and regression fixtures. Visual validation only on the new branch, pending. Physical Android touch/safe-area/keyboard/performance NOT RUN. No APK or merge.
+- No simulation/save/chunk/job edits or new assets. Updated docs and regression fixtures. Visual validation only on the new branch. Initial refactor run 47336749881 on 2351e44 was started. Prior baseline 47330689925 failed only the stale weather clamp assertion (3 vs current supported 4); fix test expectation and explicitly check follow-climate selection. Corrected Visual validation pending. Physical Android touch/safe-area/keyboard/performance NOT RUN. No APK or merge.
 
 ## 2026-12-04 — Touch-first UI organization
 
