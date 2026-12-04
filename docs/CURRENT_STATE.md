@@ -44,7 +44,7 @@ Read [AGENTS](../AGENTS.md), [README](../README.md), and the [development skill]
 ## Active polish roadmap
 | Phase | Scope | Status |
 | --- | --- | --- |
-| A | Documentation and archive cleanup | Implemented in this docs-only branch; static verification and owner review required |
+| A | Documentation and archive cleanup | Complete (static PASS); awaiting owner review |
 | B | world_view modular refactor | Pending owner approval |
 | C | Touch-first mobile UI | Pending |
 | D | Main menu/Continue/New World | Pending |
@@ -59,6 +59,6 @@ Archives preserve the original bytes; relative links and superseded decisions ar
 ## Phase A handoff
 - Archive exact original AGENT_STATE, GAME_MASTER_PLAN and README blobs; replace active long state with this checkpoint and leave an AGENT_STATE redirect for compatibility.
 - Update README, master plan, AGENTS and development skill; no runtime, assets, save, CI or engine changes.
-- Phase A test scope: static archive identity, limits, active references, engine target and changed paths. Gameplay, Visual, full Godot, APK and physical Android NOT RUN by design.
+- Phase A static PASS: three archive blobs exactly match originals; current state/master plan line limits met; active Markdown file links resolve; changed paths documentation-only; Android workflow and project.godot unchanged; no 4.4.1 in updated active docs. Full-repository version sweep NOT RUN (connector code search covers default branch only). Gameplay, Visual, full Godot, APK and physical Android NOT RUN by design. No new workflow run.
 - Phone checklist: no new APK; on existing build note startup, selection/mining, UI readability and low-stamina lag as baseline only. Record device and build SHA if known.
 - Next: stop for owner review. Before Phase B, ensure the owner-approved Phase A checkpoint is available on the selected base; do not merge/rebase or start B independently.
