@@ -63,7 +63,7 @@ func _ready() -> void:
 	var previous := Button.new()
 	previous.tooltip_text = "Previous colonist"
 	Frontier.decorate(previous, "chevron_left", "FrontierUtility")
-	previous.custom_minimum_size = Vector2(52,56)
+	previous.custom_minimum_size = Vector2(56,56)
 	navigation.add_child(previous)
 	previous.pressed.connect(change_colonist.bind(-1))
 	portrait = TextureRect.new()
@@ -83,7 +83,7 @@ func _ready() -> void:
 	var next := Button.new()
 	next.tooltip_text = "Next colonist"
 	Frontier.decorate(next, "chevron_right", "FrontierUtility")
-	next.custom_minimum_size = Vector2(52,56)
+	next.custom_minimum_size = Vector2(56,56)
 	navigation.add_child(next)
 	next.pressed.connect(change_colonist.bind(1))
 	profile_tabs = TabContainer.new()
