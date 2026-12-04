@@ -485,10 +485,9 @@ func _ready() -> void:
 	Frontier.decorate(tools, "menu")
 	tools.get_popup().theme = frontier_theme
 	# Small context menus instead of one 20-item scrolling popup.
-	var work_menu := _hud_submenu(tools.get_popup(),"Work",[[0,"Pan"],[1,"Place"],[2,"Place water"],[3,"Stockpile"],[4,"Inspect"],[5,"Cancel order"],[11,"Farm"],[12,"Collect water"]])
+	var work_menu := _hud_submenu(tools.get_popup(),"Work",[[2,"Place water"],[3,"Stockpile"],[4,"Inspect"],[5,"Cancel order"],[11,"Farm"],[12,"Collect water"]])
 	work_menu.theme = frontier_theme
-	camera_tools_popup = _hud_submenu(tools.get_popup(),"Camera",[[6,"Reset camera"],[7,"Center colony"],[8,"Camera speed"],[101,"Set camera pivot"],[105,"Underground layer"]])
-	_hud_submenu(tools.get_popup(),"Settlement",[[10,"Storage settings"],[102,"Colony management"],[107,"Haven Intelligence"],[108,"Research"],[109,"Exploration & trade"]])
+	camera_tools_popup = _hud_submenu(tools.get_popup(),"Camera",[[6,"Reset camera"],[8,"Camera speed"],[101,"Set camera pivot"],[105,"Underground layer"]])
 	var settings_items := [[100,"Save world"],[106,"Graphics settings"],[103,"Performance stats"],[9,"New world (backup)"]]
 	if Developer.available(): settings_items.append([104,"Debug sandbox"])
 	_hud_submenu(tools.get_popup(),"Settings",settings_items)
@@ -671,14 +670,24 @@ func _ready() -> void:
 			place_height_controls.add_child(place_height_label)
 	area_confirm = _add_hud_button(selection_actions,"Confirm","checklist",_confirm_area_intent)
 	exit_tool_button = _add_hud_button(quick_bar,"Back","back",select_action.bind("Pan"))
+	var zoom_panel := PanelContainer.new()
+	zoom_panel.name = "CameraZoom"
+	zoom_panel.theme = frontier_theme
+	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.add_child(zoom_panel)
+	zoom_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	zoom_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	zoom_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var zoom_column := VBoxContainer.new()
+	zoom_panel.add_child(zoom_column)
 	for direction in [-1,1]:
 		var zoom_button := Button.new()
-		zoom_button.text = "Zoom +" if direction < 0 else "Zoom -"
-		zoom_button.custom_minimum_size = Vector2(86,40)
-		quick_bar.add_child(zoom_button)
+		zoom_button.text = "+" if direction < 0 else "−"
 		Frontier.decorate(zoom_button, "zoom_in" if direction < 0 else "zoom_out", "FrontierUtility")
+		zoom_column.add_child(zoom_button)
 		zoom_button.pressed.connect(step_zoom.bind(direction))
-		zoom_button.hide()
+	_apply_zoom_safe_area(hud,zoom_panel)
+	hud.resized.connect(_apply_zoom_safe_area.bind(hud,zoom_panel))
 	speed_button = Button.new()
 	speed_button.text = "1x"
 	speed_button.custom_minimum_size = Vector2(55,40)
@@ -1297,7 +1306,7 @@ func _dock_hud_panel(parent: Control, skin: Theme, bottom: bool) -> PanelContain
 	parent.resized.connect(_apply_hud_safe_area.bind(parent,panel,bottom))
 	return panel
 
-func _apply_hud_safe_area(parent: Control,panel: PanelContainer,bottom: bool) -> void:
+func _hud_safe_margins(parent: Control) -> Vector4:
 	var margins := Vector4(12,12,12,12)
 	if OS.has_feature("mobile"):
 		var safe := DisplayServer.get_display_safe_area()
@@ -1306,6 +1315,17 @@ func _apply_hud_safe_area(parent: Control,panel: PanelContainer,bottom: bool) ->
 			var start: Vector2 = inverse * Vector2(safe.position)
 			var end: Vector2 = inverse * Vector2(safe.end)
 			margins += Vector4(maxf(0,start.x),maxf(0,start.y),maxf(0,parent.size.x-end.x),maxf(0,parent.size.y-end.y))
+	return margins
+
+func _apply_zoom_safe_area(parent: Control,panel: PanelContainer) -> void:
+	var margins := _hud_safe_margins(parent)
+	panel.offset_left = -margins.z-80
+	panel.offset_right = -margins.z
+	panel.offset_top = -76
+	panel.offset_bottom = 76
+
+func _apply_hud_safe_area(parent: Control,panel: PanelContainer,bottom: bool) -> void:
+	var margins := _hud_safe_margins(parent)
 	panel.offset_left = margins.x
 	panel.offset_right = -margins.z
 	panel.offset_top = -margins.w if bottom else margins.y
@@ -2466,7 +2486,8 @@ func _update_action_buttons() -> void:
 	if area_more_button != null:
 		area_more_button.visible = area_ready
 		area_more_button.set_pressed_no_signal(advanced)
-		area_more_button.text = tr("Fewer options") if advanced else tr("More options")
+		var options_text := tr("Fewer options") if advanced else tr("More options")
+		if area_more_button.text != options_text: area_more_button.text = options_text
 	if area_shape_selector != null: area_shape_selector.visible = area_ready and advanced
 	if area_mine_selector != null: area_mine_selector.visible = area_ready and advanced and area_intent == "Mine"
 	if area_build_selector != null: area_build_selector.visible = area_ready and advanced and area_intent == "Place"
