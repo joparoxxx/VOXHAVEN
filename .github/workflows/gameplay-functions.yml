@@ -13,11 +13,6 @@ on:
           - progression
           - all
         default: colonist-v2
-  push:
-    branches:
-      - game/colony-foundation
-    paths:
-      - '.github/workflows/gameplay-functions.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
