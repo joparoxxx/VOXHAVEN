@@ -485,7 +485,7 @@ func _ready() -> void:
 		Frontier.decorate(button, tool_icon, "FrontierTool")
 		button.pressed.connect(select_action.bind(label))
 	_add_hud_button(main_bar,"Build","build",_start_build_tool)
-	_add_hud_button(main_bar,"Haven","help",_open_haven_chat)
+	_add_hud_button(main_bar,"Haven","haven",_open_haven_chat)
 	var tools := MenuButton.new()
 	tools_menu = tools
 	tools.text = "Menu"
@@ -564,7 +564,7 @@ func _ready() -> void:
 		area_mode_buttons[action] = area_button
 		area_button.pressed.connect(_choose_area_intent.bind(action))
 		selection_actions.add_child(area_button)
-	area_more_button = _add_hud_button(selection_actions,tr("More options"),"settings",_toggle_area_options)
+	area_more_button = _add_hud_button(selection_actions,tr("More options"),"options",_toggle_area_options)
 	area_more_button.toggle_mode = true
 	area_shape_selector = OptionButton.new()
 	area_shape_selector.custom_minimum_size = Vector2(124,56)
@@ -625,8 +625,8 @@ func _ready() -> void:
 	layer_quick_label.custom_minimum_size.y = 44
 	layer_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	layer_quick_bar.add_child(layer_quick_label)
-	layer_down_button = _add_hud_button(layer_quick_bar,tr("Layer down"),"chevron_left",_step_layer.bind(-1))
-	layer_up_button = _add_hud_button(layer_quick_bar,tr("Layer up"),"chevron_right",_step_layer.bind(1))
+	layer_down_button = _add_hud_button(layer_quick_bar,tr("Layer down"),"depth",_step_layer.bind(-1))
+	layer_up_button = _add_hud_button(layer_quick_bar,tr("Layer up"),"height",_step_layer.bind(1))
 	_add_hud_button(layer_quick_bar,"Full view","close",_restore_full_view)
 	layer_quick_bar.hide()
 	quick_bar = HFlowContainer.new()
@@ -687,7 +687,7 @@ func _ready() -> void:
 			place_height_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			place_height_label.text = "Height: %d" % place_height
 			place_height_controls.add_child(place_height_label)
-	area_confirm = _add_hud_button(selection_actions,"Confirm","checklist",_confirm_area_intent)
+	area_confirm = _add_hud_button(selection_actions,"Confirm","confirm",_confirm_area_intent)
 	exit_tool_button = _add_hud_button(quick_bar,"Back","back",select_action.bind("Pan"))
 	speed_button = Button.new()
 	speed_button.text = "1x"
@@ -727,7 +727,8 @@ func _ready() -> void:
 		chip.add_child(pair)
 		var symbol := TextureRect.new()
 		symbol.texture = Frontier.icon(icon_id)
-		symbol.custom_minimum_size = Vector2(24,24)
+		symbol.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		symbol.custom_minimum_size = Vector2(28,28)
 		symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Original voxel UI icons
+- Owner approved the concept design, not cropped preview pixels. Created 72 fresh SVG atlas icons using faceted earthy shapes, dark outlines, material highlights and transparent backgrounds. Integrated navigation, resource indicators and selection actions; existing panel atlas and unmapped IDs preserved. Full Godot validation required; Android device and APK not requested.
+
 ## 2026-12-04 — Transparent HUD
 - Removed gameplay HUD background plates and side zoom buttons. Existing touch pinch and mouse-wheel zoom remain. Transparent containers allow world input; buttons retain Frontier skins. Added dock transparency/input regression. Full Godot validation pending; no APK requested.
 

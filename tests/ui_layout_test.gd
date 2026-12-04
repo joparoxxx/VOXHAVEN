@@ -24,6 +24,12 @@ func _run() -> void:
 	root.add_child(hud)
 	hud.size = Vector2(960,540)
 	var theme := Frontier.make_theme()
+	for id in Frontier.ICON_REGIONS:
+		var tex := Frontier.icon(id)
+		check(tex.atlas == Frontier.ICON_ATLAS and tex.get_width() == 128 and tex.get_height() == 128,"vector icon region "+id)
+	check(Frontier.ICON_REGIONS.has("haven") and Frontier.ICON_REGIONS.has("mine") and Frontier.ICON_REGIONS.has("population"),"primary icon IDs present")
+	check(theme.get_constant("icon_max_width","Button") == 32,"mobile icon display size")
+
 	var top := view._dock_hud_panel(hud,theme,false)
 	var bottom := view._dock_hud_panel(hud,theme,true)
 	check(hud.resized.get_connections().size() == 2,"both HUD docks own distinct resize callbacks")
