@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Transparent HUD
+- Removed gameplay HUD background plates and side zoom buttons. Existing touch pinch and mouse-wheel zoom remain. Transparent containers allow world input; buttons retain Frontier skins. Added dock transparency/input regression. Full Godot validation pending; no APK requested.
+
 ## 2026-12-04 — Visual failure recovery
 - Visual validation 47342561544 failed on b299bee: duplicate HUD resized connection and outdated weather maximum assertion (auto-climate mode 4 is valid).
 - Corrected dock callbacks and expanded weather boundary regression; registered atmosphere validation in full Godot CI. New full run pending; physical Android remains NOT RUN.
