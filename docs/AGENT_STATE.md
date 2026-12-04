@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Owner CI policy override
+- Run full Godot validation on every development change batch, including minor and visual/UI changes; no additional approval required. Focused workflows are supplementary, APK remains owner-requested only. Previous scope-only and manual-only instructions are superseded.
+
 ## 2026-12-04 — Mobile UI V2
 - New branch ui/mobile-usability-v2 from 7f58c6c; no merge. Responsive 960×540 expand, landscape, Frontier 56×56 targets, resource chips and safe-area offsets.
 - Colony groups/sections direct buttons, scrolling action cards and visible descriptions, Production headings; duplicate storage/center/save management shortcuts removed.
