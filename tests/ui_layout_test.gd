@@ -37,7 +37,7 @@ func _run() -> void:
 		for card in menu.cards.get_children():
 			if not card.has_meta("command") or str(card.get_meta("command")).is_empty(): continue
 			shown.append(str(card.get_meta("action_title")))
-			var button := card.get_node("VBoxContainer/Action") as Button
+			var button := card.get_node("CardBody/Action") as Button
 			check(button.custom_minimum_size.y >= 56,"large action target")
 			check(button.mouse_filter == Control.MOUSE_FILTER_PASS,"action permits scrolling")
 		expected.sort()
