@@ -1,0 +1,359 @@
+{
+  "version": "BL-R3-runtime-v1",
+  "author": "VOXHAVEN procedural generator",
+  "license": "owner review pending",
+  "status": "offline_pack_validated",
+  "texture": "assets/block_library/shared/textures/bl_r3_runtime_atlas.png",
+  "atlas_size": [
+    256,
+    256
+  ],
+  "tile_size": 32,
+  "padding": 4,
+  "stride": 40,
+  "columns": 6,
+  "entries": [
+    {
+      "runtime_id": 1,
+      "asset_id": "grass",
+      "face": "top",
+      "tile": 0,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 0,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 1,
+      "asset_id": "grass",
+      "face": "side",
+      "tile": 1,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 1,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 1,
+      "asset_id": "grass",
+      "face": "bottom",
+      "tile": 2,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 2,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 2,
+      "asset_id": "dirt",
+      "face": "top",
+      "tile": 3,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 18,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 2,
+      "asset_id": "dirt",
+      "face": "side",
+      "tile": 4,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 19,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 2,
+      "asset_id": "dirt",
+      "face": "bottom",
+      "tile": 5,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 20,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 3,
+      "asset_id": "stone",
+      "face": "top",
+      "tile": 6,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 36,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 3,
+      "asset_id": "stone",
+      "face": "side",
+      "tile": 7,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 37,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 3,
+      "asset_id": "stone",
+      "face": "bottom",
+      "tile": 8,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 38,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 4,
+      "asset_id": "sand",
+      "face": "top",
+      "tile": 9,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 51,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 4,
+      "asset_id": "sand",
+      "face": "side",
+      "tile": 10,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 52,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 4,
+      "asset_id": "sand",
+      "face": "bottom",
+      "tile": 11,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 53,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 5,
+      "asset_id": "snow_block",
+      "face": "top",
+      "tile": 12,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 126,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 5,
+      "asset_id": "snow_block",
+      "face": "side",
+      "tile": 13,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 127,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 5,
+      "asset_id": "snow_block",
+      "face": "bottom",
+      "tile": 14,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 128,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 6,
+      "asset_id": "deepslate",
+      "face": "top",
+      "tile": 15,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 93,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 6,
+      "asset_id": "deepslate",
+      "face": "side",
+      "tile": 16,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 94,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 6,
+      "asset_id": "deepslate",
+      "face": "bottom",
+      "tile": 17,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 95,
+        "face": "bottom"
+      }
+    },
+    {
+      "runtime_id": 7,
+      "asset_id": "copper_ore",
+      "face": "top",
+      "tile": 18,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/copper_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 7,
+      "asset_id": "copper_ore",
+      "face": "side",
+      "tile": 19,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/copper_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 7,
+      "asset_id": "copper_ore",
+      "face": "bottom",
+      "tile": 20,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/copper_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 8,
+      "asset_id": "silver_ore",
+      "face": "top",
+      "tile": 21,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/silver_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 8,
+      "asset_id": "silver_ore",
+      "face": "side",
+      "tile": 22,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/silver_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 8,
+      "asset_id": "silver_ore",
+      "face": "bottom",
+      "tile": 23,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/silver_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 9,
+      "asset_id": "gold_ore",
+      "face": "top",
+      "tile": 24,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/gold_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 9,
+      "asset_id": "gold_ore",
+      "face": "side",
+      "tile": 25,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/gold_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 9,
+      "asset_id": "gold_ore",
+      "face": "bottom",
+      "tile": 26,
+      "source": {
+        "archive": "VOXHAVEN_BL3_BL4.zip",
+        "path": "shared/textures/gold_ore.png",
+        "tile": 3
+      }
+    },
+    {
+      "runtime_id": 10,
+      "asset_id": "still_water",
+      "face": "top",
+      "tile": 27,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 147,
+        "face": "top"
+      }
+    },
+    {
+      "runtime_id": 10,
+      "asset_id": "still_water",
+      "face": "side",
+      "tile": 28,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 148,
+        "face": "side"
+      }
+    },
+    {
+      "runtime_id": 10,
+      "asset_id": "still_water",
+      "face": "bottom",
+      "tile": 29,
+      "source": {
+        "archive": "VOXHAVEN_BL_R3_Terrain_Liquids.zip",
+        "tile": 149,
+        "face": "bottom"
+      }
+    }
+  ],
+  "source_sha256": {
+    "VOXHAVEN_BL_R3_Terrain_Liquids.zip": "816b372021c3ebb693570e15bc264dffe594cf986ce70c6c8b58f9fb2946a1ef",
+    "VOXHAVEN_BL3_BL4.zip": "2409baaac50d99b39a5c95f4d87f3691d183478a14e03c1a178f0c9e2f644e28"
+  },
+  "atlas_sha256": "7fa641bcea38228c718696c5c0578b0e9e91e1c11eb714f1b230a67d37cd4508",
+  "checks": {
+    "tile_content": "PASS",
+    "padding": "PASS",
+    "runtime_id_mapping": "PASS",
+    "godot": "NOT RUN",
+    "android": "NOT RUN"
+  }
+}

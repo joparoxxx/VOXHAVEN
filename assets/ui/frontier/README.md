@@ -1,0 +1,5 @@
+# Frontier UI V1
+
+Approved original 2D art, 172 regions in a single shared PNG. The atlas is byte-identical to the review pack. No new GLB, third-party artwork, or fonts. The original editable generator and individual PNGs are in the owner-reviewed ZIP; the atlas and manifest are the in-game source. Use frontier_theme.gd for cached atlas-backed skins and icons. Selection, inventory, construction, farming, etc. assets are included for future screens; no new gameplay is implied. Current work toolbar, tool/role popups, confirmation dialog, status and diagnostics are themed. Minimum button height 48 viewport units (physical dp depends on scaling); verify on Android. Existing input signal connections, camera, mining, save and simulation untouched. No terrain filter change.
+
+Validation: original atlas integrity and 172 region mapping verified; controls regression expanded; Godot 4.5.1 CI and Android physical-device checks pending.

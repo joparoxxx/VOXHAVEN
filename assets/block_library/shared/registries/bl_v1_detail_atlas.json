@@ -1,0 +1,21 @@
+{
+  "id": "bl_v1_detail_atlas",
+  "author": "VOXHAVEN procedural generator",
+  "license": "original project asset; owner license designation pending",
+  "source": "tools/block_factory/generate_detail_atlas.cjs",
+  "path": "assets/block_library/shared/textures/bl_v1_detail_atlas.png",
+  "status": "integrated_candidate",
+  "dimensions": [
+    512,
+    512
+  ],
+  "tile_size": 32,
+  "padding": 4,
+  "slots": 85,
+  "checks": {
+    "generator": "PASS",
+    "padding": "PASS",
+    "Godot": "NOT RUN",
+    "Android": "NOT RUN"
+  }
+}

@@ -1,0 +1,94 @@
+extends SceneTree
+## UI layout and navigation regression, not gameplay changes.
+const Management = preload("res://world/colony_management.gd")
+const Profile = preload("res://world/colonist_profile.gd")
+const Chat = preload("res://world/haven_chat_panel.gd")
+const Colony = preload("res://colony/colony_simulation.gd")
+const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(ok: bool,message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL: ",message)
+
+func _run() -> void:
+	root.size = Vector2i(960,540)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	var menu := Management.new()
+	menu.theme = Frontier.make_theme()
+	root.add_child(menu)
+	var seen := {}
+	for group in Management.GROUPS:
+		for index in group[1]:
+			check(not seen.has(index),"section is not duplicated")
+			seen[index] = true
+	check(seen.size() == Management.SECTIONS.size(),"all management sections reachable")
+	for index in Management.SECTIONS.size():
+		menu.show_section(index)
+		var expected := []
+		for row in Management.PAGES[menu.section_name()]:
+			if not str(row[3]).is_empty(): expected.append(row[0])
+		var shown := []
+		for page in menu.page_count():
+			check(menu.cards.get_child_count() <= Management.PAGE_SIZE,"bounded action page")
+			for button in menu.cards.get_children():
+				if button is Button: shown.append(button.text)
+			if page+1 < menu.page_count(): menu._page(1)
+		check(shown == expected,"all active actions visible exactly once")
+		check(menu.next_page.disabled,"last page cannot overflow")
+		menu._page(-100)
+		check(menu.previous_page.disabled,"first page cannot underflow")
+	menu.show_section(9)
+	menu.popup_centered(Vector2i(700,440))
+	await process_frame
+	await process_frame
+	check(menu.size.y <= root.size.y,"management fits landscape window")
+	_capture("ui_management_actions")
+	menu.tabs.current_tab = 1
+	menu.set_live_summary("Workshop  |  2 queued batches\nFurnace  |  Waiting for fuel")
+	await process_frame
+	_capture("ui_management_data")
+	menu.hide()
+	var profile := Profile.new()
+	profile.theme = Frontier.make_theme()
+	root.add_child(profile)
+	profile.bind_colony(colony,0)
+	profile.popup_centered(Vector2i(550,440))
+	await process_frame
+	check(profile.profile_tabs.get_tab_count() == 5,"five profile pages")
+	check(profile.size.y <= root.size.y,"profile fits landscape window")
+	for tab in 5:
+		profile.profile_tabs.current_tab = tab
+		await process_frame
+		check(profile.name_label.is_visible_in_tree(),"fixed colonist header")
+		_capture("ui_profile_%d" % tab)
+	profile.hide()
+	var chat := Chat.new()
+	chat.theme = Frontier.make_theme()
+	root.add_child(chat)
+	chat.setup(colony)
+	chat.popup_centered(Vector2i(460,360))
+	await process_frame
+	chat.entry.text = "Mag-ipon ng 100 wood"
+	chat._preview()
+	check(not chat.apply_button.disabled and colony.haven.state == "idle","preview remains non-mutating")
+	_capture("ui_haven_chat")
+	chat.hide()
+	check(chat.apply_button.disabled,"closing clears pending confirmation")
+	menu.queue_free()
+	profile.queue_free()
+	chat.queue_free()
+	await process_frame
+	print("UI layout failures: ",failures)
+	quit(0 if failures == 0 else 1)
+
+func _capture(name_text: String) -> void:
+	if DisplayServer.get_name() == "headless": return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://visual_test_output"))
+	var image := root.get_texture().get_image()
+	if image != null and not image.is_empty(): image.save_png("res://visual_test_output/"+name_text+".png")

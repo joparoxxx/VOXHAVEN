@@ -1,0 +1,119 @@
+name: Visual validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [game/colony-foundation]
+    paths:
+      - '.github/workflows/visual-validation.yml'
+concurrency:
+  group: visual-validation-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  visual-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GODOT_VERSION: '4.5.1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/voxhaven/godot
+          key: godot-linux-x64-4.5.1
+      - uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: godot-import-4.5.1-${{ runner.os }}-${{ hashFiles('assets/**', '**/*.import', 'project.godot') }}
+      - name: Install Godot and virtual display
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/voxhaven/godot"
+          binary="$HOME/.cache/voxhaven/godot/godot"
+          if [ ! -x "$binary" ]; then
+            curl --fail --location --retry 3 -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            install /tmp/godot/Godot* "$binary"
+          fi
+          sudo install "$binary" /usr/local/bin/godot
+          if ! dpkg -s xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers libvulkan1
+          fi
+      - name: Configure software Vulkan for editor import
+        run: |
+          set -euo pipefail
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$icd"
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+      - name: Import project resources
+        id: import
+        run: |
+          set -o pipefail
+          timeout 900 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee visual-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' visual-import.log; then exit 1; fi
+      - name: Mobile UI hierarchy and layout regression
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/ui_layout_test.gd 2>&1 | tee visual-ui-layout.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-ui-layout.log; then exit 1; fi
+          grep -Fx 'UI layout failures: 0' visual-ui-layout.log
+      - name: Hauler model import and wheel geometry
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/hauler_models_visual_test.gd 2>&1 | tee visual-hauler-models.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-hauler-models.log; then exit 1; fi
+          grep -Fx 'Hauler model visual import: PASS' visual-hauler-models.log
+      - name: Isolated visual material and geometry suite
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/visual_only_test.gd 2>&1 | tee visual-only.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-only.log; then exit 1; fi
+          grep -Fx 'Visual suite failures: 0' visual-only.log
+      - name: World atmosphere rendering and regression suite (canvas backdrop)
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/atmosphere_visual_test.gd 2>&1 | tee visual-atmosphere.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-atmosphere.log; then exit 1; fi
+          grep -Fx 'Atmosphere failures: 0' visual-atmosphere.log
+      - name: Furnace ignition, animation and extinguishing
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/furnace_visual_test.gd 2>&1 | tee visual-furnace.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL:' visual-furnace.log; then exit 1; fi
+          grep -Fx 'Furnace visual failures: 0' visual-furnace.log
+          for frame in 17_furnace_idle 18_furnace_active 19_furnace_flicker 20_furnace_extinguished; do
+            test -s "visual_test_output/$frame.png" || exit 1
+          done
+      - name: Existing model, texture and animation regressions
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -uo pipefail
+          failed=0
+          for test in terrain_decor_test tree_batching_test asset_cache_test cl1_models_test colonist_models_test; do
+            if ! timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$test.gd" 2>&1 | tee "visual-$test.log"; then failed=1; fi
+            if grep -E 'SCRIPT ERROR:|ERROR:|FAIL' "visual-$test.log"; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Render actual world with simulation frozen
+        if: steps.import.outcome == 'success' && (success() || failure())
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . -- --world-smoke --terrain-preview --visual-static 2>&1 | tee visual-world.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' visual-world.log; then exit 1; fi
+          test -s terrain_preview.png
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxhaven-visual-qa-${{ github.sha }}
+          path: |
+            visual_test_output/*.png
+            visual-import.log
+            visual-*.log
+            terrain_preview.png
+          if-no-files-found: warn
+          retention-days: 14

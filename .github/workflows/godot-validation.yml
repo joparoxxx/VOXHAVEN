@@ -1,6 +1,7 @@
 name: Godot validation
 on:
   workflow_dispatch:
+  # Owner policy: full integration is explicit, never an automatic gameplay push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -49,6 +50,13 @@ jobs:
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --editor --path . --import 2>&1 | tee import.log
           if grep -E 'SCRIPT ERROR:|ERROR:' import.log; then exit 1; fi
+      - name: Mining deadlock and excavation safety regression
+        run: |
+          set -euo pipefail
+          for test in mining_refinement_test dig_depth_test; do
+            timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"
+            if grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then exit 1; fi
+          done
       - name: Registry test
         run: |
           set -o pipefail
@@ -57,13 +65,27 @@ jobs:
       - name: Voxel data test
         run: |
           set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/world_generation_v2_test.gd 2>&1 | tee worldgen-v2.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|FAIL' worldgen-v2.log; then exit 1; fi
           timeout 180 godot --headless --path . --script res://tests/voxel_world_test.gd 2>&1 | tee voxel.log
+          timeout 180 godot --headless --path . --script res://tests/water_blocks_test.gd 2>&1 | tee water.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' water.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR:|ERROR:' voxel.log; then exit 1; fi
       - name: Scene smoke test
         run: |
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . res://scenes/asset_lab.tscn -- --smoke 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:' smoke.log; then exit 1; fi
+      - name: BL-R7 architecture lab smoke
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . res://scenes/asset_lab.tscn -- --architecture --smoke 2>&1 | tee architecture_smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' architecture_smoke.log; then exit 1; fi
+      - name: BL-R7 props lab smoke
+        run: |
+          set -o pipefail
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . res://scenes/asset_lab.tscn -- --props --smoke 2>&1 | tee props_smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' props_smoke.log; then exit 1; fi
       - name: Chunk mesh test
         run: |
           set -o pipefail
@@ -72,26 +94,90 @@ jobs:
       - name: World persistence test
         run: |
           set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/furniture_test.gd 2>&1 | tee furniture.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' furniture.log; then exit 1; fi
+          timeout 180 godot --headless --path . --script res://tests/house_shell_test.gd 2>&1 | tee house_shell.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' house_shell.log; then exit 1; fi
+          timeout 180 godot --headless --path . --script res://tests/wood_delivery_test.gd 2>&1 | tee wood_delivery.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' wood_delivery.log; then exit 1; fi
+          timeout 180 godot --headless --path . --script res://tests/wood_blueprint_test.gd 2>&1 | tee wood_blueprint.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' wood_blueprint.log; then exit 1; fi
+          timeout 180 godot --headless --path . --script res://tests/wood_voxel_test.gd 2>&1 | tee wood_voxel.log || exit 1
+          if grep -E 'SCRIPT ERROR:|ERROR:' wood_voxel.log; then exit 1; fi
           timeout 180 godot --headless --path . --script res://tests/world_save_test.gd 2>&1 | tee persistence.log
+          timeout 180 godot --headless --path . --script res://tests/saved_world_cache_test.gd 2>&1 | tee saved_cache.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' saved_cache.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR:|ERROR:' persistence.log; then exit 1; fi
       - name: Terrain decoration test
         run: |
           set -o pipefail
           timeout 180 godot --headless --path . --script res://tests/terrain_decor_test.gd 2>&1 | tee decor.log
           if grep -E 'SCRIPT ERROR:|ERROR:' decor.log; then exit 1; fi
+      - name: BL-R8 tree instancing regression
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/tree_batching_test.gd 2>&1 | tee tree_batching.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' tree_batching.log; then exit 1; fi
+      - name: BL-R8 asset cache and atlas regression
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/asset_cache_test.gd 2>&1 | tee asset_cache.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' asset_cache.log; then exit 1; fi
+      - name: BL-R7 architecture visual library
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/architecture_test.gd 2>&1 | tee architecture.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' architecture.log; then exit 1; fi
+      - name: BL-R7 props visual library
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/props_test.gd 2>&1 | tee props.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' props.log; then exit 1; fi
+      - name: BL-R9 cross-library asset audit
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/asset_integration_audit_test.gd 2>&1 | tee asset_integration_audit.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' asset_integration_audit.log; then exit 1; fi
       - name: Terrain atlas test
         run: |
           set -o pipefail
           timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . --script res://tests/terrain_atlas_test.gd 2>&1 | tee atlas.log
           if grep -E 'SCRIPT ERROR:|ERROR:' atlas.log; then exit 1; fi
+      - name: Cube World character model and animation validation
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/colonist_models_test.gd 2>&1 | tee colonist_models.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' colonist_models.log; then exit 1; fi
+      - name: CL1 model and animation integration
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . --script res://tests/cl1_models_test.gd 2>&1 | tee cl1_models.log
+          if grep -E 'SCRIPT ERROR:|ERROR:' cl1_models.log; then exit 1; fi
+      - name: Colony simulation and AI tests
+        run: |
+          set -o pipefail
+          failed=()
+          for test in haven_intelligence_test settlement_progression_test event_director_test environment_test settlement_test equipment_progression_test scaffold_test colonist_v2_gameplay_test controls_test camera_controls_test colonist_profile_test selection_concurrency_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test mining_support_camera_test mining_jobs_test role_and_mine_tool_test worker_jobs_test beacon_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test woodcut_stockpile_test stockpile_view_test; do
+            if ! timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"; then
+              failed+=("$test")
+            elif grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then
+              failed+=("$test")
+            fi
+          done
+          if (( ${#failed[@]} > 0 )); then
+            printf 'Failed gameplay tests: %s\n' "${failed[*]}"
+            exit 1
+          fi
       - name: World rendering smoke test
         run: |
           set -o pipefail
-          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . -- --world-smoke 2>&1 | tee world.log
+          timeout 180 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path . -- --world-smoke --terrain-preview 2>&1 | tee world.log
           if grep -E 'SCRIPT ERROR:|ERROR:' world.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: godot-validation-logs
-          path: '*.log'
+          path: |
+            *.log
+            terrain_preview.png
           retention-days: 3
