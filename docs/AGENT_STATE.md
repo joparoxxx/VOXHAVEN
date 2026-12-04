@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-04 — Visual failure recovery
+- Visual validation 47342561544 failed on b299bee: duplicate HUD resized connection and outdated weather maximum assertion (auto-climate mode 4 is valid).
+- Corrected dock callbacks and expanded weather boundary regression; registered atmosphere validation in full Godot CI. New full run pending; physical Android remains NOT RUN.
+
 ## 2026-12-04 — Owner CI policy override
 - Run full Godot validation on every development change batch, including minor and visual/UI changes; no additional approval required. Focused workflows are supplementary, APK remains owner-requested only. Previous scope-only and manual-only instructions are superseded.
 
