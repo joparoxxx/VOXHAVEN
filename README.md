@@ -1,5 +1,7 @@
 # Voxhaven
 
+Phase 3 remaining slice: derived furnished rooms and housing readiness, queued blueprint copy with Stone foundation option, and construction-cap save/cancel stress regressions. Demolition terrain 47267017398 PASS. Full integrated validation pending; Android physical and recruitment acceptance separate.
+
 Current Phase 3.4: construction catalog validated (terrain 47262659094, 11/11); furniture demolition now revalidates full footprint, protection and reach, with exact salvage and full-drop recovery regression pending. Device QA separate.
 
 Current Phase 3.3: construction catalog shortcuts and read-only queue inspection; Phase 3.2 terrain CI 11/11 PASS (47232473322). New focused validation pending; physical device QA separate.

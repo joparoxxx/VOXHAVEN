@@ -49,7 +49,8 @@ const PAGES := {
 		["Furniture · Bed","Queue a two-cell bed for resting; 2 Wood or 4 Planks.","rest","build_bed"],
 		["Blueprint · House","Preview the 62-component house, including door, bed and stairs.","blueprint","build_house"],
 		["Inspect blueprint","Tap a queued component to see its state, recipe and priority.","inspect","inspect"],
-		["Additional furniture & rooms","Tables, functional room rules and additional utilities.","rest",""],
+		["Housing and rooms","Live summary counts supported roofed rooms with beds, doors and bounded depot access. Additional utilities remain planned.","rest",""],
+		["Copy blueprint","Select an area with queued orders; Work orders → Copy queued blueprints or Stone foundation. Preview and confirm at a new site.","blueprint","select"],
 		["Cancel construction","Cancel a designated site via the existing Cancel tool.","cancel_order","cancel"]],
 	"Zones": [
 		["Inspect terrain","Read block information by tapping a block.","inspect","inspect"],

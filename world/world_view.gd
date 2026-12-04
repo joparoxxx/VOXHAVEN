@@ -27,6 +27,14 @@ const FurnitureVisuals = preload("res://world/props_visual_library.gd")
 const FurnaceView = preload("res://world/furnace_view.gd")
 const ArchitectureVisuals = preload("res://world/architecture_visual_library.gd")
 const HOUSE_SHELL := 1001
+const COPIED_BLUEPRINT := 1004
+const BlueprintCopy = preload("res://colony/blueprint_copy.gd")
+const Housing = preload("res://colony/housing.gd")
+var copied_blueprint: Dictionary = {}
+var housing_cache: Dictionary = {}
+var housing_revision := -1
+var housing_world_id := -1
+var housing_depot := Vector3i.ZERO
 const FarmJobs = preload("res://colony/farm_jobs.gd")
 const Balance = preload("res://colony/needs_balance.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
@@ -483,6 +491,8 @@ func _ready() -> void:
 	place_material_selector.add_item("Access · Door",BuilderJobs.DOOR_JOB)
 	place_material_selector.add_item("Furniture · Bed",BuilderJobs.BED_JOB)
 	place_material_selector.add_item("Blueprint · House",HOUSE_SHELL)
+	place_material_selector.add_item("Blueprint · Copied orders",COPIED_BLUEPRINT)
+	place_material_selector.set_item_disabled(place_material_selector.get_item_index(COPIED_BLUEPRINT),true)
 	place_material_selector.add_item("Structure · Stone",World.Block.STONE)
 	place_material_selector.custom_minimum_size = Vector2(136,48)
 	place_material_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
@@ -608,7 +618,7 @@ func _ready() -> void:
 	area_work_menu = MenuButton.new()
 	area_work_menu.text = "Work orders"
 	area_work_menu.custom_minimum_size.y = 48
-	for label in ["Pause selected","Resume selected","Prefer selected","Normal priority"]:
+	for label in ["Pause selected","Resume selected","Prefer selected","Normal priority","Copy queued blueprints","Copy with Stone foundation"]:
 		area_work_menu.get_popup().add_item(label)
 	area_work_menu.get_popup().id_pressed.connect(_on_area_work_command)
 	quick_bar.add_child(area_work_menu)
@@ -840,12 +850,30 @@ func _refresh_layer_objects() -> void:
 
 func _on_area_work_command(id: int) -> void:
 	if selection_stage != 2 or camera_control_enabled or selection_count() < 1 or selection_count() > colony.dig.MAX_COLUMNS: return
+	if id in [4,5]:
+		_copy_area_blueprint(id == 5)
+		return
 	var modes := ["pause","resume","high","normal"]
 	if id < 0 or id >= modes.size(): return
 	var keys := _selection_columns()
 	var mines: int = colony.dig.set_column_state(keys,modes[id])
 	var builds: int = colony.builder.set_order_state(keys,modes[id])
 	status.text = "%s: %d excavation columns and %d build orders" % [modes[id].capitalize(),mines,builds]
+
+func _copy_area_blueprint(stone_foundation: bool) -> void:
+	var plan := BlueprintCopy.capture(colony.builder,_selection_columns(),stone_foundation)
+	if plan.is_empty():
+		status.text = "Copy requires queued non-scaffold orders and their pending dependencies."
+		return
+	if place_material_selector == null: return
+	var index := place_material_selector.get_item_index(COPIED_BLUEPRINT)
+	if index < 0: return
+	copied_blueprint = plan
+	clear_selection()
+	place_material_selector.set_item_disabled(index,false)
+	place_material_selector.select(index)
+	_on_place_material_selected(index)
+	select_action("Place")
 
 func _request_cancel_area_orders() -> void:
 	if area_cancel_dialog != null and selection_stage == 2 and not camera_control_enabled:
@@ -1055,6 +1083,19 @@ func _management_command(command: String) -> void:
 				camera_switch.button_pressed = not camera_switch.button_pressed
 		"close": pass
 
+# Geometry assessment only when the management section is visible and
+# world identity/revision or depot changes. Supply and population are live.
+func _housing_summary() -> String:
+	if world == null: return "Housing unavailable"
+	var depot: Vector3i = colony.logistics.depot
+	if housing_world_id != world.get_instance_id() or housing_revision != world.edit_revision or housing_depot != depot:
+		housing_cache = Housing.assess(world,depot)
+		housing_world_id = world.get_instance_id()
+		housing_revision = world.edit_revision
+		housing_depot = depot
+	var report := Housing.capacity(housing_cache,colony.living_workers(),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER))
+	return "Housing: %d furnished rooms | %d beds | %d accessible (bounded search) | %d unchecked\nPopulation: %d | Supply-supported: %d | Unhoused: %d | Spare: %d\nOne meal and drink per supported resident; stock snapshot only. Recruitment remains disabled." % [housing_cache.get("rooms",0),housing_cache.get("beds",0),report["housing"],housing_cache.get("unchecked",0),report["living"],report["supported"],report["unhoused"],report["spare"]]
+
 func _refresh_management() -> void:
 	if colony_management == null or not colony_management.visible:
 		return
@@ -1103,13 +1144,13 @@ func _refresh_management() -> void:
 			result += "\n\nFurnace: %s | Ore buffered: %d | Wood fuel: %d\n%s\nQueued: %d / 16 | Repeat: %s\n%s" % ["Not designated" if colony.furnace.station == null else str(colony.furnace.station),colony.furnace.buffered,logistics.available_units(ResourceTypes.WOOD),colony.furnace.recipe_label(),colony.furnace.queue_size(),colony.furnace.repeat_label(),colony.furnace.issue()]
 			result += "\nQueue: " + colony.furnace.queue_label() + (" | PAUSED" if colony.furnace.paused else "")
 		"Construction":
-			result = colony.builder.construction_summary()
+			result = colony.builder.construction_summary()+"\n\n"+_housing_summary()
 		"Zones":
 			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
 		"Events & alerts":
 			result = "No active alerts." if active_alerts.is_empty() else "\n\n".join(active_alerts)
 		"Needs & health":
-			var lines := PackedStringArray()
+			var lines := PackedStringArray([_housing_summary()])
 			lines.append("Food: %d | Drinking water: %d | Shores: %d / %d" % [logistics.available_units(ResourceTypes.FOOD),logistics.available_units(ResourceTypes.DRINKING_WATER),colony.water.sites.size(),WaterJobs.MAX_SITES])
 			var living := colony.living_workers()
 			var food_seconds := Balance.reserve_seconds(logistics.available_units(ResourceTypes.FOOD),living,Needs.MEAL_RELIEF,Balance.HUNGER_PER_SECOND)
@@ -2252,7 +2293,9 @@ func _on_place_material_selected(index: int) -> void:
 
 func _show_place_status() -> void:
 	if status == null: return
-	if place_material == HOUSE_SHELL:
+	if place_material == COPIED_BLUEPRINT:
+		status.text = "Copied blueprint: "+BlueprintCopy.cost(copied_blueprint)+". Tap destination to preview; tap again to queue."
+	elif place_material == HOUSE_SHELL:
 		status.text = "House: 62 components, 124 Wood or 248 Planks (mix by component). Tap to preview; tap again to queue. Includes an openable door, bed and block stairs."
 	elif place_material in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
 		status.text = "Place %s: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
@@ -2548,7 +2591,9 @@ func pick_block(screen: Vector2) -> void:
 				if colony.builder.cancel(candidate): remove_build_marker(candidate)
 			status.text = "Cancelled %d dig columns; mining %s, tree %s" % [count,str(mined),str(chopped)]
 		"Place":
-			if place_material == HOUSE_SHELL:
+			if place_material == COPIED_BLUEPRINT:
+				_place_copied_blueprint(p)
+			elif place_material == HOUSE_SHELL:
 				_place_house_shell(p)
 			else:
 				if colony.builder.cancel(p):
@@ -2638,6 +2683,23 @@ func _workers_can_reach(p: Vector3i) -> bool:
 		if c.position == p or not Nav.route(world,c.position,p).is_empty():
 			return true
 	return false
+
+func _place_copied_blueprint(origin: Vector3i) -> void:
+	var problem := BlueprintCopy.issue(copied_blueprint,origin,colony.builder)
+	var positions := BlueprintCopy.preview(copied_blueprint,origin,colony.builder)
+	if not problem.is_empty():
+		show_house_preview(origin,positions,false,true,COPIED_BLUEPRINT)
+		status.text = "Cannot copy: "+problem
+	elif not build_preview_active or build_preview_position != origin or build_preview_block != COPIED_BLUEPRINT:
+		show_house_preview(origin,positions,true,true,COPIED_BLUEPRINT)
+		status.text = BlueprintCopy.cost(copied_blueprint)+". Tap again to queue; delivery routes checked when assigned."
+	elif BlueprintCopy.queue(copied_blueprint,origin,colony.builder):
+		clear_build_preview()
+		show_build_markers(BlueprintCopy.anchors(copied_blueprint,origin))
+		status.text = "Copied blueprint queued; source unchanged."
+	else:
+		clear_build_preview()
+		status.text = "Copy rejected; conditions changed."
 
 func _place_house_shell(origin: Vector3i) -> void:
 	var problem := HouseShell.issue(colony.builder,origin)
