@@ -63,7 +63,7 @@ func _ready() -> void:
 	var previous := Button.new()
 	previous.tooltip_text = "Previous colonist"
 	Frontier.decorate(previous, "chevron_left", "FrontierUtility")
-	previous.custom_minimum_size = Vector2(52,48)
+	previous.custom_minimum_size = Vector2(52,56)
 	navigation.add_child(previous)
 	previous.pressed.connect(change_colonist.bind(-1))
 	portrait = TextureRect.new()
@@ -76,14 +76,14 @@ func _ready() -> void:
 	name_label = Label.new()
 	name_label.add_theme_font_size_override("font_size", 22)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	navigation.add_child(name_label)
 	var next := Button.new()
 	next.tooltip_text = "Next colonist"
 	Frontier.decorate(next, "chevron_right", "FrontierUtility")
-	next.custom_minimum_size = Vector2(52,48)
+	next.custom_minimum_size = Vector2(52,56)
 	navigation.add_child(next)
 	next.pressed.connect(change_colonist.bind(1))
 	profile_tabs = TabContainer.new()
@@ -100,14 +100,14 @@ func _ready() -> void:
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Colonist name"
 	name_edit.max_length = Names.MAX_LENGTH
-	name_edit.custom_minimum_size.y = 48
+	name_edit.custom_minimum_size.y = 56
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_submitted.connect(_submit_name)
 	name_row.add_child(name_edit)
 	var random_button := Button.new()
 	random_button.tooltip_text = "Suggest a random name"
 	Frontier.decorate(random_button, "refresh", "FrontierUtility")
-	random_button.custom_minimum_size = Vector2(48,48)
+	random_button.custom_minimum_size = Vector2(48,56)
 	name_row.add_child(random_button)
 	random_button.pressed.connect(suggest_name)
 	var rename_button := Button.new()
@@ -140,7 +140,7 @@ func _ready() -> void:
 	contents.add_child(move_row)
 	move_button = Button.new()
 	move_button.text = "Move to…"
-	move_button.custom_minimum_size.y = 48
+	move_button.custom_minimum_size.y = 56
 	move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Frontier.decorate(move_button,"select","FrontierUtility")
 	move_button.pressed.connect(func():
@@ -148,7 +148,7 @@ func _ready() -> void:
 	move_row.add_child(move_button)
 	cancel_move_button = Button.new()
 	cancel_move_button.text = "Stop move"
-	cancel_move_button.custom_minimum_size.y = 48
+	cancel_move_button.custom_minimum_size.y = 56
 	cancel_move_button.pressed.connect(func():
 		if colony != null and selected_index < colony.colonists.size():
 			colony.cancel_move(colony.colonists[selected_index].id)
@@ -156,7 +156,7 @@ func _ready() -> void:
 	move_row.add_child(cancel_move_button)
 	locate_button = Button.new()
 	locate_button.text = "Locate colonist"
-	locate_button.custom_minimum_size.y = 48
+	locate_button.custom_minimum_size.y = 56
 	Frontier.decorate(locate_button,"colonist","FrontierUtility")
 	locate_button.pressed.connect(func(): locate_requested.emit(selected_index))
 	contents.add_child(locate_button)
@@ -167,7 +167,7 @@ func _ready() -> void:
 	needs_panel.add_child(needs)
 	var needs_title := Label.new()
 	needs_title.text = "WELLBEING"
-	needs_title.add_theme_font_size_override("font_size", 15)
+	needs_title.add_theme_font_size_override("font_size", 16)
 	needs_title.add_theme_color_override("font_color", Frontier.MUTED)
 	needs.add_child(needs_title)
 	for key in NEEDS:
@@ -176,10 +176,10 @@ func _ready() -> void:
 	var job_label := Label.new()
 	job_label.text = "ASSIGNED JOB"
 	job_label.add_theme_color_override("font_color", Frontier.MUTED)
-	job_label.add_theme_font_size_override("font_size", 15)
+	job_label.add_theme_font_size_override("font_size", 16)
 	contents.add_child(job_label)
 	role_selector = OptionButton.new()
-	role_selector.custom_minimum_size.y = 48
+	role_selector.custom_minimum_size.y = 56
 	role_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	role_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
 	role_selector.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
@@ -206,7 +206,7 @@ func _ready() -> void:
 	zone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(zone_label)
 	zone_selector = OptionButton.new()
-	zone_selector.custom_minimum_size.y = 48
+	zone_selector.custom_minimum_size.y = 56
 	for radius in [0,8,16,32]:
 		zone_selector.add_item("Unrestricted" if radius == 0 else "Set zone ±%d blocks here" % radius,radius)
 	zone_selector.item_selected.connect(func(index: int):
@@ -217,7 +217,7 @@ func _ready() -> void:
 	contents.add_child(zone_selector)
 	var recenter := Button.new()
 	recenter.text = "Recenter zone at colonist"
-	recenter.custom_minimum_size.y = 48
+	recenter.custom_minimum_size.y = 56
 	recenter.pressed.connect(func():
 		if colony != null and selected_index < colony.colonists.size():
 			var worker = colony.colonists[selected_index]
@@ -226,7 +226,7 @@ func _ready() -> void:
 			refresh())
 	contents.add_child(recenter)
 	shift_selector = OptionButton.new()
-	shift_selector.custom_minimum_size.y = 48
+	shift_selector.custom_minimum_size.y = 56
 	shift_selector.add_item("Day work / night rest",0)
 	shift_selector.add_item("Night work / day rest",1)
 	shift_selector.item_selected.connect(func(index: int):
@@ -242,7 +242,7 @@ func _ready() -> void:
 	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(tool_label)
 	tool_selector = OptionButton.new()
-	tool_selector.custom_minimum_size.y = 48
+	tool_selector.custom_minimum_size.y = 56
 	for tool in Tools.IDS: tool_selector.add_item(Tools.label(tool),tool+1)
 	tool_selector.item_selected.connect(select_tool)
 	contents.add_child(tool_selector)
@@ -252,7 +252,7 @@ func _ready() -> void:
 	contents.add_child(tool_description)
 	repair_wood_button = Button.new()
 	repair_wood_button.text = "Repair Wood tool (2 Wood)"
-	repair_wood_button.custom_minimum_size.y = 48
+	repair_wood_button.custom_minimum_size.y = 56
 	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
 	repair_wood_button.pressed.connect(_repair_wood_tool)
 	contents.add_child(repair_wood_button)
@@ -260,13 +260,13 @@ func _ready() -> void:
 	enhancement_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(enhancement_status)
 	enhance_tool_button = Button.new()
-	enhance_tool_button.custom_minimum_size.y = 48
+	enhance_tool_button.custom_minimum_size.y = 56
 	Frontier.decorate(enhance_tool_button,"build","FrontierUtility")
 	enhance_tool_button.pressed.connect(_enhance_tool)
 	contents.add_child(enhance_tool_button)
 	maintenance_toggle = CheckButton.new()
 	maintenance_toggle.text = "Auto repair / replace tools"
-	maintenance_toggle.custom_minimum_size.y = 48
+	maintenance_toggle.custom_minimum_size.y = 56
 	maintenance_toggle.toggled.connect(func(enabled: bool):
 		if colony == null or selected_index >= colony.colonists.size(): return
 		colony.colonists[selected_index].auto_maintain = enabled
@@ -288,12 +288,12 @@ func _ready() -> void:
 	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(bag_status)
 	bag_upgrade_button = Button.new()
-	bag_upgrade_button.custom_minimum_size.y = 48
+	bag_upgrade_button.custom_minimum_size.y = 56
 	Frontier.decorate(bag_upgrade_button,"build","FrontierUtility")
 	bag_upgrade_button.pressed.connect(_upgrade_bag)
 	contents.add_child(bag_upgrade_button)
 	bag_material_button = Button.new()
-	bag_material_button.custom_minimum_size.y = 48
+	bag_material_button.custom_minimum_size.y = 56
 	Frontier.decorate(bag_material_button,"build","FrontierUtility")
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
