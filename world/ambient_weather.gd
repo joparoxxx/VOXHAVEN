@@ -8,6 +8,7 @@ const RAIN_SPAN := 26.0
 const RAIN_HEIGHT := 16.0
 const NAMES := ["Clear","Rain","Snow","Storm"]
 const GROUND_COUNT := 16
+const GROUND_SAMPLES_PER_FRAME := 2
 var mode := 0
 var batch: MultiMeshInstance3D
 var phase := 0.0
@@ -20,6 +21,9 @@ var ground_rain: ArrayMesh
 var ground_snow: BoxMesh
 var ground_elapsed := 1.0
 var ground_cycle := 0
+var ground_cursor := GROUND_COUNT
+var ground_sample_center := Vector3.ZERO
+var ground_pending := PackedVector3Array()
 var ground_center := Vector3(INF,INF,INF)
 var snow_cover := 0.0
 
@@ -59,6 +63,8 @@ func set_mode(value: int) -> void:
 	var next := clampi(value,0,3)
 	if next != mode:
 		ground_points.clear()
+		ground_pending.clear()
+		ground_cursor = GROUND_COUNT
 		ground_elapsed = 1.0
 		snow_cover = 0.0
 		if is_instance_valid(ground_batch): ground_batch.visible = false
@@ -145,15 +151,21 @@ func _update_ground(delta: float, center: Vector3, query: Callable) -> void:
 		return
 	_ensure_ground()
 	ground_elapsed += delta
-	# Fixed 16 samples per second, or when the camera moves over four blocks.
-	if ground_elapsed >= 1.0 or ground_center.distance_to(center) > 4.0:
+	# Spread each 16-column refresh across frames. Keep the last complete
+	# result until a new batch finishes; never scan all columns in one frame.
+	if ground_cursor == GROUND_COUNT and (ground_elapsed >= 1.0 or ground_center.distance_to(center) > 4.0):
 		ground_elapsed = 0.0
-		ground_center = center
+		ground_sample_center = center
 		ground_cycle += 1
-		ground_points.clear()
-		for i in GROUND_COUNT:
-			var x := floori(center.x)+int(i%4)*3-5
-			var z := floori(center.z)+floori(float(i)/4.0)*3-5
+		ground_pending.clear()
+		ground_cursor = 0
+	if ground_cursor < GROUND_COUNT:
+		var stop := mini(ground_cursor+GROUND_SAMPLES_PER_FRAME,GROUND_COUNT)
+		while ground_cursor < stop:
+			var i := ground_cursor
+			ground_cursor += 1
+			var x := floori(ground_sample_center.x)+int(i%4)*3-5
+			var z := floori(ground_sample_center.z)+floori(float(i)/4.0)*3-5
 			if mode != 2:
 				x += (i*7+ground_cycle)%3-1
 				z += (i*11+ground_cycle*5)%3-1
@@ -162,7 +174,10 @@ func _update_ground(delta: float, center: Vector3, query: Callable) -> void:
 				var hit: Vector3 = point
 				if mode != 2:
 					hit += Vector3(float((i*17)%7-3)*0.055,0.0,float((i*13)%7-3)*0.055)
-				ground_points.append(hit)
+				ground_pending.append(hit)
+		if ground_cursor == GROUND_COUNT:
+			ground_points = ground_pending.duplicate()
+			ground_center = ground_sample_center
 	ground_batch.visible = true
 	var wanted_mesh: Mesh = ground_snow if mode == 2 else ground_rain
 	if ground_batch.multimesh.mesh != wanted_mesh: ground_batch.multimesh.mesh = wanted_mesh

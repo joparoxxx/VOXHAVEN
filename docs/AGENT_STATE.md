@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Recurring frame-spike investigation
+- Rain validation #228 PASS; Android APK run 47479899889 PASS, physical user reports intermittent hitching. Code audit: fixed simulation/HUD 250ms batches, wildlife spawn attempts each HUD poll, 16 weather column scans each second, main-thread chunk mesh/collision/decor upload, synchronous 60s autosave. These are candidates, not measured phone root cause. Weather sampler now refreshes max two columns per frame and atomically publishes 16 results; wildlife discovery polling lowered to once per second (movement unchanged). Added stage timings for slow frames, log throttled to 1/sec, CPU time vs incoming frame gap distinguished. Full validation on correction required. Device trace remains needed.
+
 ## 2026-12-05 — Rain import correction
 - Full validation #227 (409a782) FAIL at import: `ambient_weather.gd:167`, mixed BoxMesh/ArrayMesh ternary inferred Variant under warnings-as-errors. Explicit common `Mesh` type fixes the source expression without changing rain behavior. Full validation required on corrected commit; visual/performance acceptance pending.
 

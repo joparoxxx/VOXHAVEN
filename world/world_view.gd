@@ -65,6 +65,12 @@ const SAVE_PATH := "user://world.json"
 const MIN_RADIUS := 2
 const MAX_RADIUS := 4
 const HUD_UPDATE_INTERVAL := 0.25
+const WILDLIFE_SCAN_INTERVAL := 1.0
+const PERF_NAMES := ["camera/stream queue","simulation","wildlife motion","wildlife scan","HUD/markers","weather/FX","autosave","colonist visuals","chunk upload/decor","chunk dispatch"]
+var _wildlife_scan_elapsed := 1.0
+var _perf_sections := PackedInt64Array([0,0,0,0,0,0,0,0,0,0])
+var _perf_last_log_us: int = -1000000
+var _perf_last_spike := "No spike recorded"
 const UNLOAD_BUFFER := 1
 var render_radius := MIN_RADIUS
 var worker := Thread.new()
@@ -2114,6 +2120,7 @@ func update_info() -> void:
 		return
 	diagnostics.text = "FPS %d | Chunks %d | Queue %d | Mesh %s | Gravity/s %d | AI/s %d\nTime %ds | Dig %d" % [Engine.get_frames_per_second(),chunks.size(),pending.size(),"BUSY" if worker.is_started() else "idle",gravity_probes_per_sec,job_searches_per_sec,int(colony.elapsed),colony.dig.columns.size()]
 	diagnostics.text += "\nDraw %d | Prim %d | Frame %.1f ms | Tex %s | Engine %s" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,_memory_label(Performance.RENDER_TEXTURE_MEM_USED),_memory_label(Performance.MEMORY_STATIC)]
+	diagnostics.text += "\nLast spike: "+_perf_last_spike
 	if selected_index >= 0 and selected_index < colony.colonists.size():
 		var c = colony.colonists[selected_index]
 		diagnostics.text += "\n%s / %s / %s | HP %d | Stamina %d" % [c.display_name,c.job_role,c.activity,int(c.health),int(c.stamina)]
@@ -3338,7 +3345,26 @@ func _sync_wildlife_views(seconds: float) -> void:
 		wildlife_views[key].sync(wildlife.animals[key],seconds)
 		wildlife_views[key].visible = layer_y == World.HEIGHT-1
 
+func _perf_mark(slot: int, started: int) -> int:
+	var now := Time.get_ticks_usec()
+	_perf_sections[slot] = now-started
+	return now
+
+func _perf_report(started: int, delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var cpu_us := now-started
+	if cpu_us < 33000 and delta < 0.05: return
+	if now-_perf_last_log_us < 1000000: return
+	_perf_last_log_us = now
+	var top := 0
+	for i in range(1,_perf_sections.size()):
+		if _perf_sections[i] > _perf_sections[top]: top = i
+	_perf_last_spike = "CPU %.1f ms | frame gap %.1f ms | %s %.1f ms" % [cpu_us/1000.0,delta*1000.0,PERF_NAMES[top],_perf_sections[top]/1000.0]
+	print("[VOXHAVEN PERF] ",_perf_last_spike," | stages us=",_perf_sections," | chunks=",chunks.size()," | pending=",pending.size())
+
 func _process(_delta: float) -> void:
+	var frame_started := Time.get_ticks_usec()
+	var checkpoint := frame_started
 	# Gesture events are batched here, not applied separately at touch rate.
 	if camera_dirty:
 		camera_dirty = false
@@ -3346,11 +3372,19 @@ func _process(_delta: float) -> void:
 	if chunk_check_dirty:
 		chunk_check_dirty = false
 		refresh_chunks()
+	checkpoint = _perf_mark(0,checkpoint)
 	var before := colony.elapsed
 	if simulation_speed > 0.0: colony.advance(_delta*simulation_speed)
+	checkpoint = _perf_mark(1,checkpoint)
 	if not wildlife.animals.is_empty():
 		wildlife.advance(colony.elapsed-before,colony.colonists,_wildlife_exclusions())
 	_sync_wildlife_views(_delta*simulation_speed)
+	checkpoint = _perf_mark(2,checkpoint)
+	_wildlife_scan_elapsed += _delta
+	if _wildlife_scan_elapsed >= WILDLIFE_SCAN_INTERVAL:
+		_wildlife_scan_elapsed = 0.0
+		wildlife.sync_chunks(chunks.keys(),center_chunk,colony.colonists,_wildlife_exclusions())
+	checkpoint = _perf_mark(3,checkpoint)
 	metric_elapsed += _delta
 	if metric_elapsed >= 1.0:
 		metric_elapsed = fmod(metric_elapsed,1.0)
@@ -3361,10 +3395,10 @@ func _process(_delta: float) -> void:
 	hud_elapsed += _delta
 	if hud_elapsed >= HUD_UPDATE_INTERVAL:
 		hud_elapsed = 0.0
-		wildlife.sync_chunks(chunks.keys(),center_chunk,colony.colonists,_wildlife_exclusions())
 		update_info()
 		_refresh_layer_objects()
 		_update_mining_cracks()
+	checkpoint = _perf_mark(4,checkpoint)
 	if is_instance_valid(visual_fx): visual_fx.tick(_delta)
 	if is_instance_valid(furnace_marker):
 		furnace_marker.set_burning(FurnaceView.active_processing(colony.furnace),bool(graphics_options.get("shadows",false)))
@@ -3373,11 +3407,13 @@ func _process(_delta: float) -> void:
 	if sky_atmosphere.active: sky_atmosphere.set_viewport_size(get_viewport().get_texture().get_size())
 	sky_atmosphere.tick(_delta,atmosphere_options if not atmosphere_options.is_empty() else graphics_options,full_atmosphere)
 	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,full_atmosphere,_weather_surface)
+	checkpoint = _perf_mark(5,checkpoint)
 	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
 			autosave_elapsed = 0.0
 			if not save_colony(): status.text = "Autosave failed"
+	checkpoint = _perf_mark(6,checkpoint)
 	for colonist in colony.colonists:
 		if colonist_views.has(colonist.id):
 			var view = colonist_views[colonist.id]
@@ -3389,12 +3425,14 @@ func _process(_delta: float) -> void:
 					view.jump_active = false
 				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
 	_sync_move_markers()
+	checkpoint = _perf_mark(7,checkpoint)
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and (in_window(active_key) or chunks.has(active_key)):
 			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays),Mesher.upload_relief(arrays))
 		elif (in_window(active_key) or chunks.has(active_key)) and not pending.has(active_key):
 			pending.append(active_key)
+	checkpoint = _perf_mark(8,checkpoint)
 	if not worker.is_started() and not pending.is_empty():
 		active_key = pending.pop_front()
 		active_revision = revision
@@ -3402,6 +3440,8 @@ func _process(_delta: float) -> void:
 		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas,layer_y)) != OK:
 			var generated := Mesher.generate(snapshot,active_key,atlas,layer_y)
 			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated),Mesher.upload_relief(generated))
+	_perf_mark(9,checkpoint)
+	_perf_report(frame_started,_delta)
 	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
 		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
 		if smoke_ok and "--terrain-preview" in OS.get_cmdline_user_args():

@@ -117,7 +117,12 @@ func _run() -> void:
 	scene.add_child(weather)
 	options["weather"] = 1
 	weather.set_mode(1)
-	weather.tick(0.25,Vector3.ZERO,true,_surface)
+	weather.tick(0.01,Vector3.ZERO,true,_surface)
+	check(queries == Weather.GROUND_SAMPLES_PER_FRAME,"rain ground probes capped per frame")
+	for frame in range(1,ceili(float(Weather.GROUND_COUNT)/Weather.GROUND_SAMPLES_PER_FRAME)):
+		var previous_queries := queries
+		weather.tick(0.01,Vector3.ZERO,true,_surface)
+		check(queries-previous_queries <= Weather.GROUND_SAMPLES_PER_FRAME,"ground refresh remains bounded")
 	check(weather.ground_points.size() == Weather.GROUND_COUNT and queries == Weather.GROUND_COUNT,"rain splash surface sample budget")
 	check(weather.batch.multimesh.visible_instance_count == Weather.RAIN_COUNT and Weather.RAIN_COUNT < Weather.COUNT,"normal rain uses bounded density")
 	check(weather.rain_mesh.size.x < 0.025 and weather.rain_mesh.size.y > 0.5,"thin rain streak geometry")
@@ -139,7 +144,8 @@ func _run() -> void:
 	await capture("14c_rain_motion.png")
 	options["weather"] = 2
 	weather.set_mode(2)
-	weather.tick(0.25,Vector3.ZERO,true,_surface)
+	for frame in ceili(float(Weather.GROUND_COUNT)/Weather.GROUND_SAMPLES_PER_FRAME):
+		weather.tick(0.01,Vector3.ZERO,true,_surface)
 	check(weather.batch.multimesh.visible_instance_count == Weather.SNOW_COUNT,"snow density preserved")
 	var initial_cover := weather.snow_cover
 	weather.tick(8.0,Vector3.ZERO,true,_surface)

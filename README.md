@@ -1,6 +1,6 @@
 # Voxhaven
 
-Mobile usability V2 branch: responsive landscape UI, direct colony tabs and scrollable action cards. Terrain validation #226 PASS; rain visual correction validation pending. Physical Android usability and performance remain unverified.
+Mobile usability V2 branch: responsive landscape UI, direct colony tabs and scrollable action cards. Terrain validation #226 PASS; rain correction #228 PASS; frame-spike mitigation validation pending. Physical Android usability and performance remain unverified.
 
 Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; Phase 9 economy 47325155959 FAIL (14/15 suites), signed-quantity parser fixed; corrected economy 47326780858 PASS 15/15; full Godot 47328459613 PASS. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.
 
