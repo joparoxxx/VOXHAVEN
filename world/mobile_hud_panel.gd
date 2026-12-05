@@ -71,6 +71,20 @@ static func surface(fill: Color, inset: float = 8.0) -> StyleBoxFlat:
 	skin.content_margin_bottom = inset
 	return skin
 
+static func compact_button(button: Button, minimum: Vector2) -> void:
+	button.custom_minimum_size = minimum
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_constant_override("icon_max_width", 22)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var base := button.get_theme_stylebox(state)
+		if base == null: continue
+		var skin := base.duplicate() as StyleBox
+		skin.content_margin_left = 5.0
+		skin.content_margin_right = 5.0
+		skin.content_margin_top = 3.0
+		skin.content_margin_bottom = 3.0
+		button.add_theme_stylebox_override(state, skin)
+
 static func apply_theme(skin: Theme) -> void:
 	var dark := Color("#202823")
 	var well := Color("#2a342c")
