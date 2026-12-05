@@ -10,6 +10,9 @@ var colony := Colony.new()
 var colonist_views: Dictionary = {}
 var atlas: Dictionary = {}
 const SAVE_PATH := "user://world.json"
+const TEST_SAVE_PATH := "user://developer-test-world.json"
+const TEST_MODE_KEY := &"voxhaven_developer_test"
+const ASSET_LAB := "res://scenes/asset_lab.tscn"
 const MIN_RADIUS := 2
 const MAX_RADIUS := 4
 const UNLOAD_BUFFER := 1
@@ -19,6 +22,12 @@ var active_key := Vector2i.ZERO
 var revision := 0
 var active_revision := 0
 var place_mode := false
+var developer_test := false
+var world_smoke := false
+var remove_mode := false
+var place_block := World.Block.DIRT
+var developer_panel: PanelContainer
+var developer_status: Label
 var mining_designations: Dictionary = {}
 var designation_markers: Dictionary = {}
 var status: Label
@@ -41,8 +50,10 @@ var zoom := 32.0
 var center_chunk := Vector2i(999999,999999)
 
 func _ready() -> void:
-	if not "--world-smoke" in OS.get_cmdline_user_args():
-		var restored := Save.restore(SAVE_PATH)
+	world_smoke = "--world-smoke" in OS.get_cmdline_user_args()
+	developer_test = OS.is_debug_build() and bool(get_tree().get_meta(TEST_MODE_KEY, false))
+	if not world_smoke:
+		var restored := Save.restore(save_path())
 		if restored != null: world = restored
 	var spawn := world.find_spawn()
 	focus = Vector3(spawn)+Vector3(0.5,1.0,0.5)
@@ -75,7 +86,10 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.position = Vector2(16,16)
 	layer.add_child(bar)
-	for title in ["Mine","Place","Save"]:
+	var actions := ["Mine", "Place", "Save"]
+	if OS.is_debug_build():
+		actions.append("Developer Test" if not developer_test else "Test Tools")
+	for title in actions:
 		var button := Button.new()
 		button.text = title
 		button.custom_minimum_size = Vector2(90,48)
@@ -105,6 +119,91 @@ func _ready() -> void:
 	info = Label.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(info)
+	if developer_test:
+		selected_index = 0
+		build_developer_panel(controls)
+		status.text = "Developer test world • saves are separate"
+
+func save_path() -> String:
+	return TEST_SAVE_PATH if developer_test else SAVE_PATH
+
+func confirm_developer_mode() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Developer Test Mode"
+	dialog.dialog_text = "Open the separate test world? Save your normal terrain first to keep unsaved edits."
+	add_child(dialog)
+	dialog.confirmed.connect(reload_mode.bind(true))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+func reload_mode(enabled: bool) -> void:
+	get_tree().set_meta(TEST_MODE_KEY, enabled)
+	if get_tree().reload_current_scene() != OK:
+		get_tree().set_meta(TEST_MODE_KEY, developer_test)
+		status.text = "Could not reload the world"
+
+func build_developer_panel(parent: Control) -> void:
+	developer_panel = PanelContainer.new()
+	parent.add_child(developer_panel)
+	var layout := VBoxContainer.new()
+	developer_panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "Developer Test • terrain and colony"
+	layout.add_child(heading)
+	developer_status = Label.new()
+	layout.add_child(developer_status)
+
+	var actions := GridContainer.new()
+	actions.columns = 3
+	layout.add_child(actions)
+	var blocks := OptionButton.new()
+	for block_name in World.Block.keys():
+		var block: int = World.Block[block_name]
+		if block != World.Block.AIR:
+			blocks.add_item("Place " + block_name.capitalize(), block)
+	blocks.select(blocks.get_item_index(World.Block.DIRT))
+	blocks.item_selected.connect(func(index: int) -> void:
+		place_block = blocks.get_item_id(index) as World.Block
+		select_action("Place")
+	)
+	actions.add_child(blocks)
+	add_test_button(actions, "Remove block", select_action.bind("Remove"))
+	add_test_button(actions, "Step 1 second", step_colony)
+	add_test_button(actions, "Stress colonist", set_colonist_needs.bind(true))
+	add_test_button(actions, "Restore colonist", set_colonist_needs.bind(false))
+	add_test_button(actions, "Reload test save", reload_mode.bind(true))
+	add_test_button(actions, "Asset Lab", open_asset_lab)
+	add_test_button(actions, "Exit to normal world", reload_mode.bind(false))
+	add_test_button(actions, "Hide tools", developer_panel.hide)
+	for child in actions.get_children():
+		child.custom_minimum_size.y = 48
+
+func add_test_button(parent: Control, title: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = title
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+func step_colony() -> void:
+	simulation_speed = 0.0
+	speed_button.text = "Resume"
+	colony.advance(Colony.STEP)
+
+func set_colonist_needs(stressed: bool) -> void:
+	var colonist = colony.colonists[selected_index]
+	colonist.hunger = 95.0 if stressed else 0.0
+	colonist.thirst = 95.0 if stressed else 0.0
+	colonist.stamina = 15.0 if stressed else 100.0
+	colonist.health = 100.0
+	colonist.happiness = 70.0
+	colonist.route.clear()
+	colonist.actions.clear()
+	colonist.next_decision = colony.elapsed
+
+func open_asset_lab() -> void:
+	if get_tree().change_scene_to_file(ASSET_LAB) != OK:
+		status.text = "Could not open Asset Lab"
 
 func test_control(action: String) -> void:
 	match action:
@@ -122,7 +221,7 @@ func test_control(action: String) -> void:
 				focus = Vector3(colony.colonists[selected_index].position)+Vector3(0.5,0.5,0.5)
 		"1x":
 			simulation_speed = fmod(simulation_speed+1.0,4.0)
-			speed_button.text = "Pause" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
+			speed_button.text = "Resume" if simulation_speed == 0.0 else "%dx" % int(simulation_speed)
 	update_camera()
 	refresh_chunks()
 
@@ -132,13 +231,33 @@ func update_info() -> void:
 	if selected_index >= 0 and selected_index < colony.colonists.size():
 		var c = colony.colonists[selected_index]
 		info.text += "\n%s | %s | HP %d | Hunger %d | Thirst %d | Stamina %d | Mood %d" % [c.display_name,c.activity,int(c.health),int(c.hunger),int(c.thirst),int(c.stamina),int(c.happiness)]
+		if developer_test and developer_panel.visible:
+			var biome: int = world.biome_at(c.position.x, c.position.z)
+			developer_status.text = "Seed %d • %s • %s\n%d queued chunks • %d voxel edits • %d route steps" % [
+				world.world_seed, World.Biome.keys()[biome].capitalize(), str(c.position),
+				pending.size(), world.edits.size(), c.route.size()
+			]
 
 func select_action(action: String) -> void:
-	if action == "Save":
-		status.text = "Saved" if Save.save(world,SAVE_PATH) else "Save failed"
-	else:
-		place_mode = action == "Place"
-		status.text = ("Place: tap a surface" if place_mode else "Mine: tap a solid block to designate it")
+	match action:
+		"Developer Test":
+			confirm_developer_mode()
+		"Test Tools":
+			developer_panel.visible = not developer_panel.visible
+		"Save":
+			status.text = "Terrain saved" if Save.save(world, save_path()) else "Save failed"
+		"Mine":
+			place_mode = false
+			remove_mode = false
+			status.text = "Mine: tap a solid block to designate it"
+		"Place":
+			place_mode = true
+			remove_mode = false
+			status.text = "Place %s: tap a surface" % World.Block.keys()[place_block].capitalize()
+		"Remove":
+			place_mode = false
+			remove_mode = true
+			status.text = "Remove: tap a solid block"
 
 func pick_block(screen: Vector2) -> void:
 	var start := camera.project_ray_origin(screen)
@@ -149,7 +268,10 @@ func pick_block(screen: Vector2) -> void:
 	var point: Vector3 = hit.position + hit.normal*(0.01 if place_mode else -0.01)
 	var p := Vector3i(point.floor())
 	if place_mode:
-		if edit_block(p,World.Block.DIRT): status.text = "Block placed"
+		if edit_block(p,place_block): status.text = "Block placed"
+	elif remove_mode:
+		if world.block_at(p) != World.Block.AIR and edit_block(p,World.Block.AIR):
+			status.text = "Block removed"
 	else:
 		if world.block_at(p) == World.Block.AIR:
 			status.text = "Cannot designate air"
@@ -199,7 +321,7 @@ func refresh_chunks() -> void:
 	var next := world.chunk_of(Vector3i(focus.floor()))
 	var viewport_size := get_viewport().get_visible_rect().size
 	var desired := clampi(ceili(zoom * maxf(1.0,viewport_size.x/maxf(1.0,viewport_size.y)) / 32.0)+1,MIN_RADIUS,MAX_RADIUS)
-	if "--world-smoke" in OS.get_cmdline_user_args(): desired = MIN_RADIUS
+	if world_smoke: desired = MIN_RADIUS
 	if next == center_chunk and desired == render_radius: return
 	center_chunk = next
 	render_radius = desired
@@ -217,11 +339,11 @@ func refresh_chunks() -> void:
 func _process(_delta: float) -> void:
 	if simulation_speed > 0.0: colony.advance(_delta*simulation_speed)
 	update_info()
-	if not "--world-smoke" in OS.get_cmdline_user_args():
+	if not world_smoke:
 		autosave_elapsed += _delta
 		if autosave_elapsed >= 60.0:
 			autosave_elapsed = 0.0
-			if not Save.save(world,SAVE_PATH): status.text = "Autosave failed"
+			if not Save.save(world,save_path()): status.text = "Autosave failed"
 	for colonist in colony.colonists:
 		if colonist_views.has(colonist.id):
 			var view = colonist_views[colonist.id]
@@ -240,7 +362,7 @@ func _process(_delta: float) -> void:
 		snapshot.edits = world.edits.duplicate()
 		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas)) != OK:
 			build_chunk(active_key,Mesher.upload(Mesher.generate(snapshot,active_key,atlas)))
-	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
+	if world_smoke and pending.is_empty() and not worker.is_started():
 		get_tree().quit(0 if chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1) else 1)
 
 func in_window(key: Vector2i) -> bool:
@@ -305,7 +427,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if index != event.index: other = touch_points[index]
 			var previous: Vector2 = touch_points[event.index]
 			var old_distance := previous.distance_to(other)
-			var new_distance := event.position.distance_to(other)
+			var new_distance: float = event.position.distance_to(other)
 			if old_distance > 8.0 and new_distance > 8.0:
 				set_zoom(zoom * old_distance / new_distance)
 		elif touch_points.size() == 1 and not multi_touch:

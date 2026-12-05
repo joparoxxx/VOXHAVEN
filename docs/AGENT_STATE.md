@@ -51,3 +51,20 @@ Next exact task: inspect current development HEAD, terrain registry, atlas mappi
 - Commit 77067764a19580ac1ffa328a280504c22abc4e12 changes Cube World tree decoration from unconditional GLTF preloads to checked runtime scene loads. Missing/unimportable trees are skipped rather than breaking script initialization.
 - Confirmed three Tree_*.gltf repository paths exist. Tested candidate Cube World texture paths Textures/Texture.png and Textures/Atlas.png were not found; these guesses must not be used as replacement textures.
 - Phase 4.0 NOT COMPLETE: Cube World character paths/texture atlas still require discovery and verification. Godot import, runtime, Android build NOT RUN.
+
+## 2026-12-05 Codex studio workflow setup
+
+- Added the local `voxhaven-game-studio` skill for asset audits, bug triage, smoke testing and Android profiling. It uses Claude Code Game Studios at `/workspace/claude-code-game-studios` (revision `abc0de7`) as reference.
+- Verified the source revision, skill file and upstream reference paths. Gameplay tests and Android build were not run for this tooling-only setup.
+
+## 2026-12-05 gameplay readiness audit
+
+- Audited local `game/asset-integration` at `fd81a6f`. Godot 4.5.1 import reported a GDScript parse error in `world/world_view.gd:308` at `new_distance`. Registry test failed against the old fixed asset count (1,076 expected, 1,079 catalog entries). Six headless tests passed: voxel world, chunk mesh, world save, terrain decoration, colony AI and colony simulation. Graphical tests were blocked by the Cloud display setup. APK and physical device checks were not run.
+- Cube World has 107 glTF models on disk. The catalog lists three Cube World paths and the terrain renderer still references KayKit BlockBits. The mining UI queues markers while the colonist executor only rests, observes and wanders. World saves contain terrain seed and edits; jobs and colonist state are outside the save payload.
+- Next when implementation is requested: restore startup and registry validation, verify Cube World rendering, then wire and test designation → reservation → mining → drop → storage across save/reload.
+
+## 2026-12-05 Developer Test Mode
+
+- Debug builds now open a separate test world from the toolbar. The tools cover terrain placement/removal and designation, colonist inspection and single-stepping, needs scenarios, terrain save/reload, diagnostics and an Asset Lab round trip. The test world's terrain uses a separate save file. Existing save scope remains terrain-only.
+- Fixed the pinch-to-zoom script parse error. Asset Lab opens all 23 explicit sample paths, including Cube World tool samples absent from the registry.
+- Verified Godot 4.5.1 import, six logic checks, graphical terrain atlas, Asset Lab and main world smoke tests. A separate debug-mode smoke test verified entry, controls, save isolation, reload, the Asset Lab round trip and exit. The existing registry count test still fails (1,076 expected vs 1,079 catalog entries). Android APK export and device testing were not run.

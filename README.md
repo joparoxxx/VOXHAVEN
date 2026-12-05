@@ -60,6 +60,26 @@ Open project.godot in Godot 4.5.1 and allow asset imports to finish. The initial
 
 See the [foundation notes](https://github.com/joparoxxx/VOXHAVEN/blob/game/colony-foundation/docs/FOUNDATION.md) for test commands and [GitHub Actions](https://github.com/joparoxxx/VOXHAVEN/actions) for validation results.
 
+## Developer Test Mode
+
+Run the project with **Play Project** in Godot 4.5.1, or open an Android debug
+export. Select **Developer Test** in the world toolbar and confirm. Select
+**Test Tools** to reopen the panel after hiding it.
+
+- Use the block picker and **Remove block** to test terrain edits. Use **Mine**
+  to test adding and cancelling designations.
+- Use **Colonist** and **Focus** to inspect each colonist. **Step 1 second**
+  pauses the simulation and advances it by one tick. **Stress colonist** and
+  **Restore colonist** exercise the selected colonist's needs.
+- Use **Save** and **Reload test save** to test terrain persistence. The test
+  world has its own save. Save terrain changes before reloading or visiting
+  the Asset Lab. Reloading recreates the colonists and clears designations.
+- Open **Asset Lab** to inspect sample models, then return to the test world.
+  Use **Exit to normal world** to return to the regular save.
+
+Mining designations are available for testing. Autonomous mining, hauling,
+construction, and other roadmap systems require gameplay implementation.
+
 ## Roadmap
 
 1. Validate assets, rigs, materials and Android export.

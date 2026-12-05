@@ -50,7 +50,8 @@ func _ready() -> void:
 	camera.make_current()
 	update_camera()
 	for i in SAMPLES.size():
-		var model := Assets.instantiate_asset(SAMPLES[i])
+		var scene := load("res://" + SAMPLES[i]) as PackedScene
+		var model := scene.instantiate() as Node3D if scene != null else null
 		if model == null:
 			failures += 1
 			push_error("Missing sample: " + SAMPLES[i])
@@ -93,6 +94,18 @@ func _ready() -> void:
 	print("Asset lab: ", SAMPLES.size() - failures, "/", SAMPLES.size())
 	if "--smoke" in OS.get_cmdline_user_args():
 		get_tree().quit(1 if failures > 0 else 0)
+	elif OS.is_debug_build() and get_tree().get_meta(&"voxhaven_developer_test", false):
+		var layer := CanvasLayer.new()
+		add_child(layer)
+		var back := Button.new()
+		back.text = "Back to Test World"
+		back.position = Vector2(16, 16)
+		back.custom_minimum_size = Vector2(180, 48)
+		layer.add_child(back)
+		back.pressed.connect(func() -> void:
+			if get_tree().change_scene_to_file("res://world/world_view.tscn") != OK:
+				back.text = "Could not reopen Test World"
+		)
 
 func update_camera() -> void:
 	camera.size = distance
