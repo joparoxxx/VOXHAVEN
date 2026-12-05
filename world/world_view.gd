@@ -164,6 +164,8 @@ var woodcut_markers: Dictionary = {}
 var designation_markers: Dictionary = {}
 var furniture_nodes: Dictionary = {}
 var build_markers: Dictionary = {}
+var build_marker_indices: Dictionary = {}
+var active_build_markers: Dictionary = {}
 var build_marker_batch: MultiMeshInstance3D
 var build_preview: MeshInstance3D
 var build_preview_material: StandardMaterial3D
@@ -3158,10 +3160,32 @@ func _sync_build_markers() -> void:
 	for p in build_markers:
 		if p.y <= layer_y: visible_positions.append(p)
 	build_marker_batch.multimesh.instance_count = visible_positions.size()
+	build_marker_indices.clear()
+	active_build_markers.clear()
 	var index := 0
 	for p in visible_positions:
+		build_marker_indices[p] = index
 		build_marker_batch.multimesh.set_instance_transform(index,Transform3D(Basis.IDENTITY,Vector3(p)+Vector3.ONE*0.5))
 		index += 1
+
+func _update_build_progress() -> void:
+	if build_marker_batch == null: return
+	var current := {}
+	for colonist in colony.colonists:
+		if colonist.activity != "Building" or not colony.builder.assignments.has(colonist.id): continue
+		var p: Vector3i = colony.builder.assignments[colonist.id]
+		if not build_marker_indices.has(p) or not chunks.has(world.chunk_of(p)): continue
+		var progress := colony.worker_progress(colonist)
+		if progress < 0.0: continue
+		var scale_value := lerpf(1.04,1.18,smoothstep(0.0,1.0,progress))
+		current[p] = scale_value
+		if is_equal_approx(float(active_build_markers.get(p,0.0)),scale_value): continue
+		var basis := Basis.IDENTITY.scaled(Vector3.ONE*scale_value)
+		build_marker_batch.multimesh.set_instance_transform(build_marker_indices[p],Transform3D(basis,Vector3(p)+Vector3.ONE*0.5))
+	for p in active_build_markers:
+		if not current.has(p) and build_marker_indices.has(p):
+			build_marker_batch.multimesh.set_instance_transform(build_marker_indices[p],Transform3D(Basis.IDENTITY,Vector3(p)+Vector3.ONE*0.5))
+	active_build_markers = current
 
 func show_furniture(p: Vector3i) -> void:
 	if furniture_nodes.has(p) or not world.furniture.has(p): return
@@ -3661,6 +3685,7 @@ func _process(_delta: float) -> void:
 					view.position = Vector3(colonist.position)+Vector3(0.5,0,0.5)
 					view.jump_active = false
 				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
+	_update_build_progress()
 	if observer_id >= 0: _update_observer_camera()
 	_sync_move_markers()
 	checkpoint = _perf_mark(7,checkpoint)

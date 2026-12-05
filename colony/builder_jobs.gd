@@ -247,20 +247,10 @@ func can_reach_site(stand: Vector3i, p: Vector3i, block: int) -> bool:
 	var horizontal := absi(delta.x)+absi(delta.z)
 	var footprint := job_footprint(p,block)
 	if stand in footprint or stand+Vector3i.UP in footprint: return false
-	if horizontal == 1 and absi(delta.y) <= 1: return true
+	if horizontal == 1 and absi(delta.y) <= 1: return Nav.visible_work_cell(terrain,stand,p)
 	if block in [DOOR_JOB,BED_JOB]: return false
 	if horizontal == 0 or horizontal > BUILD_REACH_HORIZONTAL or absi(delta.y) > BUILD_REACH_VERTICAL: return false
-	# Check the open reach corridor, excluding the target itself.
-	var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
-	var endpoint := Vector3(p)+Vector3.ONE*0.5
-	var samples := maxi(1,ceili(origin.distance_to(endpoint)*4.0))
-	var previous := stand
-	for i in range(1,samples):
-		var cell := Vector3i(origin.lerp(endpoint,float(i)/float(samples)).floor())
-		if cell == previous or cell == p: continue
-		previous = cell
-		if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
-	return true
+	return Nav.visible_work_cell(terrain,stand,p)
 
 # One bounded multi-goal search instead of running A* for every possible
 # stand in a larger reach radius. Prefer unmarked work stands for Builders.
@@ -554,7 +544,24 @@ func set_order_state(keys: Array,mode: String) -> int:
 
 func ordered_sites() -> Array:
 	var keys := orders.keys()
-	keys.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return priority_orders.has(a) and not priority_orders.has(b))
+	var insertion := {}
+	var group_order := {}
+	for index in keys.size():
+		var p: Vector3i = keys[index]
+		insertion[p] = index
+		var group := int(area_groups.get(p,0))
+		if group > 0 and not group_order.has(group): group_order[group] = index
+	keys.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
+		if priority_orders.has(a) != priority_orders.has(b): return priority_orders.has(a)
+		var ga := int(area_groups.get(a,0))
+		var gb := int(area_groups.get(b,0))
+		var ra := int(group_order.get(ga,insertion[a]))
+		var rb := int(group_order.get(gb,insertion[b]))
+		if ra != rb: return ra < rb
+		if a.y != b.y: return a.y < b.y
+		if a.z != b.z: return a.z < b.z
+		# Alternate row direction so a flat build grows along a continuous front.
+		return a.x < b.x if posmod(a.z,2) == 0 else a.x > b.x)
 	return keys
 
 func reserve(c) -> bool:
@@ -567,7 +574,7 @@ func reserve(c) -> bool:
 		if c.allows_work_at(p) and c.can_retry_work("build",p,terrain.edit_revision): window.append(p)
 	# Preserve wood/furniture blueprint staging order. Rank ordinary terrain
 	# jobs within the same bounded search window, not across the entire map.
-	if not window.any(func(p: Vector3i) -> bool: return is_wood_job(int(orders[p]))):
+	if not window.any(func(p: Vector3i) -> bool: return area_groups.has(p) or is_wood_job(int(orders[p]))):
 		window.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
 			if priority_orders.has(a) != priority_orders.has(b): return priority_orders.has(a)
 			return Nav.heuristic(c.position,a)+absi(c.position.y-a.y) < Nav.heuristic(c.position,b)+absi(c.position.y-b.y))
@@ -587,7 +594,7 @@ func reserve(c) -> bool:
 		c.work_progress = float(wood_progress.get(p,0.0)) if is_wood_job(block) else 0.0
 		c.route = best_route
 		c.actions.clear()
-		scan_cursor = (scan_cursor+checked)%keys.size()
+		scan_cursor = 0 if area_groups.has(p) else (scan_cursor+checked)%keys.size()
 		return true
 	if not keys.is_empty(): scan_cursor = (scan_cursor+checked)%keys.size()
 	return false

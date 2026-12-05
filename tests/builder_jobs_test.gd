@@ -64,6 +64,8 @@ func _initialize() -> void:
 	ok = ok and _gather_haul_build()
 	ok = ok and _role_change_releases_build()
 	ok = ok and _stacked_orders()
+	var visibility_ok := _work_visibility()
+	var order_ok := _area_build_front()
 	var area_ok := _occupied_area_fill()
 	var jump_ok := _jump_clearance()
 	var reach_ok := _remote_block_placement()
@@ -73,9 +75,60 @@ func _initialize() -> void:
 	var stage_ok := _layer_batch_controls()
 	var bed_ok := _bed_exit_and_pause()
 	var footprint_ok := _footprint_replacement_and_restore()
-	ok = ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok and bed_ok and footprint_ok
+	ok = ok and visibility_ok and order_ok and area_ok and jump_ok and reach_ok and escape_ok and cancel_ok and conflict_ok and stage_ok and bed_ok and footprint_ok
 	print("Builder placement, cost and pending save: ","PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
+
+func _work_visibility() -> bool:
+	var world := FlatWorld.new()
+	for x in range(4): world.set_block(Vector3i(x,49,0),World.Block.STONE)
+	var stand := Vector3i(0,50,0)
+	var target := Vector3i(2,50,0)
+	var colony := Colony.new()
+	colony.initialize(stand)
+	colony.terrain = world
+	colony.builder.terrain = world
+	colony.mining.terrain = world
+	colony.set_role(1,"Builder")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	colony.logistics.inventory[World.Block.DIRT] = 1
+	var worker = colony.colonists[0]
+	var ok: bool = colony.builder.designate(target,World.Block.DIRT) and colony.builder.reserve(worker)
+	world.set_block(Vector3i(1,50,0),World.Block.STONE)
+	world.set_block(Vector3i(1,51,0),World.Block.STONE)
+	ok = ok and not colony.builder.can_reach_site(stand,target,World.Block.DIRT)
+	ok = ok and not colony.builder.complete(worker) and colony.builder.orders.has(target)
+	ok = ok and colony.logistics.available_units(World.Block.DIRT) == 1
+	ok = ok and not Nav.visible_work_cell(world,stand,target)
+	var low := Vector3i(1,49,0)
+	ok = ok and not colony.mining.can_reach_target(stand,low)
+	world.set_block(Vector3i(1,50,0),World.Block.AIR)
+	world.set_block(Vector3i(1,51,0),World.Block.AIR)
+	ok = ok and colony.builder.can_reach_site(stand,target,World.Block.DIRT) and colony.mining.can_reach_target(stand,low)
+	ok = ok and colony.mining.designate(low) and colony.mining.reserve(worker) and colony.mining.work_positions[worker.id] == stand
+	world.set_block(low+Vector3i.UP,World.Block.STONE)
+	ok = ok and not colony.mining.complete(worker) and colony.mining.designations.has(low)
+	ok = ok and world.block_at(low) == World.Block.STONE and colony.mining.drops.is_empty()
+	if not ok: printerr("FAIL: obstructed work retains orders and materials")
+	return ok
+
+func _area_build_front() -> bool:
+	var world := FlatWorld.new()
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,-2))
+	colony.builder.terrain = world
+	var group: int = colony.builder.begin_area()
+	var expected := [Vector3i(0,50,0),Vector3i(1,50,0),Vector3i(1,50,1),Vector3i(0,50,1)]
+	for index in [2,0,3,1]:
+		var p: Vector3i = expected[index]
+		world.set_block(p+Vector3i.DOWN,World.Block.STONE)
+		if not colony.builder.designate(p,World.Block.DIRT,true,group): return false
+	var ok: bool = colony.builder.ordered_sites() == expected
+	colony.builder.set_order_state([Vector2i(0,1)],"high")
+	ok = ok and colony.builder.ordered_sites()[0] == expected[3]
+	if not ok: printerr("FAIL: area build follows adjacent rows and honors priority")
+	return ok
 
 func _stock_claims() -> bool:
 	var world := FlatWorld.new()

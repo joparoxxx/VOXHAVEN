@@ -1030,3 +1030,9 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 - Build offers separate Place block and Place area tools. Place block starts with Wood and uses existing adjacent face preview, support validation, and material-consuming build orders.
 - Local Godot 4.5.1 UI and controls tests passed. Wood-delivery regression passed with all four side hits, explicit confirmation, and support removal/recovery.
+
+## Ordered construction and visible work targets
+
+- Grouped terrain builds prefer adjacent rows within each existing layer, with high priority and bounded fallback searches retained. Active construction markers show work progress using the existing batch.
+- Builders and miners check voxel visibility when choosing a work stand and at completion. Blocked jobs remain pending without spending materials or creating drops. Haulers clear elevated work approaches after their final delivery.
+- Local Godot 4.5.1 builder, mining, deep excavation, house shell, wood delivery and blueprint regressions passed. Physical Android performance and controls were not tested.
