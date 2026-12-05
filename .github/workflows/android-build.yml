@@ -153,7 +153,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" | tee apk-signature.log
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > apk-badging.log
           grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" apk-badging.log
-          grep -F "package: name='com.urfavxbf.voxhaven'" apk-badging.log
+          grep -F "package: name='com.urfavxbf.voxhaven.devtest'" apk-badging.log
+          grep -Fx "application-label:'Voxhaven Test'" apk-badging.log
           grep -Fx "native-code: 'arm64-v8a'" apk-badging.log
           python - <<'PY'
           import hashlib, json, os, pathlib, zipfile
@@ -170,7 +171,7 @@ jobs:
               "ref": os.environ["GITHUB_REF"],
               "godot_version": os.environ["GODOT_VERSION"],
               "variant": "debug QA",
-              "package": "com.urfavxbf.voxhaven",
+              "package": "com.urfavxbf.voxhaven.devtest",
               "abis": abis,
               "apk": apk.name,
               "bytes": apk.stat().st_size,
