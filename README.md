@@ -107,9 +107,18 @@ Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbe
 
 New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage and latest pinned Godot CI PASS; physical Android verification pending.
 
+## Mobile controls
+
+Use **Work** for terrain and gathering orders, **Build** for blocks and blueprints,
+**Colony** for people and alerts, **Stock** for supplies, and **Menu** for game
+settings. To mine an area, choose **Work → Mine**, drag on the map or tap two
+corners, and review the order before confirming. **More options** opens shape
+and depth controls. **Back to map** closes a window or asks before discarding
+an active preview.
+
 ## Land claims and first-person observer
 
-Menu → Land claims: select terrain first to claim/unclaim intersected chunks, or use current camera chunk with no selection. A claim is 16×16 blocks; max 64 chunks. Toggle borders to hide/show. Claims persist with the world; offline territory metadata does not restrict normal jobs. Menu → Camera → First person (selected colonist): select a living worker via People first, then drag to look; Exit first person restores orbit. Worker AI continues normally.
+Use **Menu → Land claims** for the current camera chunk. For a selection, open **More options → Work orders** in the area review and choose Claim or Unclaim. A claim is 16×16 blocks; max 64 chunks. Toggle borders to hide/show. Claims persist with the world; offline territory metadata does not restrict normal jobs. Menu → Camera → First person: select a living worker via People first, then drag to look; Exit first person restores orbit. Worker AI continues normally.
 
 ## Developer sandbox (debug builds only)
 

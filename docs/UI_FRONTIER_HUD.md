@@ -13,3 +13,18 @@ Branch: ui/mobile-usability-v2. Godot 4.5.1, Compatibility, offline. UI presenta
 - Existing profile tabs and Haven remain; larger controls. No APK.
 
 Validation: visual workflow and physical Android testing pending. Do not mark PASS until exact-commit results exist. Adjustable corner handles and complete UI animation polish are not implemented by this batch.
+
+## Approved navigation redesign
+
+The mobile test branch uses a persistent **Work · Build · Colony · Stock · Menu**
+dock. Work → Mine and Build → Place blocks choose the command before map
+selection. The side sheet shows the actual selection, confirmation and
+optional settings. Preview cancellation leaves queued work intact. The
+existing order cancellation command remains separate.
+
+Management, profile, storage, Haven and developer tools open at the right
+edge. They keep their live tabs and scrollable content. Android Back and
+Escape close the active window, then return to the map or open Menu.
+Leaving an unsubmitted preview asks for confirmation.
+
+The same native gameplay validators receive orders from the new controls.

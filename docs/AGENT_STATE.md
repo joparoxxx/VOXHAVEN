@@ -1020,3 +1020,8 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 ## 2026-12-01 colony management interface shell
 - Owner requested full colony UI before backend completion. Added 17 scrollable management sections, existing action dispatch, live read-only summaries and explicitly disabled Planned actions. Shared Frontier assets, no gameplay/save changes. Prior HUD run 46544378773 PASS; new runtime requires exact-commit validation. Added catalog regression to existing controls test. Local Godot, device layout/input, accessibility and APK NOT RUN; no APK requested. See docs/UI_COLONY_MANAGEMENT.md. Next: exact CI, visual touch QA, integrate future backend per roadmap without claiming planned UI as gameplay.
+
+## 2026-12-05 approved mobile navigation redesign
+
+- Added a persistent five-destination dock and a contextual side sheet. Mine and area building select their intent before the map gesture. Shortcuts use existing commands and validation. Added explicit building confirmation, preview-discard protection, and side placement for the long-form windows.
+- Added deterministic navigation and selection regressions to the existing UI and control suites. Full Godot validation is required on the development push.

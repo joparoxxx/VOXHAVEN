@@ -50,7 +50,7 @@ var profile_tabs: TabContainer
 
 func _ready() -> void:
 	title = "Colonist Profile"
-	ok_button_text = "Close"
+	ok_button_text = "Back to map"
 	if theme == null:
 		theme = Frontier.make_theme()
 	Frontier.decorate(get_ok_button(), "close")
