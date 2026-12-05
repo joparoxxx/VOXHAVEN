@@ -144,8 +144,8 @@ func _place_tool_test(world: FlatWorld) -> bool:
  view._on_place_material_selected(1)
  view.pick_block(Vector2.ZERO)
  var target := Vector3i(3,50,0)
- var ok: bool = view.build_preview_active and view.build_preview_position == target and not view.colony.builder.orders.has(target) and "tap again" in view.status.text
- view.pick_block(Vector2.ZERO)
+ var ok: bool = view.build_preview_active and view.build_preview_position == target and not view.colony.builder.orders.has(target) and "confirm to queue" in view.status.text
+ view._confirm_hud_build()
  ok = ok and view.colony.builder.orders.get(target) == World.Block.OAK_PLANK and "2 Wood" in view.status.text and not view.build_preview_active
  view.select_action("Inspect")
  view.pick_block(Vector2.ZERO)
