@@ -107,6 +107,15 @@ Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbe
 
 New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage and latest pinned Godot CI PASS; physical Android verification pending.
 
+## Mobile controls
+
+Use **Work** for terrain and gathering orders, **Build** for blocks and blueprints,
+**Colony** for people and alerts, **Stock** for supplies, and **Menu** for game
+settings. To mine an area, choose **Work → Mine**, drag on the map or tap two
+corners, and review the order before confirming. **More options** opens shape
+and depth controls. **Back to map** closes a window or asks before discarding
+an active preview.
+
 ## Developer sandbox (debug builds only)
 
 The Android APK from `game/mobile-developer-test` installs as **Voxhaven Test**. It has its own Android package and saves, so it can be installed alongside regular Voxhaven.

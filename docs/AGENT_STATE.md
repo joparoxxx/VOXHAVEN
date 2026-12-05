@@ -1019,3 +1019,8 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 - Created `game/mobile-developer-test` from `ui/mobile-usability-v2` at `a6685c1`. This branch uses the mobile version's existing Developer sandbox under Menu, with test workers, supplies, needs, time controls and diagnostics.
 - Set the Android launcher name to Voxhaven Test and package to `com.urfavxbf.voxhaven.devtest` for independent installation and save data. Gameplay and save formats are identical to the mobile base.
+
+## 2026-12-05 approved mobile navigation redesign
+
+- Added a persistent five-destination dock and a contextual side sheet. Mine and area building select their intent before the map gesture. Shortcuts use existing commands and validation. Added explicit building confirmation, preview-discard protection, and side placement for the long-form windows.
+- Added deterministic navigation and selection regressions to the existing UI and control suites. Full Godot validation is required on the development push.

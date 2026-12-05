@@ -159,7 +159,7 @@ var active_rows: Array = []
 
 func _ready() -> void:
 	title = tr("Colony management")
-	ok_button_text = tr("Back")
+	ok_button_text = tr("Back to map")
 	Frontier.decorate(get_ok_button(), "back")
 	exclusive = true
 	var body := VBoxContainer.new()
@@ -222,6 +222,7 @@ func _choose_group(index: int) -> void:
 func show_section(index: int) -> void:
 	if index < 0 or index >= SECTIONS.size() or cards == null: return
 	current_section = index
+	title = tr(section_name())
 	for group_index in GROUPS.size():
 		if index in GROUPS[group_index][1]:
 			current_group = group_index

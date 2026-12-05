@@ -1,5 +1,6 @@
 extends SceneTree
 ## UI layout and navigation regression, not gameplay changes.
+const MobileHud = preload("res://world/mobile_hud_panel.gd")
 const WorldView = preload("res://world/world_view.gd")
 const Management = preload("res://world/colony_management.gd")
 const Profile = preload("res://world/colonist_profile.gd")
@@ -67,6 +68,44 @@ func _run() -> void:
 	hud.size = Vector2(1000,540)
 	await process_frame
 	check(top.offset_left == 12 and bottom.offset_left == 12,"resize updates both dock margins")
+	var navigation := MobileHud.new()
+	navigation.theme = theme
+	MobileHud.apply_theme(theme)
+	hud.add_child(navigation)
+	var commands: Array[String] = []
+	navigation.command_requested.connect(func(command: String): commands.append(command))
+	navigation.open_page("Work",false)
+	navigation.fit(Vector2(960,540),Vector4(12,12,12,12))
+	await process_frame
+	check(navigation.get_rect().end.x <= 948 and navigation.get_rect().end.y <= 528,"work panel fits the safe bounds")
+	var mine_button: Button
+	for child in navigation.find_children("*","Button",true,false):
+		if child.text == "Mine": mine_button = child
+	check(mine_button != null,"work page routes Mine directly")
+	if mine_button != null: mine_button.pressed.emit()
+	check(commands == ["mine_area"],"Mine opens the selection-first route")
+	navigation.open_page("Menu",false)
+	check(not navigation.find_children("*","Button",true,false).any(func(button: Button): return button.text == "Debug sandbox"),"release navigation omits debug entry")
+	navigation.open_page("Menu",true)
+	check(navigation.find_children("*","Button",true,false).any(func(button: Button): return button.text == "Debug sandbox"),"debug navigation exposes sandbox")
+	navigation.review("Mine","Four blocks selected")
+	check(navigation.context.visible and navigation.detail.text == "Four blocks selected","review presents live selection details")
+	navigation.close()
+	check(not navigation.visible and navigation.page.is_empty(),"closing returns to the map")
+	view.status = Label.new()
+	hud.add_child(view.status)
+	view.world.set_block(Vector3i(0,25,0),1)
+	view._begin_hud_area("Mine")
+	view._record_selection(Vector3i(0,25,0))
+	check(view.selection_stage == 1 and view.area_intent.is_empty(),"first corner cannot queue work")
+	view._record_selection(Vector3i(1,25,1))
+	check(view.action_mode == "Select" and view.area_intent == "Mine" and view.selection_count() == 4,"second corner opens Mine review")
+	view._begin_hud_area("Place")
+	view._record_selection(Vector3i(0,25,0))
+	view._record_selection(Vector3i(0,25,0))
+	check(view.area_intent == "Place","Build opens placement review")
+	view.select_action("Pan")
+	check(view.selection_stage == 0 and view.preferred_area_intent.is_empty(),"return to map clears unsubmitted intent")
 	hud.free()
 	view.free()
 	var colony := Colony.new()
