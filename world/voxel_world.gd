@@ -1,5 +1,7 @@
 extends RefCounted
 ## Deterministic terrain data. Coordinates are global, including negative chunks.
+const LandClaims = preload("res://world/land_claims.gd")
+var land_claims := LandClaims.new()
 const CHUNK_SIZE := 16
 const HEIGHT := 64
 const WATER_LEVEL := 22

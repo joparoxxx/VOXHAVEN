@@ -19,3 +19,11 @@ static func pinch_zoom(reference_zoom: float, reference_distance: float, current
 	if reference_distance <= 12.0 or current_distance <= 12.0:
 		return clampf(reference_zoom,minimum,maximum)
 	return clampf(reference_zoom*reference_distance/current_distance,minimum,maximum)
+
+## Observer look offsets relative to the colonist's forward +Z.
+static func observer_angles(angles: Vector2, drag: Vector2) -> Vector2:
+	return Vector2(wrapf(angles.x-drag.x*ORBIT_SENSITIVITY,-PI,PI),clampf(angles.y-drag.y*ORBIT_SENSITIVITY,-1.35,1.35))
+
+static func observer_direction(worker_yaw: float, angles: Vector2) -> Vector3:
+	var heading := worker_yaw+angles.x
+	return Vector3(sin(heading)*cos(angles.y),sin(angles.y),cos(heading)*cos(angles.y))

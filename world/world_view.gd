@@ -180,6 +180,12 @@ var wildlife_views: Dictionary = {}
 var pending: Array[Vector2i] = []
 var focus := Vector3(8,28,8)
 var camera: Camera3D
+var observer_id := -1
+var observer_angles := Vector2.ZERO
+var observer_old_focus := Vector3.ZERO
+var observer_old_near := 0.05
+var claims_visible := true
+var claim_border_material: StandardMaterial3D
 var material := ShaderMaterial.new()
 var water_material := ShaderMaterial.new()
 var graphics_preset := VisualStyle.DEFAULT
@@ -503,7 +509,8 @@ func _ready() -> void:
 	# Small context menus instead of one 20-item scrolling popup.
 	var work_menu := _hud_submenu(tools.get_popup(),"Work",[[2,"Place water"],[3,"Stockpile"],[4,"Inspect"],[5,"Cancel order"],[11,"Farm"],[12,"Collect water"]])
 	work_menu.theme = frontier_theme
-	camera_tools_popup = _hud_submenu(tools.get_popup(),"Camera",[[6,"Reset camera"],[8,"Camera speed"],[101,"Set camera pivot"],[105,"Underground layer"]])
+	camera_tools_popup = _hud_submenu(tools.get_popup(),"Camera",[[6,"Reset camera"],[8,"Camera speed"],[101,"Set camera pivot"],[105,"Underground layer"],[110,"First person (selected colonist)"],[111,"Exit first person"]])
+	_hud_submenu(tools.get_popup(),"Land claims",[[112,"Claim selected / current chunk"],[113,"Unclaim selected / current chunk"],[114,"Toggle claim borders"]])
 	var settings_items := [[100,"Save world"],[106,"Graphics settings"],[103,"Performance stats"],[9,"New world (backup)"]]
 	if Developer.available(): settings_items.append([104,"Debug sandbox"])
 	_hud_submenu(tools.get_popup(),"Settings",settings_items)
@@ -812,6 +819,11 @@ func _on_hud_menu_selected(id: int) -> void:
 		107: _open_haven_chat()
 		108: _open_management_section("Research")
 		109: _open_management_section("Exploration & trade")
+		110: _start_observer()
+		111: _stop_observer()
+		112: _change_claims(true)
+		113: _change_claims(false)
+		114: _toggle_claim_borders()
 		_: _on_tool_selected(id)
 
 func _open_layer_dialog() -> void:
@@ -867,6 +879,7 @@ func _refresh_layer_controls() -> void:
 # Preserve an explicitly selected worker/group while changing the view.
 # Terrain previews remain transient and are still cleared on layer change.
 func set_layer_view(value: int,preserve_move: bool = false) -> void:
+	if observer_id >= 0: _stop_observer()
 	var next := clampi(value,0,World.HEIGHT-1)
 	if next == layer_y: return
 	if layer_y == World.HEIGHT-1: layer_full_focus_y = focus.y
@@ -1255,7 +1268,7 @@ func _refresh_management() -> void:
 		"Construction":
 			result = colony.builder.construction_summary()+"\n\n"+_housing_summary()+"\n"+_station_rooms()
 		"Zones":
-			result = "Depot: %s | Selection: %d columns" % [str(logistics.depot), selection_count()]
+			result = "Depot: %s | Selection: %d columns\nClaimed chunks: %d / %d (%d blocks)" % [str(logistics.depot),selection_count(),world.land_claims.owned.size(),World.LandClaims.LIMIT,world.land_claims.owned.size()*World.CHUNK_SIZE*World.CHUNK_SIZE]
 		"Research":
 			result = colony.research_summary()
 		"Exploration & trade":
@@ -1766,6 +1779,7 @@ func _on_camera_control_toggled(enabled: bool) -> void:
 		status.text = "Camera ON: tap pivot | 1 finger pan | 2 fingers rotate/pinch" if enabled else "Camera OFF: work taps | 1 finger pan | 2 fingers rotate/pinch"
 
 func reset_camera() -> void:
+	_stop_observer()
 	_reset_touch_gesture()
 	camera_control_enabled = false
 	focus = home_focus
@@ -2520,6 +2534,7 @@ func _update_action_buttons() -> void:
 		button.set_pressed_no_signal(not camera_control_enabled and name == action_mode)
 
 func select_action(action: String) -> void:
+	if observer_id >= 0 and action != "Save": _stop_observer()
 	last_inspected_worker = -1
 	if action == "Move colonist" and _controlled_worker() == null: return
 	if action not in ["Move colonist","Save"]:
@@ -3291,7 +3306,70 @@ func set_zoom(value: float) -> void:
 	camera_dirty = true
 	chunk_check_dirty = true
 
+func _observer_worker():
+	for c in colony.colonists:
+		if c.id == observer_id and c.health > 0.0: return c
+	return null
+
+func _start_observer() -> void:
+	if camera == null or selected_index < 0 or selected_index >= colony.colonists.size(): return
+	var c = colony.colonists[selected_index]
+	if c.health <= 0.0 or not colonist_views.has(c.id):
+		if status != null: status.text = "Select a living colonist first."
+		return
+	if observer_id >= 0: _stop_observer()
+	if layer_y != World.HEIGHT-1: set_layer_view(World.HEIGHT-1)
+	select_action("Pan")
+	observer_old_focus = focus
+	observer_old_near = camera.near
+	observer_id = c.id
+	observer_angles = Vector2.ZERO
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 75.0
+	camera.near = 0.05
+	focus = Vector3(c.position)+Vector3(0.5,1.45,0.5)
+	chunk_check_dirty = true
+	camera_dirty = true
+	if status != null: status.text = "First person: %s • drag to look • Menu > Camera > Exit first person" % c.display_name
+
+func _stop_observer() -> void:
+	if observer_id < 0: return
+	var view: Node3D = colonist_views.get(observer_id)
+	if is_instance_valid(view):
+		if is_instance_valid(view.get("model")): view.get("model").show()
+		if is_instance_valid(view.get("name_label")): view.get("name_label").show()
+	observer_id = -1
+	_reset_touch_gesture()
+	focus = observer_old_focus
+	if camera != null:
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.near = observer_old_near
+	camera_dirty = true
+	chunk_check_dirty = true
+	if status != null: status.text = "Colony camera restored."
+
+func _update_observer_camera() -> void:
+	var c = _observer_worker()
+	if c == null or not colonist_views.has(observer_id):
+		_stop_observer()
+		return
+	var view: Node3D = colonist_views[observer_id]
+	if not is_instance_valid(view):
+		_stop_observer()
+		return
+	# Keep the rig animating and the simulation running; hide only own visuals.
+	if is_instance_valid(view.get("model")): view.get("model").hide()
+	if is_instance_valid(view.get("name_label")): view.get("name_label").hide()
+	var eye := view.position+Vector3(0.0,1.45,0.0)
+	if world.chunk_of(Vector3i(eye.floor())) != world.chunk_of(Vector3i(focus.floor())): chunk_check_dirty = true
+	focus = eye
+	camera.position = eye
+	camera.look_at(eye+CameraRig.observer_direction(view.rotation.y,observer_angles))
+
 func update_camera() -> void:
+	if observer_id >= 0:
+		_update_observer_camera()
+		return
 	camera.size = zoom
 	camera.position = CameraRig.position_for(focus,yaw,pitch,40.0)
 	camera.look_at(focus)
@@ -3425,6 +3503,7 @@ func _process(_delta: float) -> void:
 					view.position = Vector3(colonist.position)+Vector3(0.5,0,0.5)
 					view.jump_active = false
 				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
+	if observer_id >= 0: _update_observer_camera()
 	_sync_move_markers()
 	checkpoint = _perf_mark(7,checkpoint)
 	if worker.is_started() and not worker.is_alive():
@@ -3460,6 +3539,86 @@ func in_window(key: Vector2i) -> bool:
 func _exit_tree() -> void:
 	if worker.is_started(): worker.wait_to_finish()
 
+func _claim_selection() -> Array[Vector2i]:
+	var keys: Array[Vector2i] = []
+	if selection_stage == 2:
+		for cell in _selection_columns():
+			var key := world.chunk_of(Vector3i(cell.x,0,cell.y))
+			if key not in keys: keys.append(key)
+	elif selection_stage == 0:
+		keys.append(world.chunk_of(Vector3i(focus.floor())))
+	return keys
+
+func _change_claims(claimed: bool) -> void:
+	if observer_id >= 0: _stop_observer()
+	var keys := _claim_selection()
+	if keys.is_empty():
+		if status != null: status.text = "Finish selecting an area first."
+		return
+	if not world.land_claims.set_claims(keys,claimed):
+		if status != null: status.text = "Land claim limit reached (64 chunks)."
+		return
+	# Refresh only affected loaded chunks and adjacent external edges.
+	var affected := {}
+	for key in keys:
+		affected[key] = true
+		for direction in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]: affected[key+direction] = true
+	for key in affected:
+		if chunks.has(key): _refresh_claim_border(key)
+	if status != null: status.text = "%s %d chunk(s) • Territory: %d / 64" % ["Claimed" if claimed else "Unclaimed",keys.size(),world.land_claims.owned.size()]
+	clear_selection()
+
+func _toggle_claim_borders() -> void:
+	claims_visible = not claims_visible
+	for node in chunks.values():
+		var border: Node3D = node.get_node_or_null("ClaimBorder")
+		if border != null: border.visible = claims_visible
+	if status != null: status.text = "Claim borders ON" if claims_visible else "Claim borders OFF"
+
+func _refresh_claim_border(key: Vector2i) -> void:
+	var node: Node3D = chunks.get(key)
+	if not is_instance_valid(node): return
+	var old := node.get_node_or_null("ClaimBorder")
+	if old != null:
+		node.remove_child(old)
+		old.queue_free()
+	if not world.land_claims.contains(key) or layer_y != World.HEIGHT-1: return
+	if claim_border_material == null:
+		claim_border_material = StandardMaterial3D.new()
+		claim_border_material.albedo_color = Color("9cd887")
+		claim_border_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		claim_border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	# Four-block segments, following natural terrain; no collision or per-frame scans.
+	for raw_direction in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var direction: Vector2i = raw_direction
+		if world.land_claims.contains(key+direction): continue
+		for offset in range(0,World.CHUNK_SIZE,4):
+			var start := Vector2(float(offset),0.0) if direction.y != 0 else Vector2(0.0,float(offset))
+			if direction.x > 0: start.x = float(World.CHUNK_SIZE)-0.12
+			if direction.y > 0: start.y = float(World.CHUNK_SIZE)-0.12
+			var along := Vector2(4.0,0.0) if direction.y != 0 else Vector2(0.0,4.0)
+			var inward := Vector2(-direction)*0.12
+			var mid := start+along*0.5+inward
+			var gx := key.x*World.CHUNK_SIZE+floori(mid.x)
+			var gz := key.y*World.CHUNK_SIZE+floori(mid.y)
+			var y := float(maxi(world.surface_at(gx,gz),world.water_level_at(gx,gz)))+1.06
+			for raw_point in [start,start+along,start+along+inward,start,start+along+inward,start+inward]:
+				var point: Vector2 = raw_point
+				surface.set_normal(Vector3.UP)
+				surface.add_vertex(Vector3(point.x,y,point.y))
+			count += 1
+	if count == 0: return
+	var border := MeshInstance3D.new()
+	border.name = "ClaimBorder"
+	border.mesh = surface.commit()
+	border.material_override = claim_border_material
+	border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	border.visible = claims_visible
+	node.add_child(border)
+
 func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, relief_mesh: ArrayMesh = null) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
@@ -3487,6 +3646,7 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, r
 		node.add_child(relief_node) # Never create physics or navigation from relief.
 	if layer_y == World.HEIGHT-1: Decor.populate(world,key,node,colony.woodcut.harvested)
 	chunks[key] = node
+	if world.land_claims.contains(key): _refresh_claim_border(key)
 
 func edit_block(p: Vector3i, block: int) -> bool:
 	if colony.logistics.satellite_protection.has(p): return false
@@ -3652,6 +3812,16 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if (is_instance_valid(haven_chat) and haven_chat.visible) or (is_instance_valid(colony_management) and colony_management.visible) or (is_instance_valid(colonist_profile) and colonist_profile.visible): return
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if observer_id >= 0:
+		if event is InputEventScreenTouch:
+			if event.pressed: touch_points[event.index] = event.position
+			else: touch_points.erase(event.index)
+		elif event is InputEventScreenDrag and touch_points.has(event.index):
+			observer_angles = CameraRig.observer_angles(observer_angles,event.relative*camera_sensitivity)
+			touch_points[event.index] = event.position
+		elif event is InputEventMouseMotion and event.button_mask != 0:
+			observer_angles = CameraRig.observer_angles(observer_angles,event.relative*camera_sensitivity)
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:

@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-05 — Owner-approved land claim and observer camera slice
+
+Offline territory designation by chunk, persistent claims, unclaim and external border visualization. No multiplayer permission system or work restriction. First-person observer follows selected colonist without taking over movement/AI; look and exit controls. Preserve performance fixes, offline save and existing jobs. Full validation and device test required.
+
 ## 2026-12-05 — Owner stability-first priority
 
 Defer multiplayer, networking, accounts and hosting. Keep the existing offline colony loop; prioritize frame-time spikes, reliability, saves and physical Android acceptance before new gameplay expansion. Full validation per development batch; performance claims require on-device measurements.

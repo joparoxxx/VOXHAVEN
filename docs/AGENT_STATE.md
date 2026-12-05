@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Land claims and colonist observer
+- Owner reports lag gone; full Godot #232 PASS. Owner authorizes two offline features. Chunk-based colony claims (16×16, max 64) via existing selection/current focus, persisted optional save field, toggleable green external boundary mesh on loaded chunks. Ownership designation only in single-player; no new restrictions, PvP, costs, networking or automated expansion. Observer camera follows selected living colonist at eye height with drag look and perspective; preserves jobs and restores orbit on exit. Model hidden for observer only, not simulation. Full regression validation pending; border contour follows generated terrain and physical controls need device testing.
+
 ## 2026-12-05 — Offline stability first; bounded frame catch-up
 - Owner deferred online/multiplayer indefinitely until the offline core is stable. Full validation #229 (a6685c1) PASS. CI software-rendered smoke logged CPU 0.3–4.4 ms but incoming frame gaps 137–147 ms; not representative of phone GPU or actual gameplay. Fixed two additional code-level spike risks: column profile cache no longer flushes all 2048 entries on overflow, uses bounded FIFO eviction; interactive world drains at most two 250ms simulation ticks per render frame, retaining the existing capped backlog and fixed-step semantics. Other callers retain 16-step default. Existing worldgen and colony suites expanded to verify cache retention, deterministic output, bounded catch-up and equivalent simulation results. Full Godot validation pending; real device timing still required. No new gameplay, assets, network or APK.
 
