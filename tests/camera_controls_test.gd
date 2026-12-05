@@ -54,7 +54,7 @@ func _initialize() -> void:
 		view.call("center_colony_camera")
 		_check(view.focus.is_equal_approx(Vector3(6.5,20.5,6.5)) and view.camera_control_enabled,"center uses living workers and keeps camera mode")
 	var angles := Rig.observer_angles(Vector2.ZERO,Vector2(100,10000))
-	_check(absf(angles.y) <= 1.35 and absf(angles.x) > 0.1,"observer look yaw and pitch bounded")
+	_check(is_equal_approx(absf(angles.y),1.35) and absf(angles.x) > 0.1,"observer look yaw and pitch bounded")
 	_check(Rig.observer_direction(0.0,Vector2.ZERO).is_equal_approx(Vector3.BACK),"observer faces colonist forward")
 	_check(is_equal_approx(Rig.observer_direction(0.7,angles).length(),1.0),"observer direction normalized")
 	view.status.free()
