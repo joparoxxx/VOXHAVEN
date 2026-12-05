@@ -72,6 +72,13 @@ func _run() -> void:
 	navigation.theme = theme
 	MobileHud.apply_theme(theme)
 	hud.add_child(navigation)
+	var compact := Button.new()
+	compact.theme = theme
+	Frontier.decorate(compact,"clock")
+	MobileHud.compact_button(compact, Vector2(82,48))
+	hud.add_child(compact)
+	check(compact.custom_minimum_size == Vector2(82,48) and compact.get_theme_stylebox("normal").content_margin_top == 3.0,"compact dock keeps the 48px touch target with smaller padding")
+	compact.free()
 	var commands: Array[String] = []
 	navigation.command_requested.connect(func(command: String): commands.append(command))
 	navigation.open_page("Work",false)

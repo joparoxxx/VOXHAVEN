@@ -28,3 +28,7 @@ Escape close the active window, then return to the map or open Menu.
 Leaving an unsubmitted preview asks for confirmation.
 
 The same native gameplay validators receive orders from the new controls.
+
+The compact clock shows day and time with a simulation speed control. The
+top-row alerts shortcut appears when there is an alert. Dock buttons use
+48 logical pixel targets and reduced icon and text padding.

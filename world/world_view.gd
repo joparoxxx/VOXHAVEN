@@ -421,6 +421,7 @@ func _ready() -> void:
 	# The transparent root ignores input so the world remains touchable.
 	var hud := Control.new()
 	hud.name = "HUD"
+	hud.theme = frontier_theme
 	hud_root = hud
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud)
@@ -451,9 +452,9 @@ func _ready() -> void:
 		debug_badge.pressed.connect(_open_debug_dialog)
 	clock_label = Label.new()
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_label.add_theme_font_size_override("font_size",16)
+	clock_label.add_theme_font_size_override("font_size",15)
 	var clock_plate := PanelContainer.new()
-	clock_plate.add_theme_stylebox_override("panel", MobileHud.surface(Color("#202823"), 6.0))
+	clock_plate.add_theme_stylebox_override("panel", MobileHud.surface(Color("#202823"), 4.0))
 	clock_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_plate.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	hud.add_child(clock_plate)
@@ -466,12 +467,14 @@ func _ready() -> void:
 	hud.resized.connect(fit_clock)
 	var time_row := HBoxContainer.new()
 	time_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	time_row.add_theme_constant_override("separation",4)
 	clock_plate.add_child(time_row)
 	clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	time_row.add_child(clock_label)
 	alerts_button = Button.new()
 	alerts_button.text = "Alerts 0"
 	Frontier.decorate(alerts_button,"warning","FrontierUtility")
+	MobileHud.compact_button(alerts_button, Vector2(56,44))
 	time_row.add_child(alerts_button)
 	alerts_button.pressed.connect(_open_alerts)
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
@@ -487,12 +490,13 @@ func _ready() -> void:
 	main_bar = HFlowContainer.new()
 	main_bar.name = "Navigation"
 	main_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	main_bar.add_theme_constant_override("h_separation",4)
 	main_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls.add_child(main_bar)
 	for destination in ["Work", "Build", "Colony", "Stock", "Menu"]:
 		var icon: String = {"Work":"mine", "Build":"house", "Colony":"colonist", "Stock":"stockpile", "Menu":"menu"}[destination]
 		var button := _add_hud_button(main_bar, destination, icon, _open_hud_page.bind(destination))
-		button.custom_minimum_size.x = 94
+		MobileHud.compact_button(button, Vector2(82,48))
 		button.toggle_mode = true
 		hud_destinations[destination] = button
 	mobile_panel = MobileHud.new()
@@ -706,6 +710,7 @@ func _ready() -> void:
 	speed_button.custom_minimum_size = Vector2(55,40)
 	time_row.add_child(speed_button)
 	Frontier.decorate(speed_button, "fast_forward", "FrontierUtility")
+	MobileHud.compact_button(speed_button, Vector2(50,44))
 	speed_button.pressed.connect(test_control.bind("1x"))
 	status = Label.new()
 	status.text = "Choose Work or Build to issue an order."
@@ -2210,10 +2215,14 @@ func update_info() -> void:
 	if alerts_button != null:
 		var alert_text := tr("Alerts %d") % active_alerts.size()
 		if alerts_button.text != alert_text: alerts_button.text = alert_text
+		alerts_button.visible = not active_alerts.is_empty()
 	if clock_label != null:
-		var time_text := "%s · %s · %s" % [colony.clock.clock_label(),colony.clock.period(),tr("Paused") if simulation_speed == 0.0 else "%dx" % int(simulation_speed)]
-		if not colony.climate_state.is_empty(): time_text += " · "+Climate.SEASONS[int(colony.climate_state["season"])]+" / "+Climate.WEATHER[int(colony.climate_state["weather"])]
+		var time_text := colony.clock.clock_label()
 		if clock_label.text != time_text: clock_label.text = time_text
+		var detail := colony.clock.period()
+		if not colony.climate_state.is_empty():
+			detail += " · "+Climate.SEASONS[int(colony.climate_state["season"])]+" / "+Climate.WEATHER[int(colony.climate_state["weather"])]
+		if speed_button != null and speed_button.tooltip_text != detail: speed_button.tooltip_text = detail
 	if colonist_profile != null and colonist_profile.visible:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
