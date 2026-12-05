@@ -65,6 +65,7 @@ const SAVE_PATH := "user://world.json"
 const MIN_RADIUS := 2
 const MAX_RADIUS := 4
 const HUD_UPDATE_INTERVAL := 0.25
+const SIM_STEPS_PER_FRAME := 2
 const WILDLIFE_SCAN_INTERVAL := 1.0
 const PERF_NAMES := ["camera/stream queue","simulation","wildlife motion","wildlife scan","HUD/markers","weather/FX","autosave","colonist visuals","chunk upload/decor","chunk dispatch"]
 var _wildlife_scan_elapsed := 1.0
@@ -3374,7 +3375,7 @@ func _process(_delta: float) -> void:
 		refresh_chunks()
 	checkpoint = _perf_mark(0,checkpoint)
 	var before := colony.elapsed
-	if simulation_speed > 0.0: colony.advance(_delta*simulation_speed)
+	if simulation_speed > 0.0: colony.advance(_delta*simulation_speed,SIM_STEPS_PER_FRAME)
 	checkpoint = _perf_mark(1,checkpoint)
 	if not wildlife.animals.is_empty():
 		wildlife.advance(colony.elapsed-before,colony.colonists,_wildlife_exclusions())

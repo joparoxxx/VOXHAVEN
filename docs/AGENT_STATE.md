@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-05 — Offline stability first; bounded frame catch-up
+- Owner deferred online/multiplayer indefinitely until the offline core is stable. Full validation #229 (a6685c1) PASS. CI software-rendered smoke logged CPU 0.3–4.4 ms but incoming frame gaps 137–147 ms; not representative of phone GPU or actual gameplay. Fixed two additional code-level spike risks: column profile cache no longer flushes all 2048 entries on overflow, uses bounded FIFO eviction; interactive world drains at most two 250ms simulation ticks per render frame, retaining the existing capped backlog and fixed-step semantics. Other callers retain 16-step default. Existing worldgen and colony suites expanded to verify cache retention, deterministic output, bounded catch-up and equivalent simulation results. Full Godot validation pending; real device timing still required. No new gameplay, assets, network or APK.
+
 ## 2026-12-05 — Recurring frame-spike investigation
 - Rain validation #228 PASS; Android APK run 47479899889 PASS, physical user reports intermittent hitching. Code audit: fixed simulation/HUD 250ms batches, wildlife spawn attempts each HUD poll, 16 weather column scans each second, main-thread chunk mesh/collision/decor upload, synchronous 60s autosave. These are candidates, not measured phone root cause. Weather sampler now refreshes max two columns per frame and atomically publishes 16 results; wildlife discovery polling lowered to once per second (movement unchanged). Added stage timings for slow frames, log throttled to 1/sec, CPU time vs incoming frame gap distinguished. Full validation on correction required. Device trace remains needed.
 

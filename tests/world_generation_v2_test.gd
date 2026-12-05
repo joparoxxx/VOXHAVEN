@@ -23,6 +23,7 @@ func _run() -> void:
 			var world := World.new(seed_value,World.GENERATOR_V2,{"terrain":preset,"water":preset%3,"ore":preset%3,"trees":preset%3})
 			_check_start(world)
 	_check_chunk_identity()
+	_check_cache_eviction()
 	_check_settings_and_persistence()
 	_check_preview()
 	print("World Generation V2: ", "PASS" if failures == 0 else "FAIL", " (",failures," failures)")
@@ -87,6 +88,24 @@ func _check_chunk_identity() -> void:
 	check(snap.generator_version == World.GENERATOR_V2 and snap.generation_settings == settings and not snap.cache_columns,"immutable versioned mesh snapshot")
 	check(snap.generate_chunk(key) == a.generate_chunk(key),"mesh snapshot matches data")
 	view.free()
+
+func _check_cache_eviction() -> void:
+	var world := World.new(731,World.GENERATOR_V3)
+	var uncached := World.new(731,World.GENERATOR_V3)
+	uncached.cache_columns = false
+	var limit := World.COLUMN_CACHE_LIMIT
+	var exact := true
+	for i in range(limit):
+		var x := i-limit/2
+		if world.surface_at(x,-37) != uncached.surface_at(x,-37): exact = false
+	check(world._column_cache.size() == limit,"column cache fills to bounded capacity")
+	var retained := Vector2i(1-limit/2,-37)
+	world.surface_at(limit,37)
+	check(world._column_cache.size() == limit and world._column_cache.has(retained),"cache overflow evicts one column rather than flushing all")
+	for i in range(64):
+		var x := limit+i
+		if world.surface_at(x,-39) != uncached.surface_at(x,-39): exact = false
+	check(exact and world._column_cache.size() == limit and world._column_cache_keys.size() == limit,"ring eviction preserves deterministic generation and capacity")
 
 func _check_settings_and_persistence() -> void:
 	var path := "user://world-generation-v2-test.json"

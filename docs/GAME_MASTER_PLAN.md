@@ -1,5 +1,9 @@
 # Voxhaven — Master game plan
 
+## 2026-12-05 — Owner stability-first priority
+
+Defer multiplayer, networking, accounts and hosting. Keep the existing offline colony loop; prioritize frame-time spikes, reliability, saves and physical Android acceptance before new gameplay expansion. Full validation per development batch; performance claims require on-device measurements.
+
 ## 2026-12-05 — Owner-approved terrain visual direction
 
 Unified original voxel surface language across the existing 14 runtime block types. Visible brown earth under irregular grass cover, stepped shallow geometry, restrained material-specific color clusters, distinct ore inclusions and consistent construction/water appearance. Presentation only: preserve generation, IDs, collision, save and navigation. Full validation after integration; inspect resulting Godot preview and profile on Android.

@@ -542,7 +542,7 @@ func environment_summary() -> String:
 	if not environment_enabled or terrain == null: return "Climate inactive"
 	return Climate.summary(terrain.world_seed,clock.ticks)
 
-func advance(delta: float) -> void:
+func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 	mining.terrain = terrain
 	logistics.terrain = terrain
 	woodcut.terrain = terrain
@@ -555,7 +555,10 @@ func advance(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0: return
 	accumulator = minf(accumulator+delta,STEP*MAX_STEPS)
 	var steps := 0
-	while accumulator >= STEP and steps < MAX_STEPS:
+	var budget := clampi(step_budget,1,MAX_STEPS)
+	# Interactive callers may drain accumulated time over several frames.
+	# Fixed-step order and the existing maximum backlog remain unchanged.
+	while accumulator >= STEP and steps < budget:
 		_update_environment()
 		_update_events()
 		haven.tick(self)
