@@ -1036,3 +1036,9 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 - Grouped terrain builds prefer adjacent rows within each existing layer, with high priority and bounded fallback searches retained. Active construction markers show work progress using the existing batch.
 - Builders and miners check voxel visibility when choosing a work stand and at completion. Blocked jobs remain pending without spending materials or creating drops. Haulers clear elevated work approaches after their final delivery.
 - Local Godot 4.5.1 builder, mining, deep excavation, house shell, wood delivery and blueprint regressions passed. Physical Android performance and controls were not tested.
+
+## Miner terrain work and optional farm animals
+
+- Miners accept explicit ordinary terrain orders with compatible tools. The shared work visibility rule rejects occluded targets at reservation and again before breaking.
+- Added the opt-in farm animal task. Crop jobs take precedence; one Farmer at a time can bring an existing meadow hare to free space beside a crop plot. Up to four settled hares and the toggle are saved. Hunter, breeding and meat production are outside this batch.
+- Local Godot 4.5.1 worker jobs, controls, farm animal retrieval and saves, builder visibility, mining, depth, colony simulation, persistence and UI regressions passed.

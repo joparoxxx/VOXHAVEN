@@ -16,10 +16,12 @@ func _initialize() -> void:
 	var replay := _replay()
 	var farm := _farm()
 	var chunks := _chunks()
+	var animals := _farm_animals()
 	print("Climate cycle, clock replay and save: ","PASS" if replay else "FAIL")
 	print("Bounded irrigation and collection modifiers: ","PASS" if farm else "FAIL")
 	print("Loaded dirty chunk retained across camera boundary: ","PASS" if chunks else "FAIL")
-	quit(0 if replay and farm and chunks else 1)
+	print("Farmer animal retrieval and persistence: ","PASS" if animals else "FAIL")
+	quit(0 if replay and farm and chunks and animals else 1)
 
 func _replay() -> bool:
 	var states := {}
@@ -80,6 +82,49 @@ func _farm() -> bool:
 	c.enable_environment()
 	if c.water.collection_rate != Climate.collection_rate(c.climate_state): return false
 	return Climate.region_info(world,soil).contains("Generated surface") and not c.water.valid_site(soil+Vector3i.UP)
+
+func _farm_animals() -> bool:
+	var world := FlatWorld.new()
+	for x in range(-1,11):
+		for z in range(-2,3): world.set_block(Vector3i(x,49,z),World.Block.GRASS)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	colony.wildlife.terrain = world
+	colony.farm.terrain = world
+	colony.set_role(1,"Farmer")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var farmer = colony.colonists[0]
+	var plot := Vector3i(1,49,0)
+	if not colony.farm.designate(plot): return false
+	var key := Vector2i.ZERO
+	colony.wildlife.animals[key] = {"position":Vector3i(7,50,0),"direction":Vector3i.RIGHT,"activity":"Grazing"}
+	if colony.wildlife.reserve_farmer(farmer,colony.farm.plots,{}): return false
+	colony.wildlife.husbandry_enabled = true
+	# Existing crop work gets first reservation before the new idle task.
+	colony.execute(farmer)
+	if not colony.farm.has_assignment(farmer.id) or colony.wildlife.jobs.has(farmer.id): return false
+	colony.farm.release(farmer.id)
+	farmer.route.clear()
+	colony.farm.plots[plot] = {"stage":Farm.GROWING,"remaining":1000.0}
+	for tick in 120:
+		colony.advance(Colony.STEP)
+		if colony.active_job_count(farmer.id) > 1: return false
+		if colony.wildlife.tamed.has(key): break
+	if not colony.wildlife.tamed.has(key): return false
+	var site: Vector3i = colony.wildlife.tamed[key]
+	if site.y != 50 or absi(site.x-plot.x)+absi(site.z-plot.z) != 1: return false
+	var path := "user://husbandry-test.json"
+	if not Save.save(world,path,[],{},{},{},[],{},{},{},false,[],[],{},colony.clock.ticks,colony.production_snapshot()): return false
+	var saved := Save.restore_craft(path)
+	DirAccess.remove_absolute(path)
+	var another := Colony.new()
+	another.initialize(Vector3i.ZERO)
+	another.wildlife.terrain = world
+	another.restore_production(saved)
+	another.wildlife.sync_chunks([key],key,[])
+	return another.wildlife.husbandry_enabled and another.wildlife.tamed.get(key) == site and another.wildlife.animals[key]["activity"] == "Tended at farm"
 
 func _chunks() -> bool:
 	var v := View.new()

@@ -540,9 +540,9 @@ func refresh() -> void:
 		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
 		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"
 	match worker.job_role:
-		"Miner": role_description.text = "Searches nearby for reachable copper, silver and gold."
+		"Miner": role_description.text = "Breaks marked terrain and searches nearby for reachable ore."
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."
 		"Hauler": role_description.text = "Collects and delivers reachable resource drops."
 		"Builder": role_description.text = "Digs marked terrain and builds queued dirt blocks using stored dirt."
-		"Farmer": role_description.text = "Prepares, sows and harvests farm plots. A Hauler brings food to stockpile."
+		"Farmer": role_description.text = "Tends crops first. When enabled, idle Farmers bring nearby hares to the farm."
 		_: role_description.text = "Job is not available in this profile yet."

@@ -57,6 +57,7 @@ var dig := DigPlanner.new()
 var discovery := ResourceDiscovery.new()
 var builder := BuilderJobs.new()
 var farm := FarmJobs.new()
+var wildlife := preload("res://colony/wildlife.gd").new()
 var water := WaterJobs.new()
 var craft := CraftJobs.new()
 var furnace := CraftJobs.new()
@@ -96,6 +97,7 @@ var rescue_requests: Dictionary = {}
 var _route_revisions: Dictionary = {} # worker ID -> last attempted terrain revision
 
 func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
+	wildlife.restore({})
 	# Release old transports before clearing their drops and depot stock.
 	builder.reset()
 	farm.reset()
@@ -194,6 +196,7 @@ func production_snapshot() -> Dictionary:
 	saved["events"] = events.snapshot()
 	saved["settlement_progress"] = settlement_progress.snapshot()
 	saved["haven"] = haven.snapshot()
+	saved["wildlife"] = wildlife.snapshot()
 	return saved
 
 func restore_production(saved: Dictionary) -> void:
@@ -201,6 +204,7 @@ func restore_production(saved: Dictionary) -> void:
 	events.restore(saved.get("events",{}),clock.ticks)
 	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
 	haven.restore(saved.get("haven",{}))
+	wildlife.restore(saved.get("wildlife",{}))
 	_apply_research()
 	_last_event_tick = -1
 	var legacy_recipe = saved.get("recipe",0)
@@ -251,6 +255,7 @@ func _interrupt_exhausted(c: Colonist) -> void:
 	woodcut.release(c.id)
 	builder.release(c.id)
 	farm.release(c.id)
+	wildlife.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -600,6 +605,7 @@ func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 				woodcut.release(colonist.id)
 				builder.release(colonist.id)
 				farm.release(colonist.id)
+				wildlife.release(colonist.id)
 				water.release(colonist.id)
 				craft.release(colonist.id)
 				furnace.release(colonist.id)
@@ -685,6 +691,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	woodcut.release(c.id)
 	builder.release(c.id)
 	farm.release(c.id)
+	wildlife.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -764,6 +771,7 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		woodcut.release(c.id)
 		builder.release(c.id)
 		farm.release(c.id)
+		wildlife.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1001,7 +1009,7 @@ func worker_status(c: Colonist) -> String:
 	match c.job_role:
 		"Miner":
 			if not c.can_work("ore"): return "Equip a pickaxe"
-			return "No reachable ore found nearby"
+			return "No reachable mining order or ore nearby"
 		"Woodcutter":
 			if not c.can_work("chop"): return "Equip an axe"
 			return "No reachable tree found nearby"
@@ -1034,6 +1042,7 @@ func _abort_route(c: Colonist,reason: String) -> void:
 	woodcut.release(c.id)
 	builder.release(c.id)
 	farm.release(c.id)
+	wildlife.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -1052,6 +1061,7 @@ func execute(c: Colonist) -> void:
 		woodcut.release(c.id)
 		builder.release(c.id)
 		farm.release(c.id)
+		wildlife.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1119,6 +1129,8 @@ func execute(c: Colonist) -> void:
 			c.activity="Walking to build"
 		elif farm.has_assignment(c.id):
 			c.activity="Walking to farm"
+		elif wildlife.jobs.has(c.id):
+			wildlife.farmer_moved(c)
 		elif water.has_assignment(c.id):
 			c.activity="Walking to water"
 		elif craft.has_assignment(c.id):
@@ -1188,6 +1200,8 @@ func execute(c: Colonist) -> void:
 			c.wear_tool()
 			_next_job_search.erase(c.id)
 			return
+	if wildlife.jobs.has(c.id):
+		if wildlife.progress_farmer(c,farm.plots,_occupied_cells(c)): return
 	if farm.has_assignment(c.id):
 		farm.progress(c,logistics,STEP)
 		return
@@ -1264,6 +1278,8 @@ func execute(c: Colonist) -> void:
 			"Farmer":
 				if farm.reserve(c,logistics):
 					c.activity = "Going to farm"
+					return
+				if wildlife.reserve_farmer(c,farm.plots,_occupied_cells(c)):
 					return
 			"Hauler":
 				# Low water gets a bounded priority before ordinary cargo; existing jobs finish first.
@@ -1445,7 +1461,7 @@ func _reserve_work(c: Colonist) -> bool:
 
 ## Centralized job ownership. Work reservations may never overlap.
 func active_job_count(worker_id: int) -> int:
-	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
+	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(wildlife.jobs.has(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
 
 func set_role(worker_id: int, new_role: String) -> bool:
 	if not new_role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"]:
@@ -1462,6 +1478,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		woodcut.release(c.id)
 		builder.release(c.id)
 		farm.release(c.id)
+		wildlife.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1577,6 +1594,7 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		woodcut.release(c.id)
 		builder.release(c.id)
 		farm.release(c.id)
+		wildlife.release(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1850,6 +1868,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 	woodcut.release(c.id)
 	builder.release(c.id)
 	farm.release(c.id)
+	wildlife.release(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)

@@ -106,10 +106,14 @@ func _work_visibility() -> bool:
 	world.set_block(Vector3i(1,50,0),World.Block.AIR)
 	world.set_block(Vector3i(1,51,0),World.Block.AIR)
 	ok = ok and colony.builder.can_reach_site(stand,target,World.Block.DIRT) and colony.mining.can_reach_target(stand,low)
+	colony.set_role(1,"Miner")
 	ok = ok and colony.mining.designate(low) and colony.mining.reserve(worker) and colony.mining.work_positions[worker.id] == stand
 	world.set_block(low+Vector3i.UP,World.Block.STONE)
 	ok = ok and not colony.mining.complete(worker) and colony.mining.designations.has(low)
 	ok = ok and world.block_at(low) == World.Block.STONE and colony.mining.drops.is_empty()
+	world.set_block(low+Vector3i.UP,World.Block.AIR)
+	ok = ok and colony.mining.reserve(worker) and colony.mining.complete(worker)
+	ok = ok and world.block_at(low) == World.Block.AIR
 	if not ok: printerr("FAIL: obstructed work retains orders and materials")
 	return ok
 

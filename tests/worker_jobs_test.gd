@@ -31,8 +31,11 @@ func _initialize() -> void:
 			break
 	_check(world.block_at(ore) == World.Block.AIR and colony.mining.drops.has(ore),"miner discovers and mines reachable ore")
 	var stone := Vector3i(3,49,0)
-	colony.mining.designate(stone)
-	_check(not colony.mining.reserve(colony.colonists[0]),"miner does not take ordinary terrain")
+	_check(colony.mining.designate(stone),"ordinary terrain can be designated")
+	for tick in 100:
+		colony.advance(Colony.STEP)
+		if world.block_at(stone) == World.Block.AIR: break
+	_check(world.block_at(stone) == World.Block.AIR,"miner completes a visible marked ordinary block")
 	var forest := World.new(123)
 	var tree := Vector3i.ZERO
 	var stand := Vector3i.ZERO
@@ -62,6 +65,8 @@ func _initialize() -> void:
 			if timber.woodcut.harvested.has(tree): break
 		_check(timber.woodcut.harvested.has(tree),"timber discovers and cuts a reachable tree")
 	_check(colony.set_role(1,"Builder"),"builder can be assigned")
+	world.set_block(stone,World.Block.STONE)
+	_check(colony.mining.designate(stone),"ordinary terrain can still be designated for a Builder")
 	_check(colony.mining.reserve(colony.colonists[0]),"builder can reserve marked ordinary terrain")
 	colony.mining.release(colony.colonists[0].id)
 	colony.set_role(2,"Woodcutter")

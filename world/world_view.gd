@@ -185,7 +185,7 @@ var _save_load_invalid := false
 const WorldSetup = preload("res://world/world_setup_dialog.gd")
 var _new_world_dialog: WorldSetup
 var chunks: Dictionary = {}
-var wildlife := Wildlife.new()
+var wildlife: Wildlife = colony.wildlife
 var wildlife_views: Dictionary = {}
 var pending: Array[Vector2i] = []
 var focus := Vector3(8,28,8)
@@ -911,6 +911,7 @@ func _on_hud_command(command: String) -> void:
 		"overview": _open_management_section("Overview")
 		"people": _open_colonist_profile()
 		"needs": _open_management_section("Needs & health")
+		"farm_animals": _open_management_section("Farming & animals")
 		"schedule": _open_management_section("Schedule")
 		"haven": _open_haven_chat()
 		"alerts": _open_alerts()
@@ -1280,6 +1281,16 @@ func _management_command(command: String) -> void:
 			colony.craft.cancel()
 			status.text = "Craft queue cancelled; inputs released"
 		"farm": select_action("Farm")
+		"farm_animals": _open_management_section("Farming & animals")
+		"toggle_husbandry":
+			wildlife.husbandry_enabled = not wildlife.husbandry_enabled
+			if not wildlife.husbandry_enabled:
+				for farmer in colony.colonists:
+					if not wildlife.jobs.has(farmer.id): continue
+					wildlife.release(farmer.id)
+					farmer.route.clear()
+			status.text = "Find farm animals: ON" if wildlife.husbandry_enabled else "Find farm animals: OFF"
+			_open_management_section("Farming & animals")
 		"collect_water": select_action("Collect Water")
 		"save": select_action("Save")
 		"mine": select_action("Mine")
@@ -1414,11 +1425,11 @@ func _refresh_management() -> void:
 			result = "\n".join(lines) if not lines.is_empty() else "No colonists currently at urgent wellbeing thresholds."
 		"Farming & animals":
 			var farm_lines := PackedStringArray(["Plots: %d / %d | Food: %d" % [colony.farm.plots.size(),FarmJobs.MAX_PLOTS,logistics.available_units(ResourceTypes.FOOD)]])
-			farm_lines.append("Meadow hares nearby: %d / %d (passive wildlife)" % [wildlife.animals.size(),Wildlife.MAX_ANIMALS])
+			farm_lines.append("Hares visible nearby: %d" % wildlife.animals.size())
 			for key in wildlife.animals:
 				var animal: Dictionary = wildlife.animals[key]
 				farm_lines.append("Hare %s — %s | %s" % [str(key),animal["activity"],str(animal["position"])])
-			farm_lines.append("Use Inspect to observe a visible hare. No capture or hunting.")
+			farm_lines.append("Find farm animals: %s | Hares at farm: %d / %d" % ["ON" if wildlife.husbandry_enabled else "OFF",wildlife.tamed.size(),Wildlife.MAX_TAMED])
 			farm_lines.append(colony.environment_summary())
 			farm_lines.append("Water collection speed: %.0f%%. Moisture from still water within 2 blocks, at soil level or one below." % (colony.water.collection_rate*100.0))
 			for plot in colony.farm.plots: farm_lines.append("%s — %s | %s | Growth %.0f%%" % [str(plot),colony.farm.stage_label(plot),"Irrigated" if colony.farm.irrigated(plot) else "Dry",colony.farm.plot_growth_rate(plot)*100.0])
@@ -2788,7 +2799,7 @@ func _inspect_wildlife(screen: Vector2, hit: Dictionary) -> bool:
 	var best := origin.distance_to(Vector3(hit["position"])) if not hit.is_empty() else 200.0
 	var selected: Variant = null
 	for key in wildlife.animals:
-		if not wildlife_views.has(key) or not chunks.has(key): continue
+		if not wildlife_views.has(key) or not chunks.has(world.chunk_of(wildlife.animals[key]["position"])): continue
 		var view: Node3D = wildlife_views[key]
 		if not view.visible: continue
 		var distance := WildlifeView.inspect_distance(origin,direction,view.global_position+Vector3(0,0.37,0))
@@ -3604,7 +3615,7 @@ func _sync_wildlife_views(seconds: float) -> void:
 			add_child(view)
 			wildlife_views[key] = view
 		wildlife_views[key].sync(wildlife.animals[key],seconds)
-		wildlife_views[key].visible = layer_y == World.HEIGHT-1
+		wildlife_views[key].visible = layer_y == World.HEIGHT-1 and chunks.has(world.chunk_of(wildlife.animals[key]["position"]))
 
 func _perf_mark(slot: int, started: int) -> int:
 	var now := Time.get_ticks_usec()

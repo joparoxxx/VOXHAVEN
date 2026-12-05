@@ -280,7 +280,7 @@ func reserve(c: Colonist) -> bool:
    cancel(p)
    continue
   var is_ore: bool = Tools.is_ore(terrain.block_at(p))
-  if (c.job_role == "Miner" and not is_ore) or (c.job_role == "Builder" and is_ore):
+  if c.job_role == "Builder" and is_ore:
    continue
   if not Tools.can_mine_block(c.effective_tool(),terrain.block_at(p)):
    continue

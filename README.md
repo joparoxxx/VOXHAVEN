@@ -116,6 +116,12 @@ corners, and review the order before confirming. **More options** opens shape
 and depth controls. **Back to map** closes a window or asks before discarding
 an active preview.
 
+## Farm animals
+
+Open **Colony → Farming & animals → Toggle find farm animals**. An idle Farmer
+can bring a nearby meadow hare to walkable space beside a farm plot. Crop jobs
+take priority. The toggle and up to four settled hares are saved with the world.
+
 ## Land claims and first-person observer
 
 Use **Menu → Land claims** for the current camera chunk. For a selection, open **More options → Work orders** in the area review and choose Claim or Unclaim. A claim is 16×16 blocks; max 64 chunks. Toggle borders to hide/show. Claims persist with the world; offline territory metadata does not restrict normal jobs. Menu → Camera → First person: select a living worker via People first, then drag to look; Exit first person restores orbit. Worker AI continues normally.

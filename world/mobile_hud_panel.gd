@@ -22,7 +22,7 @@ const PAGES := {
 		["People", "colonist", "people"], ["Needs", "health", "needs"],
 		["Work orders", "checklist", "orders"], ["Haven", "haven", "haven"],
 		["Overview", "house", "overview"], ["Schedule", "clock", "schedule"],
-		["Events & alerts", "warning", "alerts"],
+		["Events & alerts", "warning", "alerts"], ["Farming & animals", "farm", "farm_animals"],
 	],
 	"Stock": [
 		["Inventory", "inventory", "inventory"], ["Storage settings", "settings", "storage"],

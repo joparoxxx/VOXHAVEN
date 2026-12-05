@@ -62,7 +62,8 @@ const PAGES := {
 	"Farming & animals": [
 		["Farm plots","Tap grass or dirt to designate up to eight plots; assign a Farmer in Profile.","farm","farm"],
 		["Harvest / irrigation","Farmers harvest ripe plots; existing nearby still water boosts growth. Inspect moisture and growth in the summary.","water",""],
-		["Observe wildlife","Use Inspect to tap a visible hare and view its activity. No capture or harm.","grass","inspect"],
+		["Observe wildlife","Use Inspect to view a hare and its activity.","grass","inspect"],
+		["Toggle find farm animals","Idle Farmers bring nearby hares to a farm with free space beside its plots.","farm","toggle_husbandry"],
 		["Animal management","Pens, feeding and animal products require a later approved design.","grass",""]],
 	"Production": [
 		["Haven Beacon","Place one beacon: 4 Dressed Stone and 2 Copper Ingots; nearby workers mine, chop and build faster.","sun","beacon_site"],
