@@ -1014,3 +1014,8 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 ## 2026-12-01 colony management interface shell
 - Owner requested full colony UI before backend completion. Added 17 scrollable management sections, existing action dispatch, live read-only summaries and explicitly disabled Planned actions. Shared Frontier assets, no gameplay/save changes. Prior HUD run 46544378773 PASS; new runtime requires exact-commit validation. Added catalog regression to existing controls test. Local Godot, device layout/input, accessibility and APK NOT RUN; no APK requested. See docs/UI_COLONY_MANAGEMENT.md. Next: exact CI, visual touch QA, integrate future backend per roadmap without claiming planned UI as gameplay.
+
+## 2026-12-05 mobile developer playtest build
+
+- Created `game/mobile-developer-test` from `ui/mobile-usability-v2` at `a6685c1`. This branch uses the mobile version's existing Developer sandbox under Menu, with test workers, supplies, needs, time controls and diagnostics.
+- Set the Android launcher name to Voxhaven Test and package to `com.urfavxbf.voxhaven.devtest` for independent installation and save data. Gameplay and save formats are identical to the mobile base.

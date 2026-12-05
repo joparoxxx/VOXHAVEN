@@ -109,6 +109,8 @@ New colonists receive three distinct names from an original 120-name offline poo
 
 ## Developer sandbox (debug builds only)
 
+The Android APK from `game/mobile-developer-test` installs as **Voxhaven Test**. It has its own Android package and saves, so it can be installed alongside regular Voxhaven.
+
 Tap **Menu → Debug sandbox → Start sandbox** to checkpoint the normal world and enable temporary developer controls. Add randomly named colonists with a selected occupation (up to 16 total), grant 100 each of dirt, stone, wood, copper, silver and gold, stress/restore living workers' needs, pause/resume, advance one 0.25 s simulation tick, or reveal performance statistics. Spawning uses bounded searches for loaded, free, standable cells near the stockpile. Normal save, autosave and New World are blocked while sandbox is active; **Discard sandbox & reload** returns to the checkpoint. Debug workers and injected resources are deliberately not persistent. Release builds and world smoke tests omit the Debug button. Source and regression checks PASS in latest pinned CI; physical Android validation pending.
 
 ## V9 World atmosphere
