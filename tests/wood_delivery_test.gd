@@ -7,8 +7,10 @@ class FlatWorld extends "res://world/voxel_world.gd":
  func surface_at(_x: int, _z: int) -> int: return 49
  func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 class PlaceTestView extends "res://world/world_view.gd":
+ var ray_position := Vector3(3.5,50.0,0.5)
+ var ray_normal := Vector3.UP
  func _ray_hit(_screen: Vector2) -> Dictionary:
-  return {"position":Vector3(3.5,50.0,0.5),"normal":Vector3.UP}
+  return {"position":ray_position,"normal":ray_normal}
 func _initialize() -> void:
  var world := FlatWorld.new()
  for x in range(-2,9):
@@ -331,9 +333,24 @@ func _side_build_test() -> bool:
  colony.colonists[2].health = 0
  var target := Vector3i(4,51,0)
  var ok: bool = colony.builder.placement_issue(target,World.Block.DIRT) == "solid support required"
- ok = ok and colony.builder.placement_issue(target,World.Block.OAK_PLANK).is_empty()
+ var view := PlaceTestView.new()
+ view.world = world
+ view.colony = colony
+ view.status = Label.new()
+ view.select_action("Place")
+ view.place_material = World.Block.OAK_PLANK
+ var anchor := Vector3i(3,51,0)
+ for normal: Vector3 in [Vector3.LEFT,Vector3.FORWARD,Vector3.BACK,Vector3.RIGHT]:
+  view.ray_position = Vector3(anchor)+Vector3.ONE*0.5+normal*0.5
+  view.ray_normal = normal
+  view.pick_block(Vector2.ZERO)
+  ok = ok and view.build_preview_active and view.build_preview_position == anchor+Vector3i(normal)
+  ok = ok and colony.builder.orders.is_empty()
+ view._confirm_hud_build()
+ ok = ok and not view.build_preview_active and colony.builder.orders.get(target) == World.Block.OAK_PLANK
+ view.status.free()
+ view.free()
  colony.logistics.inventory[Resources.WOOD] = 2
- ok = ok and colony.builder.designate(target,World.Block.OAK_PLANK)
  world.set_block(Vector3i(3,51,0),World.Block.AIR)
  ok = ok and "Blocked" in colony.builder.order_status(target)
  ok = ok and colony.builder.orders.has(target) and colony.logistics.inventory.get(Resources.WOOD,0) == 2

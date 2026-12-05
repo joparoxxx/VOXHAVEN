@@ -1025,3 +1025,8 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 - Added a persistent five-destination dock and a contextual side sheet. Mine and area building select their intent before the map gesture. Shortcuts use existing commands and validation. Added explicit building confirmation, preview-discard protection, and side placement for the long-form windows.
 - Added deterministic navigation and selection regressions to the existing UI and control suites. Full Godot validation is required on the development push.
+
+## Block-face placement shortcut
+
+- Build offers separate Place block and Place area tools. Place block starts with Wood and uses existing adjacent face preview, support validation, and material-consuming build orders.
+- Local Godot 4.5.1 UI and controls tests passed. Wood-delivery regression passed with all four side hits, explicit confirmation, and support removal/recovery.

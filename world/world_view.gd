@@ -891,6 +891,7 @@ func _on_hud_command(command: String) -> void:
 	_refresh_hud_destinations()
 	match command:
 		"mine_area": _begin_hud_area("Mine")
+		"place_block": _management_command("build_wood")
 		"place_area": _begin_hud_area("Place")
 		"select": _begin_hud_area("")
 		"timber":
@@ -2619,11 +2620,11 @@ func _show_place_status() -> void:
 	elif place_material in [BuilderJobs.DOOR_JOB,BuilderJobs.BED_JOB]:
 		status.text = "Place %s: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks." % ["Door" if place_material == BuilderJobs.DOOR_JOB else "Bed",colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	elif place_material == World.Block.OAK_PLANK:
-		status.text = "Place Wood: preview, then queue. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks. Hauler + Builder." % [colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
+		status.text = "Place Wood: tap the top or side of a block, then confirm. 2 Wood or 4 Planks. Stock: %d Wood / %d Planks. Hauler + Builder." % [colony.logistics.available_units(ResourceTypes.WOOD),colony.logistics.available_units(ResourceTypes.PLANKS)]
 	elif place_material == World.Block.STONE:
-		status.text = "Place Stone: tap to preview, confirm to queue. 1 Dressed Stone needed; %d available." % colony.logistics.available_units(ResourceTypes.DRESSED_STONE)
+		status.text = "Place Stone: tap the top or a supported side, then confirm. 1 Dressed Stone needed; %d available." % colony.logistics.available_units(ResourceTypes.DRESSED_STONE)
 	else:
-		status.text = "Place Dirt: tap to preview, confirm to queue. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
+		status.text = "Place Dirt: tap the top or a supported side, then confirm. 1 Dirt needed; %d available. Builder required." % colony.logistics.available_units(World.Block.DIRT)
 
 func _toggle_area_options() -> void:
 	area_more_options = not area_more_options

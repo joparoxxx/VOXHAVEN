@@ -13,7 +13,8 @@ const PAGES := {
 		["Cancel an order", "cancel_order", "cancel"], ["Select area", "select", "select"],
 	],
 	"Build": [
-		["Shelter", "house", "shelter"], ["Place blocks", "place", "place_area"],
+		["Shelter", "house", "shelter"], ["Place block", "place", "place_block"],
+		["Place area", "select", "place_area"],
 		["Building catalog", "build", "catalog"], ["Stockpile", "stockpile", "stockpile"],
 		["Workshop", "crafting", "production"], ["Place water", "water", "place_water"],
 	],

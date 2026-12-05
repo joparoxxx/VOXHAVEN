@@ -17,8 +17,11 @@ Validation: visual workflow and physical Android testing pending. Do not mark PA
 ## Approved navigation redesign
 
 The mobile test branch uses a persistent **Work · Build · Colony · Stock · Menu**
-dock. Work → Mine and Build → Place blocks choose the command before map
-selection. The side sheet shows the actual selection, confirmation and
+dock. Work → Mine and Build → Place area choose the command before map
+selection. Build → Place block opens the face placement tool, with Wood
+selected initially. Tap a top or side face, inspect the adjacent preview,
+and confirm. Wood can use solid side support; Dirt and Stone need ground
+or a solid block below the destination. The side sheet shows the actual selection, confirmation and
 optional settings. Preview cancellation leaves queued work intact. The
 existing order cancellation command remains separate.
 
