@@ -1,5 +1,15 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-06 — P0 ledger and shift save verification
+
+- **Current phase:** P0 economy and scheduling verification (4L/4D).
+- **Completed:** Added disk save/load regressions for claimed and carried blueprint materials, conserved stock recovery, night-shift scheduling after reload and the default day preference when the old save has no worker settings.
+- **Modified files:** `tests/hauling_queue_test.gd`, `tests/colony_simulation_test.gd`, roadmap and checkpoint.
+- **Verified:** Godot 4.5.1 economy group PASS 15/15 with the new assertions. Full Godot CI, APK and physical Android validation NOT RUN.
+- **Pending:** Physical P0 acceptance and remaining device-dependent gates.
+- **Blockers:** The device test needs an authorized representative ARM64 build.
+- **Next task:** Run the P0 mining, placement, blocked-route, recovery, background/resume and older-save scenarios on Android. Record frame-time and memory measurements.
+
 ## 2026-12-06 — P0 chunk-boundary regression
 
 - **Current phase:** P0 terrain reliability.

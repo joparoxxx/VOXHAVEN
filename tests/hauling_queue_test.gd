@@ -1,6 +1,7 @@
 extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
+const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -364,6 +365,8 @@ func _satellite_blueprints() -> bool:
 	if not jobs.designate(a,World.Block.OAK_PLANK) or not jobs.designate(b,World.Block.OAK_PLANK): return false
 	if not stock.has_blueprint_recipe() or not stock.reserve_blueprint(first): return false
 	if stock.reserve_blueprint(second) or stock._transfer_reserved(source,Resources.PLANKS) != 4: return false
+	var claimed: Dictionary = colony.inventory_ledger()[Resources.PLANKS]
+	if claimed["reserved"] != 4 or claimed["satellite"] != 4 or claimed["total"] != 4: return false
 	var chosen: Vector3i = stock.blueprint_assignments[first.id]
 	if not stock.configure_satellite(source,0,0,true) or stock.reserve_transfer(second): return false
 	var restored := Colony.new()
@@ -376,8 +379,15 @@ func _satellite_blueprints() -> bool:
 	if not stock.configure_satellite(source,0,0,false) or not stock.reserve_blueprint(first): return false
 	if not stock.progress(first) or stock.satellite_stored(source) != 0 or int(stock.carried[first.id]["count"]) != 4: return false
 	if not stock.blueprint_source_claims.is_empty() or stock.stored_units() != 0 or stock.incoming_units() != 0: return false
-	restored.logistics.restore(stock.snapshot())
-	if restored.logistics.available_units(Resources.PLANKS) != 4 or restored.logistics.satellite_stored(source) != 0: return false
+	var transit: Dictionary = colony.inventory_ledger()[Resources.PLANKS]
+	if transit["cargo"] != 4 or transit["reserved"] != 0 or transit["total"] != claimed["total"]: return false
+	var path := "user://hauling_transit_ledger_test.json"
+	if not Save.save(world,path,[],stock.snapshot()): return false
+	restored.logistics.restore(Save.restore_logistics(path))
+	DirAccess.remove_absolute(path)
+	var recovered: Dictionary = restored.inventory_ledger()[Resources.PLANKS]
+	if recovered["available_main"] != 4 or recovered["cargo"] != 0 or recovered["reserved"] != 0 or recovered["total"] != transit["total"]: return false
+	if restored.logistics.satellite_stored(source) != 0: return false
 	if not first.route.is_empty(): first.position = first.route[-1]
 	first.route.clear()
 	chosen = stock.blueprint_assignments[first.id]

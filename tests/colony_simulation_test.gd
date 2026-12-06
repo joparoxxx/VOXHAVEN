@@ -449,11 +449,28 @@ func _schedule_test() -> bool:
 	colony.clock.restore(2100)
 	ok = ok and not colony.night_rest_preferred(c)
 	ok = ok and not colony.set_worker_shift(c.id,"invalid")
-	var saved_shifts: Dictionary = JSON.parse_string(JSON.stringify(colony.worker_settings()))
+	var shift_path := "user://work_shift_save_test.json"
+	if not Save.save(world,shift_path,[],{},{},{},[],{},{},{},true,[],[],{},colony.clock.ticks,{},{},{},colony.worker_settings()):
+		return false
+	var saved_shifts := Save.restore_worker_settings(shift_path)
 	var copy_shift := Colony.new()
 	copy_shift.initialize(Vector3i(0,50,0))
 	copy_shift.restore_worker_settings(saved_shifts)
 	ok = ok and copy_shift.colonists[0].work_shift == "night" and copy_shift.colonists[1].work_shift == "day"
+	copy_shift.clock.restore(Save.restore_clock_ticks(shift_path))
+	copy_shift.enable_recovery(true)
+	ok = ok and copy_shift.clock.ticks == 2100 and not copy_shift.night_rest_preferred(copy_shift.colonists[0])
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(shift_path))
+	legacy.erase("worker_settings")
+	var file := FileAccess.open(shift_path,FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(legacy))
+	file.close()
+	var old_colony := Colony.new()
+	old_colony.initialize(Vector3i(0,50,0))
+	old_colony.restore_worker_settings(Save.restore_worker_settings(shift_path))
+	DirAccess.remove_absolute(shift_path)
+	ok = ok and old_colony.colonists[0].work_shift == "day"
 	copy_shift.restore_worker_settings({"1":{"shift":"invalid"}})
 	ok = ok and copy_shift.colonists[0].work_shift == "day"
 	colony.clock.restore(600)
