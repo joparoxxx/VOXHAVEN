@@ -502,6 +502,10 @@ Interaction rule: one active world tool at a time; explicit preview versus commi
 
 See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing credits or keys; gateway/provider routing and local fallback are documented only. The offline-only runtime policy in AGENTS.md remains in force until explicitly amended. No API credentials, gateway deployment, cloud command interpreter or connectivity tests are verified. Pending approval/dependencies: secure rotated server-side secrets, authentication, global cost limits, allowlisted commands and offline fallback. Phase 9 can later expose supported local jobs through its action registry. The existing house blueprint and production repeat targets provide concrete integration fixtures.
 
+### Quest and night progression (Q1–Q8)
+
+The [implementation specification](QUEST_NIGHT_PROGRESSION.md) maps quests, colony ranks and night difficulty to existing systems and acceptance gates. The P0 terrain gate remains active. Night combat also depends on the persistent RTS recovery, housing and physical-device gates.
+
 ### Immediate execution queue and handoff
 
 1. **Terrain reliability (4R/4B).** Add a regression that edits a block and immediately pans across a chunk boundary. Assert that both the edited cell and its affected neighbor agree with the visible mesh and collision after the worker finishes. Run the terrain group.

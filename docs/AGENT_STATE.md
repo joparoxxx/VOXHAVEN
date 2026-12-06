@@ -1,5 +1,15 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-06 — Quest and night progression handoff
+
+- **Current phase:** Q1 specification on `game/colony-foundation`, audited at `7f58c6c`.
+- **Completed:** Mapped Q1–Q8 to committed job events, calendar migration, reward receipts, night snapshots, combat dependencies and Android acceptance.
+- **Modified files:** `docs/QUEST_NIGHT_PROGRESSION.md`, `docs/GAME_MASTER_PLAN.md`, `docs/AGENT_STATE.md`.
+- **Verified:** Active owner restrictions and candidate code hooks checked against branch source. Gameplay, full Godot, and Android validation NOT RUN for this documentation batch.
+- **Pending:** Q1–Q8 runtime delivery.
+- **Blockers:** P0 terrain reliability and physical acceptance still open. Combat also requires RTS recovery and housing dependencies.
+- **Next task:** Verify the queued terrain edit immediately followed by a chunk-boundary pan in the terrain suite. Resume Q1 after P0 acceptance.
+
 ## 2026-12-04 — Touch-first UI organization
 
 - Full Godot 47328459613 PASS on 9a19a26 (same corrected Phase 9 gameplay). Owner requests less clutter and easier scrolling.
