@@ -249,6 +249,7 @@ var debug_start: Button
 var debug_badge: Button
 var debug_population: Label
 var speed_button: Button
+var quest_feedback := ""
 var autosave_elapsed := 0.0
 var _autosave_worker := Thread.new()
 var hud_elapsed := 0.0
@@ -1220,6 +1221,10 @@ func _management_command(command: String) -> void:
 	_reset_touch_gesture()
 	match command:
 		"haven_chat": _open_haven_chat()
+		"quest_claim":
+			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
+			colony_management.tabs.current_tab = 1
+			_refresh_management()
 		"survey_start":
 			if selected_index < 0 or selected_index >= colony.colonists.size(): return
 			var issue := colony.start_survey(colony.colonists[selected_index].id)
@@ -1359,6 +1364,8 @@ func _refresh_management() -> void:
 	match colony_management.section_name():
 		"Overview":
 			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
+			result += "\n\n"+colony.quests.summary()
+			if not quest_feedback.is_empty(): result += "\n"+quest_feedback
 		"Colonists":
 			var lines := PackedStringArray()
 			for worker in colony.colonists:

@@ -119,6 +119,12 @@ func _initialize() -> void:
 		printerr("FAIL: completed-action equipment wear or emergency fallback")
 		quit(1)
 		return
+	if not _quests_test():
+		printerr("FAIL: quest job events, daily rollover or reward save")
+		quit(1)
+		return
+	print("Quest job events, daily rollover and reward save: PASS")
+
 	print("Colony simulation, needs, wildlife, crafting, construction, copper processing and equipment work wear passed")
 	quit(0)
 
@@ -893,3 +899,50 @@ func _equipment_work_test() -> bool:
 		if world.block_at(second) == World.Block.DIRT: break
 	if world.block_at(second) != World.Block.DIRT or builder.tool_id != Tools.WOOD_MALLET or builder.paid_remaining != 0: return false
 	return builder.wood_remaining == Tools.WOOD_DURABILITY and colony.logistics.available_units(Resources.DRESSED_STONE) == 0 and colony.logistics.available_units(World.Block.DIRT) == 0
+
+func _quests_test() -> bool:
+	var world := FlatWorld.new()
+	var spawn := Vector3i(0,50,0)
+	world.set_block(spawn+Vector3i.DOWN,World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(spawn)
+	colony.terrain = world
+	colony.mining.terrain = world
+	var worker := colony.colonists[0]
+	colony.set_role(worker.id,"Miner")
+	colony.colonists[1].health = 0.0
+	colony.colonists[2].health = 0.0
+	var target := spawn+Vector3i.RIGHT
+	# Exercise real mining reservations and completion on three successive blocks.
+	for i in 3:
+		world.set_block(target,World.Block.STONE)
+		if not colony.mining.designate(target) or not colony.mining.reserve(worker): return false
+		if not colony.mining.complete(worker): return false
+	if not colony.quests.summary().contains("Stone Supply — Reward ready"): return false
+	if not colony.quests.summary().contains("First Timber — Harvest Wood from trees (0/3)"): return false
+	colony.logistics.inventory[Resources.WOOD] = colony.logistics.capacity
+	if not colony.quests.claim_next(colony.logistics,1).begins_with("Make room"): return false
+	colony.logistics.inventory.clear()
+	colony.clock.restore(Clock.TICKS_PER_DAY-1)
+	colony.advance(Colony.STEP)
+	if not colony.quests.summary().contains("Daily (Day 1)"): return false
+	if not colony.quests.claim_next(colony.logistics,2).begins_with("Stone Supply reward claimed"): return false
+	if colony.logistics.inventory.get(Resources.WOOD,0) != 2: return false
+	if not colony.quests.summary().contains("Daily (Day 2)"): return false
+	var path := "user://quest-claim-roundtrip.json"
+	# Claim another daily on the same day and verify the paid state on reload.
+	colony.quests.record("mine",World.Block.STONE,3)
+	colony.quests.claim_next(colony.logistics,2)
+	if not Save.save(world,path,[],colony.logistics.snapshot(),{},{},[],{},{},{},false,[],[],{},colony.clock.ticks,colony.production_snapshot()): return false
+	var restored := Colony.new()
+	restored.initialize(spawn)
+	restored.clock.restore(Save.restore_clock_ticks(path))
+	restored.logistics.restore(Save.restore_logistics(path))
+	restored.restore_production(Save.restore_craft(path))
+	DirAccess.remove_absolute(path)
+	if restored.quests.claim_next(restored.logistics,2) != "No mission reward to claim.": return false
+	if restored.logistics.inventory.get(Resources.WOOD,0) != 4: return false
+	restored.quests.advance_day(3)
+	restored.quests.record("mine",World.Block.STONE,1)
+	restored.quests.advance_day(4)
+	return restored.quests.summary().contains("Daily (Day 4) · Stone Supply — Mine Stone blocks (0/3)")

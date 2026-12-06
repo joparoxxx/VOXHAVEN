@@ -49,6 +49,7 @@ func _initialize() -> void:
 		if signals.size() > 0:
 			break
 	ok = ok and signals.size() == 1
+	ok = ok and colony.quests.summary().contains("First Timber — Reward ready: 2 Planks")
 	ok = ok and signals[0][0] == tree and signals[0][1] == 3
 	ok = ok and colony.woodcut.harvested.has(tree)
 	ok = ok and not colony.woodcut.tree_exists(tree)

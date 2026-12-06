@@ -17,7 +17,8 @@ const SECTIONS := [
 const PAGES := {
 	"Overview": [
 		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
-		["Center settlement","Return the camera to the colony.","house","center"]],
+		["Center settlement","Return the camera to the colony.","house","center"],
+		["Claim mission reward","Check Live data for mission progress and rewards.","checklist","quest_claim"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],

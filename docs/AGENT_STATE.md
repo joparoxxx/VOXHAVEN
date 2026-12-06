@@ -1,5 +1,15 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Q1 starter quests
+- **Current phase:** Q1 starter delivery following the owner's Android feedback and request to proceed. No device model, timing data or per-scenario P0 results supplied.
+- **Completed:** First Timber and Stone Supply count committed chopping and mining. Colony Overview displays progress and allows stockpile reward claims. Quest receipts and inventory share the existing save. Unfinished dailies reset at day rollover, while completed ones remain claimable.
+- **Modified files:** Quest manager, colony simulation, Colony Overview routing, existing simulation and woodcut tests, roadmap and checkpoint.
+- **Verified:** Godot 4.5.1 colony simulation, woodcut/stockpile and UI layout PASS. Full Godot validation triggered on push. Physical verification of this quest batch and APK NOT RUN.
+- **Pending:** Broader quest lifecycle and objective registry, Q2 Journal and tracker, then colony ranks and night progression.
+- **Blockers:** Combat and advanced nights still depend on existing RTS recovery, housing and device gates.
+- **Next task:** Validate the Q1 build and extend the lifecycle/Journal using the existing UI.
+
+
 ## 2026-12-06 — Mobile swipe routing
 - Side panels, Colony, Profile, and scrollable settings use the native vertical scroll container with an 8-pixel threshold. Scroll rows propagate pointer input. Dropdowns open on release, allowing Godot to cancel the tap after a drag starts.
 - Godot 4.5.1 Compatibility UI layout passed with simulated swipes starting on a dropdown and a button, and normal taps after scrolling. Controls and Profile regressions passed. Physical Android and APK NOT RUN for this batch. Full Godot validation runs on push.

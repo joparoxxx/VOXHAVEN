@@ -28,6 +28,8 @@ const Progression = preload("res://colony/settlement_progression.gd")
 var settlement_progress := Progression.new()
 const Haven = preload("res://ai/objective_manager.gd")
 var haven := Haven.new()
+const QuestProgress = preload("res://colony/quest_progress.gd")
+var quests := QuestProgress.new()
 var events := Events.new()
 var _last_event_tick := -1
 var environment_enabled := false
@@ -141,6 +143,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	events.reset(clock.ticks)
 	settlement_progress.reset()
 	haven.reset()
+	quests.reset(clock.day())
 	_apply_research()
 	_last_event_tick = -1
 	environment_enabled = false
@@ -204,6 +207,7 @@ func production_snapshot() -> Dictionary:
 	saved["events"] = events.snapshot()
 	saved["settlement_progress"] = settlement_progress.snapshot()
 	saved["haven"] = haven.snapshot()
+	saved["quests"] = quests.snapshot()
 	saved["wildlife"] = wildlife.snapshot()
 	return saved
 
@@ -212,6 +216,7 @@ func restore_production(saved: Dictionary) -> void:
 	events.restore(saved.get("events",{}),clock.ticks)
 	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
 	haven.restore(saved.get("haven",{}))
+	quests.restore(saved.get("quests",{}),clock.day())
 	wildlife.restore(saved.get("wildlife",{}))
 	_apply_research()
 	_last_event_tick = -1
@@ -375,6 +380,7 @@ func _record_furniture_salvage(_p: Vector3i) -> void:
 	_record_production(Resources.WOOD,2)
 
 func _record_wood_harvest(_p: Vector3i,amount: int) -> void:
+	quests.record("chop",Resources.WOOD,amount)
 	_record_production(Resources.WOOD,amount)
 
 func _record_recipe(input: int,input_count: int,output: int,output_count: int,fuel: int) -> void:
@@ -629,6 +635,8 @@ func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		clock.advance_tick()
+		if clock.ticks % Clock.TICKS_PER_DAY == 0:
+			quests.advance_day(clock.day())
 		_update_survey()
 		_update_environment()
 		_update_events()
@@ -2003,6 +2011,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 ## Immediately unlock the next excavation layer on a completed mine. Unlike
 ## constant per-tick scans, this work only runs when actual terrain changes.
 func _on_mining_completed(_position: Vector3i, _block: int) -> void:
+	quests.record("mine",_block,1)
 	_record_production(Resources.WOOD if _block == World.Block.OAK_PLANK else _block,2 if _block == World.Block.OAK_PLANK else 1)
 	builder.forget_scaffold_cell(_position)
 	if not dig.columns.is_empty():

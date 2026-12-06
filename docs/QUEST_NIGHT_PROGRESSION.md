@@ -1,6 +1,6 @@
 # Quest and night progression implementation specification
 
-**Status — blocked by the active P0 acceptance gate.** This specification covers the requested Q1–Q8 design on `game/colony-foundation` at `7f58c6c`. [P0 mining and placement acceptance](GAME_MASTER_PLAN.md#owner-priority-override--2026-12-01-mining-and-block-placement-p0) and the [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) remain in force. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1. Existing worlds start peacefully when night combat eventually becomes available.
+**Status — Q1 starter slice implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Q1 adds two observational quests and stockpile rewards. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
 
 | Phase | Implementation and exit condition |
 | --- | --- |
@@ -47,4 +47,4 @@ Reuse the existing versioned JSON save in `world/world_save.gd`. Add an optional
 
 Extend the existing `developer_tools.gd` debug-build gate for clock jumps, night number, colony XP/level, test mission lifecycle, and state/performance inspection as their subsystems land. Enable enemy, wave, event and threat controls only after those systems exist. Keep debug state out of normal saves and release UI.
 
-Record scope-appropriate test results in `AGENT_STATE.md`. First unblocker remains the queued terrain edit plus chunk-boundary mesh/collision regression, followed by P0 and physical acceptance. No gameplay work is authorized by this specification alone.
+Record scope-appropriate test results in `AGENT_STATE.md`. Q1 starter uses the Colony Overview Live data tab for progress and the existing action list for reward claims. The full lifecycle and Journal remain follow-up work. A completed daily remains claimable until paid.

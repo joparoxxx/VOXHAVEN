@@ -520,7 +520,7 @@ See [AI_GATEWAY_SETUP.md](AI_GATEWAY_SETUP.md). Owner-funded, no player-facing c
 
 ### Quest and night progression (Q1–Q8)
 
-The [implementation specification](QUEST_NIGHT_PROGRESSION.md) maps quests, colony ranks and night difficulty to existing systems and acceptance gates. The P0 terrain gate remains active. Night combat also depends on the persistent RTS recovery, housing and physical-device gates.
+The [implementation specification](QUEST_NIGHT_PROGRESSION.md) maps quests, colony ranks and night difficulty to existing systems and acceptance gates. The owner reported an acceptable Android retest and requested the next step. Q1 now has a starter main quest and daily mission. Broader P0 device measurements and the persistent RTS recovery, housing and device gates still apply to combat.
 
 ### Immediate execution queue and handoff
 
