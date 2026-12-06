@@ -9,6 +9,9 @@ const MODELS = [
 const State = preload("res://colony/colonist_state.gd")
 const CL1 = preload("res://colony/cl1_visual_library.gd")
 const CL1_COSTUME = preload("res://colony/colonist_costume.gd")
+const RUSTIC = preload("res://colony/rustic_colonist_visual.gd")
+const Defenders = preload("res://colony/defender_loadout.gd")
+const DefenderVisual = preload("res://colony/defender_visual.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const MALLET_SCENE = preload("res://assets/library/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf/mallet.gltf")
 # Existing mallet is about 0.98 units tall; fit it to a CL1 hand.
@@ -19,8 +22,11 @@ var animation_players: Array[AnimationPlayer] = []
 var model: Node3D
 var equipment: Node3D
 var attached_mallet: Node3D
+var defender_gear: Array[Node3D] = []
+var defender_key := Vector3i(-1,-1,-1)
 var active_model_id := ""
 var using_cl1 := false
+var active_visual_role := ""
 var jump_active := false
 var jump_from := Vector3.ZERO
 var jump_to := Vector3.ZERO
@@ -43,7 +49,11 @@ func setup(state: State) -> void:
 
 func _ensure_model(state: State) -> void:
 	var wanted := CL1.equipped_model_id(state.job_role,state.id,state.activity,state.tool_id)
-	if wanted == active_model_id and is_instance_valid(model): return
+	if wanted == active_model_id and is_instance_valid(model):
+		if using_cl1 and active_visual_role != state.job_role:
+			RUSTIC.apply(model,wanted,state.id,state.job_role)
+			active_visual_role = state.job_role
+		return
 	var scene := CL1.scene_for(wanted)
 	var next_model: Node3D = null
 	if scene != null:
@@ -60,6 +70,8 @@ func _ensure_model(state: State) -> void:
 	animation_players.clear()
 	equipment = null
 	attached_mallet = null
+	defender_gear.clear()
+	defender_key = Vector3i(-1,-1,-1)
 	if is_instance_valid(model):
 		remove_child(model)
 		model.queue_free()
@@ -70,17 +82,28 @@ func _ensure_model(state: State) -> void:
 	for player in model.find_children("*", "AnimationPlayer", true, false):
 		animation_players.append(player as AnimationPlayer)
 	if using_cl1:
-		CL1_COSTUME.fit(model, wanted)
+		RUSTIC.apply(model,wanted,state.id,state.job_role)
+		active_visual_role = state.job_role
 		equipment = model.find_child("equipment", true, false) as Node3D
 
 func _update_equipment(state: State) -> void:
+	var defender := Defenders.ROLES.find(state.job_role)
+	var next_key := Vector3i(defender,state.defender_tier,state.defender_rank)
+	if using_cl1 and next_key != defender_key:
+		for piece in defender_gear:
+			piece.get_parent().remove_child(piece)
+			piece.queue_free()
+		defender_gear.clear()
+		if defender >= 0 and not animation_players.is_empty():
+			defender_gear = DefenderVisual.attach(model,state.job_role,state.defender_tier,state.defender_rank,animation_players[0])
+		defender_key = next_key
 	var cargo := state.activity == "Carrying resources" and active_model_id.ends_with("_crate")
-	var show_mallet := not cargo and (Tools.base_tool(state.tool_id) == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
+	var show_mallet := defender < 0 and not cargo and (Tools.base_tool(state.tool_id) == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
 	if is_instance_valid(equipment):
 		if active_model_id.ends_with("_crate"):
 			equipment.visible = cargo
 		else:
-			equipment.visible = not show_mallet and state.tool_id != Tools.HANDS
+			equipment.visible = defender < 0 and not show_mallet and state.tool_id != Tools.HANDS
 	# Attach the existing small mallet to the animated right-hand socket once.
 	# It is presentation only and never changes the simulation or physics.
 	if show_mallet and using_cl1 and not is_instance_valid(attached_mallet):
@@ -95,7 +118,7 @@ func _update_equipment(state: State) -> void:
 
 func _play_motion(clip: String, speed: float = 1.0) -> void:
 	for player in animation_players:
-		var key := CL1.clip_key(player, clip)
+		var key := &"Defender/Ready" if clip == "Idle" and defender_key.x >= 0 and player.has_animation("Defender/Ready") else CL1.clip_key(player, clip)
 		if key == &"": continue
 		player.speed_scale = speed
 		if player.current_animation == key and player.is_playing(): continue

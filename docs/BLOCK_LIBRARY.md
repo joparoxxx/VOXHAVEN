@@ -1,5 +1,9 @@
 # VOXHAVEN — Master Block Library
 
+## 2026-12-05 — Unified active terrain art
+
+All current `World.Block` IDs 1–14 have coordinated original palette and face art; grass side is a stepped green layer over brown dirt. Natural stone, sand, snow, dark stone, copper, silver, gold, iron, diamond, heavensteel and oak planks have their own material patterns; water keeps its separate shader with block-shaped ripples. No changes to IDs, world generation or saves. Runtime procedural padded 512px atlas and close-up shallow rectangular relief. Planned catalog entries not yet implemented remain planned; no new gameplay types introduced.
+
 Status: visual library partially integrated; broader gameplay expansion remains planned. See verified BL-R progress below. Minecraft Dungeons-inspired original voxel art; offline Android colony simulator. Audit existing licensed assets first; no new GLB generation until separately approved.
 
 ## Catalog

@@ -1,5 +1,21 @@
 # Voxhaven — Master game plan
 
+## 2026-12-05 — Owner-approved land claim and observer camera slice
+
+Offline territory designation by chunk, persistent claims, unclaim and external border visualization. No multiplayer permission system or work restriction. First-person observer follows selected colonist without taking over movement/AI; look and exit controls. Preserve performance fixes, offline save and existing jobs. Full validation and device test required.
+
+## 2026-12-05 — Owner stability-first priority
+
+Defer multiplayer, networking, accounts and hosting. Keep the existing offline colony loop; prioritize frame-time spikes, reliability, saves and physical Android acceptance before new gameplay expansion. Full validation per development batch; performance claims require on-device measurements.
+
+## 2026-12-05 — Owner-approved terrain visual direction
+
+Unified original voxel surface language across the existing 14 runtime block types. Visible brown earth under irregular grass cover, stepped shallow geometry, restrained material-specific color clusters, distinct ore inclusions and consistent construction/water appearance. Presentation only: preserve generation, IDs, collision, save and navigation. Full validation after integration; inspect resulting Godot preview and profile on Android.
+
+## 2026-12-04 — Owner-approved character art direction
+
+Rustic stylized voxel: chunky clean color blocks, restrained natural colors, diverse skin/hair/beard silhouettes, matte material and recognizable workwear. Preserve animated CL1 rigs, tools and job logic; generate identity deterministically from existing colonist ID (no save migration). Character-only presentation pass; no new GLBs or gameplay. Inspect actual in-engine previews before visual acceptance. Wider asset redesign is not part of this batch.
+
 ## 2026-12-04 — Owner UI usability pass
 
 Full Godot 47328459613 PASS before presentation changes. Reduce mobile scrolling and clutter without removing features: grouped colony navigation (all 17 sections), four visible actions per page, separate live data and optional guide, no inactive feature buttons; five profile tabs with fixed worker selector, grouped HUD menus and direct Haven access, pinned chat composer. UI layout regression and screenshot evidence in Visual validation; physical Android usability/keyboard acceptance remains open. Preserve current camera/Select, work-order APIs, offline and save contracts. No new gameplay or assets.

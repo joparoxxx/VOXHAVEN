@@ -1,14 +1,9 @@
-# Colony management interface shell — 2026-12-01
+# Colony management — mobile usability V2
 
-Owner scope: build the colony simulation interface even before all gameplay backends exist. Adapt team-ui to the existing Godot 4.5.1 Frontier UI; preserve autonomous-development rules and roadmap approval gates.
+All 17 section IDs preserved. Existing command routing remains in WorldView. Group buttons: Home (Overview, Work orders, Events & alerts), People (Colonists, Needs & health, Schedule), Build (Construction, Zones, Farming & animals), Economy (Inventory, Storage, Production, Equipment, Research, Exploration & trade), More (Game & settings, Help).
 
-## UX
-The HUD remains compact. Colony opens a scrollable modal management menu; section selector exposes 17 categories. Live values use existing simulation read APIs. Buttons with implemented commands route back to WorldView and close the modal. Unimplemented systems are explicitly marked Planned and disabled (no fake stock, costs, unlocks, mutations or success messages). Profile, storage, confirmation and tool systems are reused. Existing 48 logical-pixel targets, text labels and shared atlas; no new art, animations, save format, network or gameplay rules.
+Actions are a vertical ScrollContainer with title buttons and wrapped descriptions, no Prev/Next pages. Production groups Workshop, Furnace, Beacon. Planned items remain disabled beneath Coming later. Live data and Guide tabs retained. Action buttons and intermediate containers pass input to the scroll container; release activation and scroll deadzone used. Actual Android touch drag still needs testing.
 
-## Sections
-Overview, Colonists, Work orders, Inventory, Storage, Construction, Zones, Needs & health, Farming & animals, Production, Equipment, Schedule, Research, Exploration & trade, Events & alerts, Game & settings, Help.
+Canonical management destinations: Overview → Center settlement; Storage → Storage settings (capacity, filters, satellites and transfers); People → Colonists → Profiles & occupations; More → Game & settings → Save world. Removed redundant management shortcuts for storage, center and save; context-specific profile shortcuts retained. Existing HUD shortcuts remain available. No action implementation, state or save changes.
 
-Live data: population and worker names/roles/activity; queue counts; item stored/reserved/available ledger; depot capacity, incoming and filter; construction material availability; selection; urgent need thresholds; elapsed simulation, speed and diagnostics. No persistent event log or full item transaction history yet. Existing actions include profile, storage, work tools, dirt/wood placement, camera and speed, save and confirmed new world.
-
-## Review gates
-Team UI context and source review performed as solo adaptation; independent agents unavailable. Prior HUD pinned CI 46544378773 PASS. This change requires exact-commit CI, visual/layout review, Android device testing, modal gesture isolation, keyboard/gamepad and cutout/safe-area checks. Accessibility: NOT ASSESSED — no committed tier. Baseline assumes labels, focus and 48 logical-pixel controls; no claim of physical dp or WCAG compliance. Localization wrappers on new static strings; no complete translation catalog. Future features are UI placeholders only and do not complete gameplay milestones. Main menu startup flow and custom art for future dedicated screens remain outside this modal shell. No APK requested.
+Validation pending: exact-commit Visual validation, physical touch/scroll, landscape aspect and cutout QA. No APK.

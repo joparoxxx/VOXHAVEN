@@ -1,5 +1,7 @@
 extends RefCounted
 ## Deterministic terrain data. Coordinates are global, including negative chunks.
+const LandClaims = preload("res://world/land_claims.gd")
+var land_claims := LandClaims.new()
 const CHUNK_SIZE := 16
 const HEIGHT := 64
 const WATER_LEVEL := 22
@@ -20,6 +22,9 @@ var generation_settings: Dictionary = {}
 const COLUMN_CACHE_LIMIT := 2048
 var cache_columns := true
 var _column_cache: Dictionary = {}
+# Bounded FIFO ring: evict one cold column, not the entire cache.
+var _column_cache_keys: Array[Vector2i] = []
+var _column_cache_cursor := 0
 var macro := FastNoiseLite.new()
 var ridges := FastNoiseLite.new()
 var rivers := FastNoiseLite.new()
@@ -115,7 +120,12 @@ func _profile(x: int,z: int) -> Vector4i:
 	var key := Vector2i(x,z)
 	if _column_cache.has(key): return _column_cache[key]
 	var profile := _column_v2(x,z)
-	if _column_cache.size() >= COLUMN_CACHE_LIMIT: _column_cache.clear()
+	if _column_cache_keys.size() < COLUMN_CACHE_LIMIT:
+		_column_cache_keys.append(key)
+	else:
+		_column_cache.erase(_column_cache_keys[_column_cache_cursor])
+		_column_cache_keys[_column_cache_cursor] = key
+		_column_cache_cursor = (_column_cache_cursor+1)%COLUMN_CACHE_LIMIT
 	_column_cache[key] = profile
 	return profile
 

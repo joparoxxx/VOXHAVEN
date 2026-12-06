@@ -200,14 +200,6 @@ func _stable_stand(stand: Vector3i) -> bool:
  if excavation_columns.has(key) and stand.y > int(excavation_columns[key]["bottom"]): return false
  return not Nav.threatened(stand,clearance_targets)
 
-func _open_corridor(from_point: Vector3,to_point: Vector3,target: Vector3i) -> bool:
- var samples := maxi(1,ceili(from_point.distance_to(to_point)*4.0))
- for i in range(1,samples+1):
-  var cell := Vector3i(from_point.lerp(to_point,float(i)/float(samples)).floor())
-  if cell == target: continue
-  if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
- return true
-
 func can_reach_target(stand: Vector3i,p: Vector3i) -> bool:
  if terrain == null: return false
  if scaffold_cleanup.has(p):
@@ -215,17 +207,13 @@ func can_reach_target(stand: Vector3i,p: Vector3i) -> bool:
   if builder == null or stand.y > builder.scaffold_entry.y: return false
  var delta := stand-p
  var horizontal := absi(delta.x)+absi(delta.z)
- if horizontal == 1 and delta.y >= -1 and delta.y <= 2: return true
+ if horizontal == 1 and delta.y >= -1 and delta.y <= 2: return Nav.visible_work_cell(terrain,stand,p)
  if terrain.furniture.has(p) or horizontal < 1 or horizontal > MINING_REACH: return false
  var key := Vector2i(p.x,p.z)
  if (not manual_bottoms.has(key) and not scaffold_cleanup.has(p)) or not respects_excavation_floor(p): return false
- var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
- if absi(delta.y) <= MINING_REACH and _open_corridor(origin,Vector3(p)+Vector3.ONE*0.5,p): return true
+ if absi(delta.y) <= MINING_REACH: return Nav.visible_work_cell(terrain,stand,p)
  if not _planned(p) or delta.y < 1 or delta.y > SHAFT_REACH or not _stable_stand(stand): return false
- for y in range(p.y+1,stand.y+2):
-  var cell := Vector3i(p.x,y,p.z)
-  if terrain.block_at(cell) != World.Block.AIR or terrain.furniture_blocks(cell): return false
- return _open_corridor(origin,Vector3(p.x,stand.y,p.z)+Vector3(0.5,1.4,0.5),p)
+ return Nav.visible_work_cell(terrain,stand,p)
 
 func _blocked_stands(c: Colonist) -> Dictionary:
  var blocked := {}
@@ -292,7 +280,7 @@ func reserve(c: Colonist) -> bool:
    cancel(p)
    continue
   var is_ore: bool = Tools.is_ore(terrain.block_at(p))
-  if (c.job_role == "Miner" and not is_ore) or (c.job_role == "Builder" and is_ore):
+  if c.job_role == "Builder" and is_ore:
    continue
   if not Tools.can_mine_block(c.effective_tool(),terrain.block_at(p)):
    continue
@@ -329,7 +317,7 @@ func reserve(c: Colonist) -> bool:
    for direction in ADJACENT:
     for height_offset in [2,1,0,-1]:
      var stand: Vector3i = p+direction+Vector3i.UP*height_offset
-     if blocked.has(stand) or not Nav.standable(terrain,stand): continue
+     if blocked.has(stand) or not Nav.standable(terrain,stand) or not can_reach_target(stand,p): continue
      var candidate: Array[Vector3i] = Nav.route(terrain,c.position,stand,blocked)
      if stand != c.position and candidate.is_empty(): continue
      var score := candidate.size()+(1000 if Nav.threatened(stand,clearance_targets) else 0)

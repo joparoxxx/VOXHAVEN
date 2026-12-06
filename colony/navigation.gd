@@ -4,6 +4,51 @@ const LIMIT := 256
 static func standable(world: World,p: Vector3i) -> bool:
 	return p.y > 0 and p.y < World.HEIGHT-1 and world.block_at(p-Vector3i.UP)!=World.Block.AIR and world.block_at(p-Vector3i.UP)!=World.Block.WATER and world.block_at(p)==World.Block.AIR and world.block_at(p+Vector3i.UP)==World.Block.AIR and not world.furniture_blocks(p) and not world.furniture_blocks(p+Vector3i.UP)
 
+# Traverse the grid from the worker's eyes, excluding the work cell itself.
+# Work ranges are bounded, so this never needs a physics query or a world scan.
+static func visible_work_cell(world: World, stand: Vector3i, target: Vector3i) -> bool:
+	var origin := Vector3(stand)+Vector3(0.5,1.4,0.5)
+	var center := Vector3(target)+Vector3.ONE*0.5
+	if _clear_work_ray(world,origin,center,target): return true
+	# A face can still be visible when a neighboring block hides the center.
+	for axis in 3:
+		var sign := signf(origin[axis]-center[axis])
+		if sign == 0.0: continue
+		var face := center
+		face[axis] += sign*0.499
+		if _clear_work_ray(world,origin,face,target): return true
+		# Exposed portions of a face can be much narrower than the whole voxel.
+		var across := (axis+1)%3
+		var other := (axis+2)%3
+		for u in [-0.42,0.42]:
+			for v in [-0.42,0.42]:
+				var corner := face
+				corner[across] += u
+				corner[other] += v
+				if _clear_work_ray(world,origin,corner,target): return true
+	return false
+
+static func _clear_work_ray(world: World, origin: Vector3, end: Vector3, target: Vector3i) -> bool:
+	var cell := Vector3i(origin.floor())
+	var direction := end-origin
+	var step := Vector3i.ZERO
+	var next := Vector3(INF,INF,INF)
+	var stride := Vector3(INF,INF,INF)
+	for axis in 3:
+		if is_zero_approx(direction[axis]): continue
+		step[axis] = 1 if direction[axis] > 0.0 else -1
+		stride[axis] = absf(1.0/direction[axis])
+		var boundary := float(cell[axis]+(1 if step[axis] > 0 else 0))
+		next[axis] = (boundary-origin[axis])/direction[axis]
+	var distance := target-cell
+	for index in absi(distance.x)+absi(distance.y)+absi(distance.z)+1:
+		if cell == target: return true
+		if world.block_at(cell) != World.Block.AIR or world.furniture_blocks(cell): return false
+		var axis := int(next.min_axis_index())
+		cell[axis] += step[axis]
+		next[axis] += stride[axis]
+	return false
+
 # A step up one voxel is a jump. Check headroom above the launch cell and
 # two free landing cells, not just the existence of a solid floor.
 static func can_step(world: World, start_cell: Vector3i, end_cell: Vector3i) -> bool:

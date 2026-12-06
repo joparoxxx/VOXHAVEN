@@ -1,5 +1,6 @@
 extends RefCounted
 # BL-R4: stable runtime IDs, four coordinate-selected variants for terrain.
+const Art = preload("res://world/rustic_terrain_art.gd")
 const World = preload("res://world/voxel_world.gd")
 const TEXTURE_PATH := "res://assets/block_library/shared/textures/bl_v1_detail_atlas.png"
 const ATLAS_SIZE := 512
@@ -8,6 +9,7 @@ const PADDING := 4
 const STRIDE := 40
 const COLUMNS := 12
 const VARIANT_STRIDE := 16
+static var _runtime_texture: Texture2D
 const DIRS = [Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.BACK,Vector3.FORWARD]
 
 static func variant_count(block: int) -> int:
@@ -23,13 +25,11 @@ static func variant_key(block: int, p: Vector3i) -> int:
 	return block + variant_for(p) * VARIANT_STRIDE if variant_count(block) == 4 else block
 
 static func tile_for_face(block: int, direction: Vector3, variant: int = 0) -> int:
-	# Temporary existing atlas tiles; distinct original ore art is separate work.
-	if block == World.Block.IRON_ORE: block = World.Block.SILVER
-	elif block == World.Block.DIAMOND_ORE: block = World.Block.SNOW
-	elif block == World.Block.HEAVENSTEEL_ORE: block = World.Block.DARK_STONE
-	if block == World.Block.OAK_PLANK:
-		return 84
 	var face := 0 if direction.y > 0.5 else (2 if direction.y < -0.5 else 1)
+	if block == World.Block.IRON_ORE: return 85+face
+	if block == World.Block.DIAMOND_ORE: return 88+face
+	if block == World.Block.HEAVENSTEEL_ORE: return 91+face
+	if block == World.Block.OAK_PLANK: return 84
 	return (block - 1) * 3 + face if variant == 0 else 30 + (variant - 1) * 18 + (block - 1) * 3 + face
 
 static func tile_rect(tile: int) -> Rect2:
@@ -54,10 +54,15 @@ static func build_lookup() -> Dictionary:
 	return lookup
 
 static func texture_with_mipmaps() -> Texture2D:
-	var texture := load(TEXTURE_PATH) as Texture2D
-	if texture == null: return null
-	var pixels := texture.get_image()
-	if pixels == null or pixels.is_empty() or pixels.has_mipmaps(): return texture
-	if pixels.is_compressed() and pixels.decompress() != OK: return texture
-	if pixels.generate_mipmaps() != OK: return texture
-	return ImageTexture.create_from_image(pixels)
+	if _runtime_texture != null: return _runtime_texture
+	var image := Image.create_empty(ATLAS_SIZE,ATLAS_SIZE,false,Image.FORMAT_RGBA8)
+	image.fill(Color("777970"))
+	for block in range(1,World.Block.HEAVENSTEEL_ORE+1):
+		for variant in variant_count(block):
+			for face in range(3):
+				if block == World.Block.OAK_PLANK and face != 0: continue
+				var direction: Vector3 = [Vector3.UP,Vector3.RIGHT,Vector3.DOWN][face]
+				Art.paint_tile(image,tile_for_face(block,direction,variant),block,face,variant)
+	image.generate_mipmaps()
+	_runtime_texture = ImageTexture.create_from_image(image)
+	return _runtime_texture

@@ -1,4 +1,66 @@
-# VOXHAVEN agent checkpoint
+# VOXHAVEN agent checkpoint — mobile usability branch
+
+## 2026-12-06 — Godot 4.5.1 profile import repair
+- Full validation #242 (21a3dd7) FAIL during import: `world/colonist_profile.gd:11` uses array concatenation in a constant expression. Replaced it with an explicit literal preserving all nine role IDs and dropdown order; profile regression checks alignment with canonical defender roles. Pinned Godot 4.5.1, all existing test stages and warnings-as-errors retained. Full validation required on corrected commit; device QA not run.
+
+## 2026-12-06 — Medic job
+- Profile → Work exposes Medic. The medic approaches a reachable injured colonist using the existing movement constraints, reserves one patient, heals 20 health after two simulated seconds in reach and spends 10 stamina. Treatment assignments are transient. Job, health and stamina remain in their existing save records.
+- Worker and Profile suites cover assignment, movement, healing, cancellation, role persistence and the Profile menu. The Medic uses the normal colonist outfit. A custom outfit can follow visual review.
+
+## 2026-12-06 — Defender outfits and loadout progression
+- Colonist Profile → Work exposes Shield Guard, Sword Guard and Lookout Archer. The existing colonist retains its identity and rig. The Shield Guard uses the fitted left-hand grip, and both pieces share the colonist's loadout tier and rank. All three jobs reuse the existing sword and bow assets, overlays and shader.
+- Material tier purchases use four units of the next tier's unreserved main stockpile material. Enhancement uses the worker-tool rank cost curve with the current tier material. Tier and rank are optional save fields and persist through job changes. Enemy targeting, attacks and projectiles are a later gameplay slice.
+- Focused role, equipment, UI and save regressions and local world rendering smoke PASS. Godot 4.7.2 completed the validation test steps, but its graphical asset import logged an environment Vulkan error. Android device validation not run.
+
+## 2026-12-05 — Land claims and colonist observer
+- Owner reports lag gone; full Godot #232 PASS. Owner authorizes two offline features. Chunk-based colony claims (16×16, max 64) via existing selection/current focus, persisted optional save field, toggleable green external boundary mesh on loaded chunks. Ownership designation only in single-player; no new restrictions, PvP, costs, networking or automated expansion. Observer camera follows selected living colonist at eye height with drag look and perspective; preserves jobs and restores orbit on exit. Model hidden for observer only, not simulation. Full regression validation pending; border contour follows generated terrain and physical controls need device testing.
+
+## 2026-12-05 — Offline stability first; bounded frame catch-up
+- Owner deferred online/multiplayer indefinitely until the offline core is stable. Full validation #229 (a6685c1) PASS. CI software-rendered smoke logged CPU 0.3–4.4 ms but incoming frame gaps 137–147 ms; not representative of phone GPU or actual gameplay. Fixed two additional code-level spike risks: column profile cache no longer flushes all 2048 entries on overflow, uses bounded FIFO eviction; interactive world drains at most two 250ms simulation ticks per render frame, retaining the existing capped backlog and fixed-step semantics. Other callers retain 16-step default. Existing worldgen and colony suites expanded to verify cache retention, deterministic output, bounded catch-up and equivalent simulation results. Full Godot validation pending; real device timing still required. No new gameplay, assets, network or APK.
+
+## 2026-12-05 — Recurring frame-spike investigation
+- Rain validation #228 PASS; Android APK run 47479899889 PASS, physical user reports intermittent hitching. Code audit: fixed simulation/HUD 250ms batches, wildlife spawn attempts each HUD poll, 16 weather column scans each second, main-thread chunk mesh/collision/decor upload, synchronous 60s autosave. These are candidates, not measured phone root cause. Weather sampler now refreshes max two columns per frame and atomically publishes 16 results; wildlife discovery polling lowered to once per second (movement unchanged). Added stage timings for slow frames, log throttled to 1/sec, CPU time vs incoming frame gap distinguished. Full validation on correction required. Device trace remains needed.
+
+## 2026-12-05 — Rain import correction
+- Full validation #227 (409a782) FAIL at import: `ambient_weather.gd:167`, mixed BoxMesh/ArrayMesh ternary inferred Variant under warnings-as-errors. Explicit common `Mesh` type fixes the source expression without changing rain behavior. Full validation required on corrected commit; visual/performance acceptance pending.
+
+## 2026-12-05 — Rain presentation correction
+- Terrain full validation #226 (bfeda75) PASS. Rain replaces identical short boxes with thin varied translucent falling streaks, 160 normal / 240 storm instances, world-anchored horizontal field, wind-aligned motion and per-instance opacity. Open voxel ripples expand and fade at up to 16 sampled ground hits; no extra scene nodes, terrain writes or climate changes. Snow remains 64 visible instances. Regression screenshots and bounded particle/sampling checks in atmosphere suite; phone profiling and visual acceptance pending.
+
+## 2026-12-05 — Owner-approved unified terrain style
+- All 14 runtime non-air block IDs covered by original earthy voxel palette; grass sides retain stepped green cover over brown earth; four coordinate-selected variants for natural terrain, distinct mineral clusters for copper/silver/gold/iron/diamond/heavensteel, oak planks and separate voxel-ripple water. Runtime 512px atlas generated once, padded, mipmapped, cached; existing file preserved. Shallow rectangular visual relief max 96 patches × 10 triangles per chunk, no collision or save/generator changes. Owner explicitly authorized immediate integration and full validation. Android profiling and render approval remain open.
+
+## 2026-12-04 — Owner-approved hair study V4
+- Approved six hairstyle concepts (Short Brown, Side Part, Layered Bob, Curly Brown, Bald/Shaved, Silver Elder). Implemented as connected 16-cell normalized hair volumes with flat crown, ear openings, stepped front fringe, long bob/elder sides and greedy exposed-face meshing. Existing colors, identity IDs, clothing, rigs and animation contracts retained; no texture crops or GLBs. Added connectivity, bounds, crown and triangle-budget regression for all 24 identities. Full Godot validation required; compare actual studio previews to concept before final art acceptance.
+
+## 2026-12-04 — Rustic character detail pass
+- Owner requests more detail. Added stepped hair locks, ears, cheek and eye layers, split beards, visible shirt panels, collars, metal buckles, straps, role-specific workwear and small miner/farmer headgear, cuff/boot detail. Still six cached single-surface body meshes; triangle ceiling 1100 for body geometry (equipment separate). Higher geometry cost than original 600-triangle target; device profiling pending. Full Godot validation captures actual model preview sheets; visual acceptance not claimed until inspected.
+
+## 2026-12-04 — Rustic voxel colonist direction
+- Owner approved rustic voxel character design, varied natural skin/hair, ivory/charcoal/earth tones, chunky geometry, job-colored outfits. First implementation replaces six CL1 body mesh batches with deterministic, cached vertex-colored cuboids while retaining original animated joints/sockets/equipment, stable ID, scale and save format. Existing GLBs preserved. 24 identity variants; role updates refresh clothing even if scene ID is unchanged. New tests in CL1 suite; actual rendered and phone acceptance pending.
+
+## 2026-12-04 — UI touch feedback
+- Added shared node-bound tap animation (instant darkening, short release highlight and settle), tab fades, cancel/reset on hide, idempotent wiring and stable hit rectangles. Applies to decorated and plain buttons, dropdowns, check controls in HUD, management/profile, storage, settings, debug, Haven. No audio or gameplay changes. Full Godot validation pending.
+
+## 2026-12-04 — Original voxel UI icons
+- Owner approved the concept design, not cropped preview pixels. Created 72 fresh SVG atlas icons using faceted earthy shapes, dark outlines, material highlights and transparent backgrounds. Integrated navigation, resource indicators and selection actions; existing panel atlas and unmapped IDs preserved. Full Godot validation required; Android device and APK not requested.
+
+## 2026-12-04 — Transparent HUD
+- Removed gameplay HUD background plates and side zoom buttons. Existing touch pinch and mouse-wheel zoom remain. Transparent containers allow world input; buttons retain Frontier skins. Added dock transparency/input regression. Full Godot validation pending; no APK requested.
+
+## 2026-12-04 — Visual failure recovery
+- Visual validation 47342561544 failed on b299bee: duplicate HUD resized connection and outdated weather maximum assertion (auto-climate mode 4 is valid).
+- Corrected dock callbacks and expanded weather boundary regression; registered atmosphere validation in full Godot CI. New full run pending; physical Android remains NOT RUN.
+
+## 2026-12-04 — Owner CI policy override
+- Run full Godot validation on every development change batch, including minor and visual/UI changes; no additional approval required. Focused workflows are supplementary, APK remains owner-requested only. Previous scope-only and manual-only instructions are superseded.
+
+## 2026-12-04 — Mobile UI V2
+- New branch ui/mobile-usability-v2 from 7f58c6c; no merge. Responsive 960×540 expand, landscape, Frontier 56×56 targets, resource chips and safe-area offsets.
+- Colony groups/sections direct buttons, scrolling action cards and visible descriptions, Production headings; duplicate storage/center/save management shortcuts removed.
+- Touch drag selects in Select mode, preview only on release, two-finger handling retained. More options collapsed by default; legacy two-corner fallback. Profile and Haven sizing updates.
+- Visual CI and real-device acceptance not yet verified. Full Godot and APK not authorized for this batch. Corner handles/animation polish pending.
+
 
 ## 2026-12-04 — Touch-first UI organization
 
@@ -970,3 +1032,25 @@ The five CL1 body styles share joint-mounted face and workwear details across al
 
 ## 2026-12-01 colony management interface shell
 - Owner requested full colony UI before backend completion. Added 17 scrollable management sections, existing action dispatch, live read-only summaries and explicitly disabled Planned actions. Shared Frontier assets, no gameplay/save changes. Prior HUD run 46544378773 PASS; new runtime requires exact-commit validation. Added catalog regression to existing controls test. Local Godot, device layout/input, accessibility and APK NOT RUN; no APK requested. See docs/UI_COLONY_MANAGEMENT.md. Next: exact CI, visual touch QA, integrate future backend per roadmap without claiming planned UI as gameplay.
+
+## 2026-12-05 approved mobile navigation redesign
+
+- Added a persistent five-destination dock and a contextual side sheet. Mine and area building select their intent before the map gesture. Shortcuts use existing commands and validation. Added explicit building confirmation, preview-discard protection, and side placement for the long-form windows.
+- Added deterministic navigation and selection regressions to the existing UI and control suites. Full Godot validation is required on the development push.
+
+## Block-face placement shortcut
+
+- Build offers separate Place block and Place area tools. Place block starts with Wood and uses existing adjacent face preview, support validation, and material-consuming build orders.
+- Local Godot 4.5.1 UI and controls tests passed. Wood-delivery regression passed with all four side hits, explicit confirmation, and support removal/recovery.
+
+## Ordered construction and visible work targets
+
+- Grouped terrain builds prefer adjacent rows within each existing layer, with high priority and bounded fallback searches retained. Active construction markers show work progress using the existing batch.
+- Builders and miners check voxel visibility when choosing a work stand and at completion. Blocked jobs remain pending without spending materials or creating drops. Haulers clear elevated work approaches after their final delivery.
+- Local Godot 4.5.1 builder, mining, deep excavation, house shell, wood delivery and blueprint regressions passed. Physical Android performance and controls were not tested.
+
+## Miner terrain work and optional farm animals
+
+- Miners accept explicit ordinary terrain orders with compatible tools. The shared work visibility rule rejects occluded targets at reservation and again before breaking.
+- Added the opt-in farm animal task. Crop jobs take precedence; one Farmer at a time can bring an existing meadow hare to free space beside a crop plot. Up to four settled hares and the toggle are saved. Hunter, breeding and meat production are outside this batch.
+- Local Godot 4.5.1 worker jobs, controls, farm animal retrieval and saves, builder visibility, mining, depth, colony simulation, persistence and UI regressions passed.

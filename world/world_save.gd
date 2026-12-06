@@ -1,4 +1,5 @@
 extends RefCounted
+const Defenders = preload("res://colony/defender_loadout.gd")
 const World = preload("res://world/voxel_world.gd")
 const Clock = preload("res://colony/world_clock.gd")
 const VERSION := 1
@@ -17,7 +18,7 @@ static func save(world: World, path: String, mining_jobs: Array = [], logistics_
 			designations.append([p.x,p.y,p.z])
 	var file := FileAccess.open(path + ".tmp",FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"generator_version":world.generator_version,"generation_settings":world.generation_settings,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":furnishing_rows}))
+	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"generator_version":world.generator_version,"generation_settings":world.generation_settings,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":furnishing_rows,"land_claims":world.land_claims.snapshot()}))
 	file.close()
 	return DirAccess.rename_absolute(path+".tmp",path) == OK
 
@@ -51,6 +52,7 @@ static func restore(path: String) -> World:
 		if kind not in ["bed","door"] or (kind == "bed" and bool(row[4])): return null
 		if not world.place_furniture(p,kind): return null
 		if kind == "door" and not bool(row[4]) and not world.set_door_open(p,false): return null
+	if not world.land_claims.restore(data.get("land_claims",[])): return null
 	return world
 
 ## Optional in version 1 saves. Missing/invalid entries are ignored.
@@ -124,7 +126,7 @@ static func restore_worker_roles(path: String) -> Array[String]:
 	if not roles is Array or roles.size() > 3:
 		return result
 	for role in roles:
-		if role is String and role in ["Miner","Woodcutter","Hauler","Builder","Farmer"]:
+		if role is String and (role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist","Medic"] or role in Defenders.ROLES):
 			result.append(role)
 		else:
 			return []

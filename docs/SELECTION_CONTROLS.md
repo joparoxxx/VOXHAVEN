@@ -1,3 +1,7 @@
+# Mobile drag selection — V2 override (2026-12-04)
+
+Select → drag one finger across terrain → release → Mine or Place → Confirm. Three button taps and one drag. Two corner taps remain a fallback. Desktop drag unchanged. New drag starts Rectangle, Excavate/Solid fill, depth/height 1; existing cutaway layer behavior retained. Two fingers orbit/pinch and interrupt an unfinished drag; remaining finger pans until release. More options exposes presets, cell editing and work-order controls. Back exits Select; Cancel preview clears the preview without touching queued work. Adjustable corner handles not yet implemented; redraw or Edit cells instead. Historical mechanics below remain authoritative except for updated UI gesture and labels.
+
 # Selection-first terrain controls
 
 Normal HUD: Colony (profiles), Stock (inventory), Select, Build (single-cell/house/furniture catalog), Menu (advanced commands, camera pivot/reset/sensitivity, save, management, stats and debug-only sandbox). Top summary shows population, available Wood/Stone/Food/Water, time, alerts and speed. One-finger drag pans; two-finger movement or pinch rotates/zooms. Idle tap inspects a visible worker, hare or block without issuing work; double-tap a worker within 450 ms opens their profile.

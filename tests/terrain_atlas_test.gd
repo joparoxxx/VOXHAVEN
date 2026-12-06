@@ -1,12 +1,25 @@
 extends SceneTree
 const Atlas = preload("res://world/terrain_atlas.gd")
 const World = preload("res://world/voxel_world.gd")
+const Relief = preload("res://world/terrain_relief.gd")
+const Art = preload("res://world/rustic_terrain_art.gd")
 const Mesher = preload("res://world/chunk_mesh.gd")
 
 func _initialize() -> void:
 	var lookup := Atlas.build_lookup()
-	var texture := load(Atlas.TEXTURE_PATH) as Texture2D
+	var texture := Atlas.texture_with_mipmaps()
 	var ok := lookup.size() == 192 and texture != null
+	ok = ok and texture == Atlas.texture_with_mipmaps()
+	# Every active block has its own material language; grass side retains earth.
+	for block in range(1,World.Block.HEAVENSTEEL_ORE+1):
+		ok = ok and Art.PALETTES.has(block)
+	for x in range(16):
+		var grass_top := Art.color_at(World.Block.GRASS,1,0,x,0)
+		var dirt_bottom := Art.color_at(World.Block.GRASS,1,0,x,15)
+		ok = ok and grass_top.g > grass_top.r and dirt_bottom.r > dirt_bottom.g
+	for block in [World.Block.IRON_ORE,World.Block.DIAMOND_ORE,World.Block.HEAVENSTEEL_ORE]:
+		ok = ok and Atlas.tile_for_face(block,Vector3.UP) >= 85
+		ok = ok and Atlas.tile_for_face(block,Vector3.UP) != Atlas.tile_for_face(block,Vector3.RIGHT)
 	ok = ok and World.Block.GRASS == 1 and World.Block.GOLD == 9 and World.Block.WATER == 10
 	if texture != null:
 		ok = ok and texture.get_width() == 512 and texture.get_height() == 512
@@ -49,8 +62,8 @@ func _initialize() -> void:
 	var repeat_relief: Array = Mesher.generate(world,Vector2i.ZERO,lookup)[Mesh.ARRAY_MAX + 1]
 	var relief_verts: PackedVector3Array = relief[Mesh.ARRAY_VERTEX]
 	var relief_normals: PackedVector3Array = relief[Mesh.ARRAY_NORMAL]
-	ok = ok and relief_verts.size() > 0 and relief_verts.size() <= 16 * 4 * 3
-	ok = ok and relief_verts.size() % 12 == 0 and relief_normals.size() == relief_verts.size()
+	ok = ok and relief_verts.size() > 0 and relief_verts.size() <= Relief.MAX_PATCHES * Relief.TRIANGLES_PER_PATCH * 3
+	ok = ok and relief_verts.size() % (Relief.TRIANGLES_PER_PATCH*3) == 0 and relief_normals.size() == relief_verts.size()
 	ok = ok and relief_verts == repeat_relief[Mesh.ARRAY_VERTEX]
 	ok = ok and bare[Mesh.ARRAY_MAX + 1][Mesh.ARRAY_VERTEX].is_empty()
 	for normal in relief_normals:

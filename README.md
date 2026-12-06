@@ -1,6 +1,8 @@
 # Voxhaven
 
-UI usability pass: grouped Colony navigation, paginated action grid, separate live data/guide, five colonist profile tabs, direct Haven shortcut and grouped tool menus. Full Godot 47328459613 PASS before UI changes; visual-only validation pending. Physical Android usability remains unverified.
+Assign Shield Guard, Sword Guard or Lookout Archer in **Colonist Profile → Work**. Defender loadouts have six material tiers and ten enhancement ranks. Upgrades consume unreserved main-stockpile materials and stay with the colonist when changing jobs. Shield Guard upgrades apply to both sword and shield. Assign Medic in the same menu to treat reachable injured colonists using the medic’s stamina.
+
+Mobile usability V2 branch: responsive landscape UI, direct colony tabs and scrollable action cards. Terrain validation #226 PASS; rain correction #228 PASS; first frame-spike mitigation #229 PASS; bounded cache and catch-up #232 PASS; land claims and observer camera validation pending. Physical Android usability and performance remain unverified.
 
 Phase 9 Haven Intelligence offline first slice: multilingual Wood stock target, preview/confirm chat, persistent objective, actual woodcut/haul planning and progress. Phase 8 economy 47320664445 PASS; Phase 9 economy 47325155959 FAIL (14/15 suites), signed-quantity parser fixed; corrected economy 47326780858 PASS 15/15; full Godot 47328459613 PASS. No remote AI or API keys; broader intents, Android and earlier RTS gates remain open.
 
@@ -106,6 +108,25 @@ Frontier UI follow-up (`0bc78b5`): themed colonist profile with five live wellbe
 ## Editable colonist names
 
 New colonists receive three distinct names from an original 120-name offline pool (`colony/colonist_names.gd`), chosen deterministically from the world seed. Open Profile, edit the name or tap the refresh icon for a suggestion, then tap Rename. Names accept 1–24 characters after trimming; empty/control-character names are rejected. Custom names can repeat, while numeric worker IDs, job assignments and simulation state remain unchanged. Rename attempts an immediate save; older version-1 saves without names use the seeded defaults. Regression coverage and latest pinned Godot CI PASS; physical Android verification pending.
+
+## Mobile controls
+
+Use **Work** for terrain and gathering orders, **Build** for blocks and blueprints,
+**Colony** for people and alerts, **Stock** for supplies, and **Menu** for game
+settings. To mine an area, choose **Work → Mine**, drag on the map or tap two
+corners, and review the order before confirming. **More options** opens shape
+and depth controls. **Back to map** closes a window or asks before discarding
+an active preview.
+
+## Farm animals
+
+Open **Colony → Farming & animals → Toggle find farm animals**. An idle Farmer
+can bring a nearby meadow hare to walkable space beside a farm plot. Crop jobs
+take priority. The toggle and up to four settled hares are saved with the world.
+
+## Land claims and first-person observer
+
+Use **Menu → Land claims** for the current camera chunk. For a selection, open **More options → Work orders** in the area review and choose Claim or Unclaim. A claim is 16×16 blocks; max 64 chunks. Toggle borders to hide/show. Claims persist with the world; offline territory metadata does not restrict normal jobs. Menu → Camera → First person: select a living worker via People first, then drag to look; Exit first person restores orbit. Worker AI continues normally.
 
 ## Developer sandbox (debug builds only)
 
