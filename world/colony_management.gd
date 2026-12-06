@@ -1,4 +1,5 @@
 extends AcceptDialog
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 ## Presentation-only colony management shell. Future commands are disabled.
 ## All available actions are routed through WorldView; never mutate colony state here.
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
@@ -185,27 +186,23 @@ func _ready() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_constant_override("side_margin",0)
 	body.add_child(tabs)
-	action_scroll = ScrollContainer.new()
+	action_scroll = MobileScroll.new()
 	action_scroll.name = "Actions"
-	action_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	action_scroll.scroll_deadzone = 12
 	tabs.add_child(action_scroll)
 	cards = VBoxContainer.new()
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.mouse_filter = Control.MOUSE_FILTER_PASS
 	cards.add_theme_constant_override("separation",8)
 	action_scroll.add_child(cards)
-	scroll = ScrollContainer.new()
+	scroll = MobileScroll.new()
 	scroll.name = "Live data"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(scroll)
 	summary = Label.new()
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scroll.add_child(summary)
-	var help_scroll := ScrollContainer.new()
+	var help_scroll := MobileScroll.new()
 	help_scroll.name = "Guide"
-	help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(help_scroll)
 	guide = Label.new()
 	guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -280,7 +277,7 @@ func _add_card(row: Array) -> void:
 	action.text = tr(row[0])
 	action.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action.mouse_filter = Control.MOUSE_FILTER_PASS
+	MobileScroll.allow_swipe_from(action)
 	action.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	action.disabled = str(row[3]).is_empty()
 	Frontier.decorate(action,row[2],"FrontierPrimary")

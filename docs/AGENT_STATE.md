@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Mobile swipe routing
+- Side panels, Colony, Profile, and scrollable settings use the native vertical scroll container with an 8-pixel threshold. Scroll rows propagate pointer input. Dropdowns open on release, allowing Godot to cancel the tap after a drag starts.
+- Godot 4.5.1 Compatibility UI layout passed with simulated swipes starting on a dropdown and a button, and normal taps after scrolling. Controls and Profile regressions passed. Physical Android and APK NOT RUN for this batch. Full Godot validation runs on push.
+
+
 ## 2026-12-06 — Background autosave hitch mitigation
 - Capture an isolated save snapshot and run record formatting, JSON serialization and atomic file replacement on one background writer. Explicit saves, backups and world teardown wait for the older writer. The JSON version and restore path are unchanged.
 - Godot 4.5.1 local save regression covers detached terrain, queued mining and nested stock state. Synthetic 30,000-edit capture median 4.9 ms, formatting/write median 26.6 ms over nine runs on the cloud host. Android measurement NOT RUN. Full Godot validation runs on the development push.

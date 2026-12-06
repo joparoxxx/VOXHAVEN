@@ -1,4 +1,5 @@
 extends Node3D
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 const World = preload("res://world/voxel_world.gd")
 const Mesher = preload("res://world/chunk_mesh.gd")
 const Save = preload("res://world/world_save.gd")
@@ -714,6 +715,7 @@ func _ready() -> void:
 	mobile_panel.context.move_child(area_confirm,1)
 	mobile_panel.context.move_child(placement_confirm,2)
 	mobile_panel.context.move_child(selection_clear_button,3)
+	MobileScroll.allow_swipe_from_rows(mobile_panel.context)
 	exit_tool_button = _add_hud_button(quick_bar,"Back to map","back",_close_hud_panel)
 	speed_button = Button.new()
 	speed_button.text = "1x"
@@ -1493,9 +1495,8 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	layer.add_child(storage_dialog)
 	var body := VBoxContainer.new()
 	body.custom_minimum_size.x = 320
-	var scroll := ScrollContainer.new()
+	var scroll := MobileScroll.new()
 	scroll.custom_minimum_size = Vector2(340,300)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	storage_dialog.add_child(scroll)
 	scroll.add_child(body)
 	storage_site_selector = OptionButton.new()
@@ -1555,6 +1556,7 @@ func _make_storage_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	storage_feedback = Label.new()
 	storage_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(storage_feedback)
+	MobileScroll.allow_swipe_from_rows(body)
 	Frontier.decorate(storage_dialog.get_ok_button(),"close")
 
 func _refresh_storage_dialog() -> void:
@@ -1667,9 +1669,8 @@ func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	debug_dialog.theme = skin
 	layer.add_child(debug_dialog)
 	Frontier.decorate(debug_dialog.get_ok_button(),"close")
-	var scroll := ScrollContainer.new()
+	var scroll := MobileScroll.new()
 	scroll.custom_minimum_size = Vector2(380,340)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	debug_dialog.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1700,6 +1701,7 @@ func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	debug_feedback = Label.new()
 	debug_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(debug_feedback)
+	MobileScroll.allow_swipe_from_rows(body)
 	debug_actions.hide()
 
 func _debug_button(parent: VBoxContainer, label: String, icon_id: String, action: Callable) -> Button:
@@ -4214,11 +4216,11 @@ func _open_graphics_dialog() -> void:
 		for weather_name in AmbientWeather.NAMES: graphics_weather.add_item(weather_name)
 		graphics_weather.add_item("Follow world climate")
 		rows.add_child(graphics_weather)
-		var scroll := ScrollContainer.new()
+		var scroll := MobileScroll.new()
 		scroll.custom_minimum_size = Vector2(328,minf(320.0,get_viewport().get_visible_rect().size.y*0.58))
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.add_child(rows)
 		graphics_dialog.add_child(scroll)
+		MobileScroll.allow_swipe_from_rows(rows)
 		graphics_dialog.confirmed.connect(_confirm_graphics)
 		add_child(graphics_dialog)
 		Frontier.Feedback.bind_tree(graphics_dialog)

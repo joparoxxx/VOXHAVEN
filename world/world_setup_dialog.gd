@@ -1,4 +1,5 @@
 extends ConfirmationDialog
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 ## New worlds opt in to V2. Preview is a bounded coordinate sample, not a
 ## rendered chunk or an edit to the current settlement.
 const World = preload("res://world/voxel_world.gd")
@@ -17,9 +18,8 @@ var last_config: Dictionary = {}
 func _ready() -> void:
 	title = "Create new world"
 	ok_button_text = "Back up & start"
-	var scroll := ScrollContainer.new()
+	var scroll := MobileScroll.new()
 	scroll.custom_minimum_size = Vector2(350,320)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,6 +73,7 @@ func _ready() -> void:
 	feedback = Label.new()
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(feedback)
+	MobileScroll.allow_swipe_from_rows(rows)
 	_mark_dirty()
 
 func configuration() -> Dictionary:

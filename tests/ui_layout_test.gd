@@ -1,5 +1,6 @@
 extends SceneTree
 ## UI layout and navigation regression, not gameplay changes.
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 const MobileHud = preload("res://world/mobile_hud_panel.gd")
 const WorldView = preload("res://world/world_view.gd")
 const Management = preload("res://world/colony_management.gd")
@@ -117,6 +118,7 @@ func _run() -> void:
 	check(view.area_intent == "Place","Build opens placement review")
 	view.select_action("Pan")
 	check(view.selection_stage == 0 and view.preferred_area_intent.is_empty(),"return to map clears unsubmitted intent")
+	await _test_touch_scroll()
 	hud.free()
 	view.free()
 	var colony := Colony.new()
@@ -174,6 +176,7 @@ func _run() -> void:
 	profile.popup_centered(Vector2i(550,440))
 	await process_frame
 	check(profile.profile_tabs.get_tab_count() == 5,"five profile pages")
+	check(profile.role_selector.mouse_filter == Control.MOUSE_FILTER_PASS and profile.role_selector.action_mode == BaseButton.ACTION_MODE_BUTTON_RELEASE,"profile dropdown allows swipe without opening on finger down")
 	check(profile.size.y <= root.size.y,"profile fits landscape window")
 	for tab in 5:
 		profile.profile_tabs.current_tab = tab
@@ -199,6 +202,79 @@ func _run() -> void:
 	await process_frame
 	print("UI layout failures: ",failures)
 	quit(0 if failures == 0 else 1)
+
+func _test_touch_scroll() -> void:
+	var emulating := Input.emulate_touch_from_mouse
+	Input.emulate_touch_from_mouse = true
+	var scroller := MobileScroll.new()
+	scroller.position = Vector2(16,16)
+	scroller.size = Vector2(220,155)
+	root.add_child(scroller)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroller.add_child(rows)
+	var select := OptionButton.new()
+	select.add_item("Option")
+	select.custom_minimum_size.y = 64
+	rows.add_child(select)
+	var button := Button.new()
+	button.text = "Action"
+	button.custom_minimum_size.y = 64
+	rows.add_child(button)
+	var taps: Array[bool] = []
+	button.pressed.connect(func(): taps.append(true))
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = 210
+	rows.add_child(spacer)
+	MobileScroll.allow_swipe_from_rows(rows)
+	await process_frame
+	await process_frame
+	var origin := select.get_global_rect().get_center()
+	_touch_mouse_button(origin,true)
+	check(not select.get_popup().visible,"finger down does not open the dropdown")
+	var motion := InputEventMouseMotion.new()
+	motion.device = InputEvent.DEVICE_ID_EMULATION
+	motion.position = origin - Vector2(0,30)
+	motion.relative = Vector2(0,-30)
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(motion,true)
+	_touch_mouse_button(motion.position,false)
+	check(scroller.scroll_vertical > 0,"swipe from a dropdown scrolls the content")
+	check(not select.get_popup().visible,"scroll drag cancels dropdown activation")
+	scroller.scroll_vertical = 0
+	await process_frame
+	origin = select.get_global_rect().get_center()
+	_touch_mouse_button(origin,true)
+	_touch_mouse_button(origin,false)
+	await process_frame
+	check(select.get_popup().visible,"a normal tap still opens the dropdown")
+	select.get_popup().hide()
+	await process_frame
+	origin = button.get_global_rect().get_center()
+	_touch_mouse_button(origin,true)
+	motion.position = origin - Vector2(0,36)
+	motion.relative = Vector2(0,-36)
+	root.push_input(motion,true)
+	_touch_mouse_button(motion.position,false)
+	check(scroller.scroll_vertical > 0 and taps.is_empty(),"swipe from a button scrolls without running its action")
+	scroller.scroll_vertical = 0
+	await process_frame
+	origin = button.get_global_rect().get_center()
+	_touch_mouse_button(origin,true)
+	_touch_mouse_button(origin,false)
+	check(taps.size() == 1,"button still runs once on a normal tap")
+	scroller.free()
+	Input.emulate_touch_from_mouse = emulating
+
+func _touch_mouse_button(position: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.position = position
+	event.global_position = position
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	event.pressed = pressed
+	root.push_input(event,true)
 
 func _capture(name_text: String) -> void:
 	if DisplayServer.get_name() == "headless": return

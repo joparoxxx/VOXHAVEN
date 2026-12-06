@@ -1,4 +1,5 @@
 extends PanelContainer
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 ## In-world navigation and order review share the same edge sheet.
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 
@@ -121,8 +122,7 @@ func _ready() -> void:
 	back.pressed.connect(func(): back_requested.emit())
 	header.add_child(back)
 
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = MobileScroll.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.follow_focus = true
 	layout.add_child(_scroll)
@@ -168,7 +168,7 @@ func open_page(destination: String, debug_available: bool) -> void:
 		button.tooltip_text = row[0]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Frontier.decorate(button, row[1])
-		button.mouse_filter = Control.MOUSE_FILTER_PASS
+		MobileScroll.allow_swipe_from(button)
 		button.pressed.connect(func(): command_requested.emit(row[2]))
 		_items.add_child(button)
 	context.hide()

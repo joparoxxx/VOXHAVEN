@@ -1,4 +1,5 @@
 extends AcceptDialog
+const MobileScroll = preload("res://world/mobile_scroll.gd")
 ## Job selection uses existing stable save IDs; unfinished roles stay disabled.
 const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
@@ -309,13 +310,13 @@ func _ready() -> void:
 	Frontier.decorate(bag_material_button,"build","FrontierUtility")
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
+	MobileScroll.allow_swipe_from_rows(profile_tabs)
 	Frontier.Feedback.bind_tree(self)
 	refresh()
 
 func _profile_page(page_name: String) -> VBoxContainer:
-	var scroll := ScrollContainer.new()
+	var scroll := MobileScroll.new()
 	scroll.name = page_name
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	profile_tabs.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
