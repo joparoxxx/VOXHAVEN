@@ -249,6 +249,7 @@ var debug_badge: Button
 var debug_population: Label
 var speed_button: Button
 var autosave_elapsed := 0.0
+var _autosave_worker := Thread.new()
 var hud_elapsed := 0.0
 # Minimal on-device diagnostics to distinguish idle AI/gravity work from
 # ongoing chunk meshing. 1 Hz counters are not collected every draw frame.
@@ -2290,7 +2291,12 @@ func update_info() -> void:
 func save_colony() -> bool:
 	if debug_active or _save_load_invalid:
 		return false
-	return Save.save(world,SAVE_PATH,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.production_snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
+	# A manual save or backup must follow any older autosave.
+	if _autosave_worker.is_started(): _autosave_worker.wait_to_finish()
+	return Save.write_snapshot(SAVE_PATH,_capture_colony_save())
+
+func _capture_colony_save() -> Dictionary:
+	return Save.capture(world,colony.mining.jobs_snapshot(),colony.logistics.snapshot(),colony.woodcut.snapshot(),colony.dig.snapshot(),colony.worker_roles(),colony.builder.snapshot(),colony.worker_names(),colony.worker_tools(),colony.recovery_enabled,colony.farm.snapshot(),colony.water.snapshot(),colony.worker_needs(),colony.clock.ticks,colony.production_snapshot(),colony.worker_equipment(),colony.beacon.snapshot(),colony.worker_settings())
 
 func _new_world_with_backup() -> void:
 	if debug_active or _new_world_dialog == null: return
@@ -3680,11 +3686,7 @@ func _process(_delta: float) -> void:
 	sky_atmosphere.tick(_delta,atmosphere_options if not atmosphere_options.is_empty() else graphics_options,full_atmosphere)
 	if is_instance_valid(ambient_weather): ambient_weather.tick(_delta,focus,full_atmosphere,_weather_surface)
 	checkpoint = _perf_mark(5,checkpoint)
-	if not debug_active and not "--world-smoke" in OS.get_cmdline_user_args():
-		autosave_elapsed += _delta
-		if autosave_elapsed >= 60.0:
-			autosave_elapsed = 0.0
-			if not save_colony(): status.text = "Autosave failed"
+	_update_autosave(_delta)
 	checkpoint = _perf_mark(6,checkpoint)
 	for colonist in colony.colonists:
 		if colonist_views.has(colonist.id):
@@ -3713,6 +3715,18 @@ func _process(_delta: float) -> void:
 				smoke_ok = preview.save_png("res://terrain_preview.png") == OK
 		get_tree().quit(0 if smoke_ok else 1)
 
+func _update_autosave(delta: float) -> void:
+	if _autosave_worker.is_started() and not _autosave_worker.is_alive():
+		if not _autosave_worker.wait_to_finish(): status.text = "Autosave failed"
+	if debug_active or _save_load_invalid or "--world-smoke" in OS.get_cmdline_user_args():
+		return
+	autosave_elapsed += delta
+	if autosave_elapsed < 60.0 or _autosave_worker.is_started():
+		return
+	autosave_elapsed = 0.0
+	if _autosave_worker.start(Save.write_snapshot.bind(SAVE_PATH,_capture_colony_save())) != OK:
+		status.text = "Autosave could not start"
+
 func _update_chunk_worker(checkpoint: int = -1) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
@@ -3735,6 +3749,7 @@ func in_window(key: Vector2i) -> bool:
 
 func _exit_tree() -> void:
 	if worker.is_started(): worker.wait_to_finish()
+	if _autosave_worker.is_started(): _autosave_worker.wait_to_finish()
 
 func _claim_selection() -> Array[Vector2i]:
 	var keys: Array[Vector2i] = []

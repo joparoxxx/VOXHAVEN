@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Background autosave hitch mitigation
+- Capture an isolated save snapshot and run record formatting, JSON serialization and atomic file replacement on one background writer. Explicit saves, backups and world teardown wait for the older writer. The JSON version and restore path are unchanged.
+- Godot 4.5.1 local save regression covers detached terrain, queued mining and nested stock state. Synthetic 30,000-edit capture median 4.9 ms, formatting/write median 26.6 ms over nine runs on the cloud host. Android measurement NOT RUN. Full Godot validation runs on the development push.
+
+
 ## 2026-12-06 — Godot 4.5.1 profile import repair
 - Full validation #242 (21a3dd7) FAIL during import: `world/colonist_profile.gd:11` uses array concatenation in a constant expression. Replaced it with an explicit literal preserving all nine role IDs and dropdown order; profile regression checks alignment with canonical defender roles. Pinned Godot 4.5.1, all existing test stages and warnings-as-errors retained. Full validation required on corrected commit; device QA not run.
 

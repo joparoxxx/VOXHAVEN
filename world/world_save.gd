@@ -5,21 +5,36 @@ const Clock = preload("res://colony/world_clock.gd")
 const VERSION := 1
 
 static func save(world: World, path: String, mining_jobs: Array = [], logistics_state: Dictionary = {}, woodcut_state: Dictionary = {}, dig_state: Dictionary = {}, worker_roles: Array = [], build_state: Dictionary = {}, worker_names: Dictionary = {}, worker_tools: Dictionary = {}, recovery_started: bool = false, farm_rows: Array = [], water_rows: Array = [], worker_needs: Dictionary = {}, clock_ticks: int = Clock.START_TICK, craft_state: Dictionary = {}, worker_equipment: Dictionary = {}, beacon_state: Dictionary = {}, worker_settings: Dictionary = {}) -> bool:
+	return write_snapshot(path,capture(world,mining_jobs,logistics_state,woodcut_state,dig_state,worker_roles,build_state,worker_names,worker_tools,recovery_started,farm_rows,water_rows,worker_needs,clock_ticks,craft_state,worker_equipment,beacon_state,worker_settings))
+
+static func capture(world: World, mining_jobs: Array = [], logistics_state: Dictionary = {}, woodcut_state: Dictionary = {}, dig_state: Dictionary = {}, worker_roles: Array = [], build_state: Dictionary = {}, worker_names: Dictionary = {}, worker_tools: Dictionary = {}, recovery_started: bool = false, farm_rows: Array = [], water_rows: Array = [], worker_needs: Dictionary = {}, clock_ticks: int = Clock.START_TICK, craft_state: Dictionary = {}, worker_equipment: Dictionary = {}, beacon_state: Dictionary = {}, worker_settings: Dictionary = {}) -> Dictionary:
+	# Detach all nested containers before the main simulation can mutate them.
+	return {"version":VERSION,"seed":world.world_seed,"generator_version":world.generator_version,"generation_settings":world.generation_settings,"edits":world.edits,"mining_designations":mining_jobs,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":world.furniture,"land_claims":world.land_claims.snapshot()}.duplicate(true)
+
+static func write_snapshot(path: String, snapshot: Dictionary) -> bool:
 	var records: Array = []
-	for p in world.edits:
-		records.append([p.x,p.y,p.z,world.edits[p]])
+	for p in snapshot["edits"]:
+		records.append([p.x,p.y,p.z,snapshot["edits"][p]])
 	var furnishing_rows: Array = []
-	for p in world.furniture:
-		var item: Dictionary = world.furniture[p]
+	for p in snapshot["furniture"]:
+		var item: Dictionary = snapshot["furniture"][p]
 		furnishing_rows.append([p.x,p.y,p.z,str(item["kind"]),bool(item["open"])])
 	var designations: Array = []
-	for p in mining_jobs:
+	for p in snapshot["mining_designations"]:
 		if p is Vector3i:
 			designations.append([p.x,p.y,p.z])
+	var payload := snapshot.duplicate()
+	payload["edits"] = records
+	payload["furniture"] = furnishing_rows
+	payload["mining_designations"] = designations
 	var file := FileAccess.open(path + ".tmp",FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify({"version":VERSION,"seed":world.world_seed,"generator_version":world.generator_version,"generation_settings":world.generation_settings,"edits":records,"mining_designations":designations,"logistics":logistics_state,"woodcut":woodcut_state,"dig":dig_state,"worker_roles":worker_roles,"build":build_state,"worker_names":worker_names,"worker_tools":worker_tools,"recovery_started":recovery_started,"farm":farm_rows,"water_sites":water_rows,"worker_needs":worker_needs,"clock_ticks":clock_ticks,"craft":craft_state,"worker_equipment":worker_equipment,"worker_settings":worker_settings,"beacon":beacon_state,"furniture":furnishing_rows,"land_claims":world.land_claims.snapshot()}))
+	file.store_string(JSON.stringify(payload))
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK:
+		DirAccess.remove_absolute(path+".tmp")
+		return false
 	return DirAccess.rename_absolute(path+".tmp",path) == OK
 
 static func restore(path: String) -> World:
