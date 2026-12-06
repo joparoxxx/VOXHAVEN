@@ -96,6 +96,10 @@ func _update_equipment(state: State) -> void:
 		defender_gear.clear()
 		if defender >= 0 and not animation_players.is_empty():
 			defender_gear = DefenderVisual.attach(model,state.job_role,state.defender_tier,state.defender_rank,animation_players[0])
+		elif defender_key.x >= 0:
+			for player in animation_players:
+				if player.has_animation_library("Defender"):
+					player.remove_animation_library("Defender")
 		defender_key = next_key
 	var cargo := state.activity == "Carrying resources" and active_model_id.ends_with("_crate")
 	var show_mallet := defender < 0 and not cargo and (Tools.base_tool(state.tool_id) == Tools.MALLET or (state.tool_id == Tools.AUTO and state.job_role == "Builder"))
@@ -118,7 +122,11 @@ func _update_equipment(state: State) -> void:
 
 func _play_motion(clip: String, speed: float = 1.0) -> void:
 	for player in animation_players:
-		var key := &"Defender/Ready" if clip == "Idle" and defender_key.x >= 0 and player.has_animation("Defender/Ready") else CL1.clip_key(player, clip)
+		var key := CL1.clip_key(player,clip)
+		if defender_key.x >= 0 and clip in ["Idle","Walk"]:
+			var defender_clip := &"Defender/Ready" if clip == "Idle" else &"Defender/Walk"
+			if player.has_animation(defender_clip):
+				key = defender_clip
 		if key == &"": continue
 		player.speed_scale = speed
 		if player.current_animation == key and player.is_playing(): continue

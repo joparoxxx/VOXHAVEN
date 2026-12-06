@@ -28,8 +28,10 @@ func _run() -> void:
 	print("Advanced equipment transactions and recipes: ","PASS" if equipment else "FAIL")
 	print("Versioned ore generation and persistence: ","PASS" if generation else "FAIL")
 	var defenders := _defenders()
+	var animation := _defender_walk_transition()
+	print("Defender and Medic arm transforms across animation transitions: ","PASS" if animation else "FAIL")
 	print("Defender role, equipment, ranks and save: ","PASS" if defenders else "FAIL")
-	quit(0 if defenders and equipment and generation and enhancement and fuel and queues else 1)
+	quit(0 if animation and defenders and equipment and generation and enhancement and fuel and queues else 1)
 
 func _tools_and_recipes() -> bool:
 	var world := FlatWorld.new()
@@ -372,3 +374,63 @@ func _defenders() -> bool:
 	view.free()
 	restored.restore_worker_equipment({})
 	return valid and restored.colonists[0].defender_rank == 0 and restored.colonists[0].defender_tier == 0
+
+func _defender_walk_transition() -> bool:
+	var colony := Colony.new()
+	var spawn := Vector3i(0,50,0)
+	colony.initialize(spawn)
+	var valid := true
+	# Both CL1 body rigs must keep their arm offsets through the crossfade.
+	for worker_index in [0,1]:
+		var worker := colony.colonists[worker_index]
+		var view := View.new()
+		root.add_child(view)
+		colony.set_role(worker.id,"Medic")
+		view.setup(worker)
+		var left := view.model.find_child("arm_l",true,false) as Node3D
+		var right := view.model.find_child("arm_r",true,false) as Node3D
+		var left_rest := left.position
+		var right_rest := right.position
+		var player := view.animation_players[0]
+		player.advance(0.2)
+		valid = _arms_attached(view,left,right,left_rest,right_rest) and valid
+		for role in Defenders.ROLES:
+			colony.set_role(worker.id,role)
+			view.sync_state(worker,0.05)
+			player.advance(0.2)
+			worker.position += Vector3i.RIGHT
+			view.sync_state(worker,0.05)
+			for step in 8:
+				player.advance(0.05)
+				valid = _arms_attached(view,left,right,left_rest,right_rest) and valid
+				for gear in view.defender_gear:
+					var hand := gear.get_parent() as Node3D
+					var arm := left if hand.name == "socket_hand_l" else right
+					valid = valid and arm.is_ancestor_of(hand)
+					valid = valid and hand.global_position.y > (arm.get_parent() as Node3D).global_position.y
+			valid = valid and player.current_animation == &"Defender/Walk"
+			for step in 8:
+				view.sync_state(worker,0.05)
+				player.advance(0.05)
+				valid = _arms_attached(view,left,right,left_rest,right_rest) and valid
+			valid = valid and player.current_animation == &"Defender/Ready"
+		colony.set_role(worker.id,"Medic")
+		view.sync_state(worker,0.05)
+		for step in 6:
+			player.advance(0.05)
+			valid = _arms_attached(view,left,right,left_rest,right_rest) and valid
+		valid = valid and player.current_animation == &"Idle" and view.defender_gear.is_empty()
+		worker.position += Vector3i.RIGHT
+		view.sync_state(worker,0.05)
+		player.advance(0.2)
+		valid = valid and player.current_animation == &"Walk"
+		valid = _arms_attached(view,left,right,left_rest,right_rest) and valid
+		view.free()
+	return valid
+
+func _arms_attached(view: Node3D, left: Node3D, right: Node3D, left_rest: Vector3, right_rest: Vector3) -> bool:
+	for name in ["Rustic_arm_l","Rustic_arm_r"]:
+		var arm := view.find_child(name,true,false) as MeshInstance3D
+		if arm == null or arm.mesh == null or not arm.is_visible_in_tree():
+			return false
+	return left.position.is_equal_approx(left_rest) and right.position.is_equal_approx(right_rest)

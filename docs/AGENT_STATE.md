@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Defender and Medic animation transition fix
+- Reproduced shoulder offsets collapsing into the hips after blending the custom defender pose with imported clips. Defender idle and walking now reuse the CL1 track layout and change only arm rotations. Returning to a civilian role clears the Defender animation library.
+- Godot 4.5.1 equipment and CL1 suites cover both rigs, all three defender roles, multiple blend frames, socket height, and Medic idle/walk after switching roles. Full Godot validation runs on push. Physical Android and APK NOT RUN.
+
+
 ## 2026-12-06 — Q1 starter quests
 - **Current phase:** Q1 starter delivery following the owner's Android feedback and request to proceed. No device model, timing data or per-scenario P0 results supplied.
 - **Completed:** First Timber and Stone Supply count committed chopping and mining. Colony Overview displays progress and allows stockpile reward claims. Quest receipts and inventory share the existing save. Unfinished dailies reset at day rollover, while completed ones remain claimable.

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Outfit gear attaches to the existing animated colonist sockets.
 const Defenders = preload("res://colony/defender_loadout.gd")
+const CL1 = preload("res://colony/cl1_visual_library.gd")
 const Rustic = preload("res://colony/rustic_colonist_visual.gd")
 const GlintShader = preload("res://assets/block_library/equipment/upgrade_glint.gdshader")
 const SHIELD_COLORS := [
@@ -29,7 +30,7 @@ static func attach(model: Node3D, role: String, tier: int, rank: int, player: An
 			pieces.append(equipment(model,material+"_bow","socket_hand_l",Vector3(-0.035,0.065,0.12),Vector3(-6,9,-12),1.04,rank))
 			arms.assign([Vector3(-36,0,-15),Vector3(-15,0,7)])
 	if not arms.is_empty():
-		ready_pose(model,player,arms)
+		_install_poses(model,player,arms)
 	return pieces
 
 static func glint(rank: int) -> ShaderMaterial:
@@ -170,23 +171,25 @@ static func weapon_finish(parent: Node3D, name: String) -> void:
 		for y in [0.415,0.585]:
 			finish_box(parent,"GripCollar",Vector3(0.239,y,0),Vector3(0.131,0.026,0.144),brass)
 
-static func ready_pose(model: Node3D, player: AnimationPlayer, arms: Array) -> void:
+static func _install_poses(model: Node3D, player: AnimationPlayer, arms: Array[Vector3]) -> void:
 	if player.has_animation_library("Defender"):
 		player.remove_animation_library("Defender")
-	var clip := Animation.new()
-	clip.length = 0.8
 	var root_node := player.get_node(player.root_node)
-	for i in 4:
-		var joint_name: String = ["arm_l","arm_r","leg_l","leg_r"][i]
-		var joint := model.find_child(joint_name,true,false) as Node3D
-		var path := root_node.get_path_to(joint)
-		var angles: Vector3 = arms[i] if i < 2 else Vector3.ZERO
-		var track := clip.add_track(Animation.TYPE_ROTATION_3D)
-		clip.track_set_path(track,path)
-		clip.rotation_track_insert_key(track,0,Quaternion.from_euler(angles*PI/180.0))
-		var position_track := clip.add_track(Animation.TYPE_POSITION_3D)
-		clip.track_set_path(position_track,path)
-		clip.position_track_insert_key(position_track,0,joint.position)
 	var lib := AnimationLibrary.new()
-	lib.add_animation("Ready",clip)
+	for base in ["Idle","Walk"]:
+		var source := player.get_animation(CL1.clip_key(player,base))
+		var clip := source.duplicate() as Animation
+		# Keep the imported track layout intact. Position tracks added only
+		# to one clip blend against zero in the other clips on this rig.
+		for i in arms.size():
+			var joint := model.find_child(["arm_l","arm_r"][i],true,false)
+			var path := root_node.get_path_to(joint)
+			var track := clip.find_track(path,Animation.TYPE_ROTATION_3D)
+			if track < 0: continue
+			var pose := Quaternion.from_euler(arms[i]*PI/180.0)
+			var swing := 0.22 if base == "Walk" else 0.0
+			for key in clip.track_get_key_count(track):
+				var rotation: Quaternion = clip.track_get_key_value(track,key)
+				clip.track_set_key_value(track,key,pose * Quaternion.IDENTITY.slerp(rotation,swing))
+		lib.add_animation("Ready" if base == "Idle" else "Walk",clip)
 	player.add_animation_library("Defender",lib)
