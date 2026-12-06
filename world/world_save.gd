@@ -126,7 +126,7 @@ static func restore_worker_roles(path: String) -> Array[String]:
 	if not roles is Array or roles.size() > 3:
 		return result
 	for role in roles:
-		if role is String and (role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"] or role in Defenders.ROLES):
+		if role is String and (role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist","Medic"] or role in Defenders.ROLES):
 			result.append(role)
 		else:
 			return []

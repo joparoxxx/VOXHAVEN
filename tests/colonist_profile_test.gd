@@ -184,6 +184,9 @@ func _run() -> void:
 	profile.refresh()
 	profile.enhance_tool_button.pressed.emit()
 	ok = ok and colony.colonists[2].defender_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
+	profile.select_role(profile.ROLE_IDS.find("Medic"))
+	ok = ok and colony.colonists[2].job_role == "Medic" and profile.role_description.text.contains("injured")
+	ok = ok and not profile.enhance_tool_button.visible and not profile.defender_tier_button.visible
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

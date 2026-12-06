@@ -8,7 +8,7 @@ const Defenders = preload("res://colony/defender_loadout.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
-const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"] + Defenders.ROLES
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"] + Defenders.ROLES + ["Medic"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
@@ -201,6 +201,7 @@ func _ready() -> void:
 	role_selector.add_icon_item(Frontier.icon("farm"), "Farmer",4)
 	for role in Defenders.ROLES:
 		role_selector.add_item(role)
+	role_selector.add_item("Medic")
 	role_selector.item_selected.connect(select_role)
 	contents.add_child(role_selector)
 	role_description = Label.new()
@@ -557,9 +558,9 @@ func refresh() -> void:
 		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
 		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"
 	var defender: bool = worker.job_role in Defenders.ROLES
-	tool_selector.visible = not defender
-	tool_description.visible = not defender
-	maintenance_toggle.visible = not defender
+	tool_selector.visible = not defender and worker.job_role != "Medic"
+	tool_description.visible = tool_selector.visible
+	maintenance_toggle.visible = tool_selector.visible
 	defender_tier_button.visible = defender
 	enhance_tool_button.tooltip_text = ""
 	if defender:
@@ -580,6 +581,12 @@ func refresh() -> void:
 		if rank_issue_text == "Insufficient available materials" or tier_issue_text == "Insufficient available materials":
 			enhancement_status.text += "\nCheck available stockpile materials for upgrades."
 		defender_tier_button.text = "Upgrade to %s (%d %s)" % [Defenders.TIERS[tier+1],Defenders.TIER_COST,Resources.display_name(Defenders.purchase_material(tier,true))] if tier+1 < Defenders.TIERS.size() else "Highest equipment tier"
+		return
+	if worker.job_role == "Medic":
+		repair_wood_button.hide()
+		enhancement_status.hide()
+		enhance_tool_button.hide()
+		role_description.text = "Treats nearby injured colonists when they are within reach."
 		return
 	match worker.job_role:
 		"Miner": role_description.text = "Breaks marked terrain and searches nearby for reachable ore."

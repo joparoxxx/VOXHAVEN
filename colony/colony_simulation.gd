@@ -91,6 +91,12 @@ var _next_bed_search := 0.0 # colony-wide staggered search budget
 var bed_search_count := 0 # diagnostic counter, not persisted
 var _maintenance_retry: Dictionary = {}
 const MAX_MOVE_GROUP := 6
+const MEDIC_SEARCH_RADIUS := 8
+const MEDIC_TREATMENT_SECONDS := 2.0
+const MEDIC_HEAL := 20.0
+const MEDIC_STAMINA_COST := 10.0
+const MEDIC_DIRECTIONS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
+var medic_patients: Dictionary = {} # medic ID -> patient
 var manual_moves: Dictionary = {} # worker ID -> transient destination
 # At most one explicitly requested rescue opening; the excavation itself
 # persists through the normal dig planner, automatic return intent does not.
@@ -173,6 +179,7 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	bed_search_count = 0
 	_maintenance_retry.clear()
 	manual_moves.clear()
+	medic_patients.clear()
 	rescue_requests.clear()
 	_route_revisions.clear()
 	recovery_enabled = false
@@ -257,6 +264,7 @@ func _interrupt_exhausted(c: Colonist) -> void:
 	builder.release(c.id)
 	farm.release(c.id)
 	wildlife.release(c.id)
+	medic_patients.erase(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -600,6 +608,7 @@ func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 					execute(colonist)
 			elif colonist.health <= 0.0:
 				manual_moves.erase(colonist.id)
+				medic_patients.erase(colonist.id)
 				rescue_requests.erase(colonist.id)
 				_route_revisions.erase(colonist.id)
 				mining.release(colonist.id)
@@ -693,6 +702,7 @@ func _clear_mining_floor(c: Colonist, targets: Dictionary) -> bool:
 	builder.release(c.id)
 	farm.release(c.id)
 	wildlife.release(c.id)
+	medic_patients.erase(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -773,6 +783,7 @@ func request_move(worker_id: int, destination: Vector3i) -> String:
 		builder.release(c.id)
 		farm.release(c.id)
 		wildlife.release(c.id)
+		medic_patients.erase(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -993,7 +1004,9 @@ func current_work_duration(c: Colonist) -> float:
 	return 0.0
 
 func worker_progress(c: Colonist) -> float:
-	if c.health <= 0.0 or not c.route.is_empty() or c.activity not in ["Mining","Chopping","Building"]: return -1.0
+	if c.health <= 0.0 or not c.route.is_empty(): return -1.0
+	if medic_patients.has(c.id) and c.activity.begins_with("Treating "): return clampf(c.work_progress/MEDIC_TREATMENT_SECONDS,0.0,1.0)
+	if c.activity not in ["Mining","Chopping","Building"]: return -1.0
 	var duration := current_work_duration(c)
 	if duration <= 0.0: return -1.0
 	return clampf(c.work_progress/duration,0.0,1.0)
@@ -1044,6 +1057,7 @@ func _abort_route(c: Colonist,reason: String) -> void:
 	builder.release(c.id)
 	farm.release(c.id)
 	wildlife.release(c.id)
+	medic_patients.erase(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)
@@ -1055,6 +1069,59 @@ func _abort_route(c: Colonist,reason: String) -> void:
 	c.activity = reason
 	_next_job_search.erase(c.id)
 
+func _medic_adjacent(medic: Colonist, patient: Colonist) -> bool:
+	return patient.position - medic.position in MEDIC_DIRECTIONS
+
+func _start_treatment(medic: Colonist) -> bool:
+	if medic.stamina <= MEDIC_STAMINA_COST or medic_patients.values().has(medic):
+		return false
+	var patients: Array[Colonist] = []
+	for candidate in colonists:
+		if candidate == medic or candidate.health <= 0.0 or candidate.health > 100.0-MEDIC_HEAL:
+			continue
+		if not candidate.route.is_empty() or manual_moves.has(candidate.id) or medic_patients.values().has(candidate) or medic_patients.has(candidate.id):
+			continue
+		if (candidate.position-medic.position).length_squared() <= MEDIC_SEARCH_RADIUS*MEDIC_SEARCH_RADIUS:
+			patients.append(candidate)
+	patients.sort_custom(func(a: Colonist,b: Colonist) -> bool: return a.health < b.health or (a.health == b.health and a.id < b.id))
+	for patient in patients:
+		if not _medic_adjacent(medic,patient) and not _approach_patient(medic,patient):
+			continue
+		medic_patients[medic.id] = patient
+		medic.work_progress = 0.0
+		medic.activity = "Going to treat " + patient.display_name
+		return true
+	return false
+
+func _approach_patient(medic: Colonist, patient: Colonist) -> bool:
+	for direction in MEDIC_DIRECTIONS:
+		var stand: Vector3i = patient.position + direction
+		if request_move(medic.id,stand).is_empty():
+			manual_moves.erase(medic.id)
+			return true
+	return false
+
+func _continue_treatment(medic: Colonist) -> bool:
+	var patient := medic_patients.get(medic.id) as Colonist
+	if patient == null:
+		return false
+	var stand := medic.position if medic.route.is_empty() else medic.route[-1]
+	var patient_in_reach: bool = patient.position - stand in MEDIC_DIRECTIONS
+	if patient.health <= 0.0 or patient.health >= 100.0 or medic.stamina < MEDIC_STAMINA_COST or not patient_in_reach:
+		_abort_route(medic,"Treatment interrupted")
+		return true
+	if not _medic_adjacent(medic,patient) or not medic.route.is_empty():
+		return false
+	medic.activity = "Treating " + patient.display_name
+	medic.work_progress += STEP
+	if medic.work_progress >= MEDIC_TREATMENT_SECONDS:
+		patient.health = minf(100.0,patient.health+MEDIC_HEAL)
+		medic.stamina -= MEDIC_STAMINA_COST
+		medic_patients.erase(medic.id)
+		medic.work_progress = 0.0
+		medic.activity = "Treated " + patient.display_name
+	return true
+
 func execute(c: Colonist) -> void:
 	if not _has_ground_support(c):
 		manual_moves.erase(c.id)
@@ -1063,6 +1130,7 @@ func execute(c: Colonist) -> void:
 		builder.release(c.id)
 		farm.release(c.id)
 		wildlife.release(c.id)
+		medic_patients.erase(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1076,6 +1144,7 @@ func execute(c: Colonist) -> void:
 	_interrupt_exhausted(c)
 	if manual_moves.has(c.id) and recovery_enabled and c.stamina <= Needs.REST_CRITICAL:
 		cancel_move(c.id)
+	if _continue_treatment(c): return
 	if _resume_passage(c): return
 	if c.route.is_empty() and _wait_after_idle_yield(c): return
 	if not c.route.is_empty():
@@ -1122,6 +1191,8 @@ func execute(c: Colonist) -> void:
 			c.activity="Carrying resources"
 		elif manual_moves.has(c.id):
 			c.activity="Moving to marker"
+		elif medic_patients.has(c.id):
+			c.activity = "Going to treat " + medic_patients[c.id].display_name
 		elif mining.has_assignment(c.id):
 			c.activity="Walking to mine"
 		elif woodcut.has_assignment(c.id):
@@ -1293,6 +1364,8 @@ func execute(c: Colonist) -> void:
 				if water.reserve(c,logistics):
 					c.activity = "Going to collect water"
 					return
+			"Medic":
+				if _start_treatment(c): return
 			"Shield Guard", "Sword Guard", "Lookout Archer":
 				pass
 			_:
@@ -1464,10 +1537,10 @@ func _reserve_work(c: Colonist) -> bool:
 
 ## Centralized job ownership. Work reservations may never overlap.
 func active_job_count(worker_id: int) -> int:
-	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(wildlife.jobs.has(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
+	return int(medic_patients.has(worker_id)) + int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(wildlife.jobs.has(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
 
 func set_role(worker_id: int, new_role: String) -> bool:
-	if new_role not in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"] and new_role not in Defenders.ROLES:
+	if new_role not in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist","Medic"] and new_role not in Defenders.ROLES:
 		return false
 	for c in colonists:
 		if c.id != worker_id:
@@ -1482,6 +1555,7 @@ func set_role(worker_id: int, new_role: String) -> bool:
 		builder.release(c.id)
 		farm.release(c.id)
 		wildlife.release(c.id)
+		medic_patients.erase(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1598,6 +1672,7 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		builder.release(c.id)
 		farm.release(c.id)
 		wildlife.release(c.id)
+		medic_patients.erase(c.id)
 		water.release(c.id)
 		craft.release(c.id)
 		furnace.release(c.id)
@@ -1904,6 +1979,7 @@ func _settle_unsupported(c: Colonist) -> bool:
 	builder.release(c.id)
 	farm.release(c.id)
 	wildlife.release(c.id)
+	medic_patients.erase(c.id)
 	water.release(c.id)
 	craft.release(c.id)
 	furnace.release(c.id)

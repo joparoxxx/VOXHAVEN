@@ -1,5 +1,9 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Medic job
+- Profile → Work exposes Medic. The medic approaches a reachable injured colonist using the existing movement constraints, reserves one patient, heals 20 health after two simulated seconds in reach and spends 10 stamina. Treatment assignments are transient. Job, health and stamina remain in their existing save records.
+- Worker and Profile suites cover assignment, movement, healing, cancellation, role persistence and the Profile menu. The Medic uses the normal colonist outfit. A custom outfit can follow visual review.
+
 ## 2026-12-06 — Defender outfits and loadout progression
 - Colonist Profile → Work exposes Shield Guard, Sword Guard and Lookout Archer. The existing colonist retains its identity and rig. The Shield Guard uses the fitted left-hand grip, and both pieces share the colonist's loadout tier and rank. All three jobs reuse the existing sword and bow assets, overlays and shader.
 - Material tier purchases use four units of the next tier's unreserved main stockpile material. Enhancement uses the worker-tool rank cost curve with the current tier material. Tier and rank are optional save fields and persist through job changes. Enemy targeting, attacks and projectiles are a later gameplay slice.

@@ -75,6 +75,7 @@ func _initialize() -> void:
 	_check(Save.save(world,save_path,[],{},{},{},colony.worker_roles()),"roles save")
 	_check(Save.restore_worker_roles(save_path).has("Builder"),"builder role restores")
 	DirAccess.remove_absolute(save_path)
+	_test_medic()
 	print("Worker roles and autonomous discovery: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 
@@ -82,3 +83,44 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAIL: ",message)
+
+func _test_medic() -> void:
+	var world := FlatWorld.new()
+	for x in range(-2,7):
+		for z in range(-2,3):
+			world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	colony.terrain = world
+	var medic := colony.colonists[0]
+	var patient := colony.colonists[1]
+	patient.position = Vector3i(4,50,0)
+	patient.health = 55.0
+	colony.colonists[2].health = 0.0
+	_check(colony.set_role(medic.id,"Medic") and colony.set_role(patient.id,"Shield Guard"),"medic can be assigned")
+	colony.advance(Colony.STEP)
+	_check(colony.active_job_count(medic.id) == 1 and not medic.route.is_empty(),"medic reserves a patient and approaches")
+	for tick in 80:
+		if patient.health > 55.0:
+			break
+		colony.advance(Colony.STEP)
+	_check(patient.health == 75.0 and medic.stamina < 95.0,"medic treats a living patient and spends stamina")
+	_check(colony.active_job_count(medic.id) == 0,"completed treatment releases its reservation")
+	var path := "user://vox-medic-role-test.json"
+	_check(Save.save(world,path,[],{},{},{},colony.worker_roles()),"medic role save")
+	_check(Save.restore_worker_roles(path).has("Medic"),"medic role restores")
+	DirAccess.remove_absolute(path)
+	for tick in 8:
+		colony.advance(Colony.STEP)
+		if colony.active_job_count(medic.id) == 1:
+			break
+	_check(colony.active_job_count(medic.id) == 1,"medic reserves next treatment")
+	patient.position = Vector3i(6,50,0)
+	colony.advance(Colony.STEP)
+	_check(colony.active_job_count(medic.id) == 0 and patient.health == 75.0,"treatment cancels if the patient leaves")
+	for tick in 12:
+		colony.advance(Colony.STEP)
+		if colony.active_job_count(medic.id) == 1:
+			break
+	_check(colony.active_job_count(medic.id) == 1 and colony.set_role(medic.id,"Builder") and colony.active_job_count(medic.id) == 0,"role change releases treatment")
+	_check(colony.colonists[2].health == 0.0,"medic does not revive dead colonists")
