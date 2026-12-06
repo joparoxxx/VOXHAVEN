@@ -41,6 +41,8 @@ const BAG_MATERIALS := [Resources.WOOD,Resources.DRESSED_STONE,Resources.COPPER_
 const BAG_CAPACITIES := [16,24,32,40,48,56]
 const BAG_MAX_TIER := 5
 var bag_tier := 0
+var defender_tier := 0
+var defender_rank := 0
 var bag_rank := 0
 
 # Progression is enabled in playable worlds. Standalone legacy fixtures

@@ -174,6 +174,16 @@ func _run() -> void:
 	profile.refresh()
 	profile.bag_upgrade_button.pressed.emit()
 	ok = ok and colony.colonists[2].bag_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
+	profile.select_role(profile.ROLE_IDS.find("Shield Guard"))
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 4
+	profile.refresh()
+	ok = ok and profile.defender_tier_button.visible and not profile.defender_tier_button.disabled
+	profile.defender_tier_button.pressed.emit()
+	ok = ok and colony.colonists[2].defender_tier == 1 and profile.enhancement_status.text.contains("Stone loadout")
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 1
+	profile.refresh()
+	profile.enhance_tool_button.pressed.emit()
+	ok = ok and colony.colonists[2].defender_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

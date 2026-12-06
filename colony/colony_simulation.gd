@@ -1,4 +1,5 @@
 extends RefCounted
+const Defenders = preload("res://colony/defender_loadout.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Needs = preload("res://colony/needs_recovery.gd")
@@ -1292,6 +1293,8 @@ func execute(c: Colonist) -> void:
 				if water.reserve(c,logistics):
 					c.activity = "Going to collect water"
 					return
+			"Shield Guard", "Sword Guard", "Lookout Archer":
+				pass
 			_:
 				# Preserve existing standalone simulation tests and old generalist AI.
 				if logistics.reserve_transfer(c) or logistics.reserve(c) or _reserve_work(c):
@@ -1464,7 +1467,7 @@ func active_job_count(worker_id: int) -> int:
 	return int(mining.has_assignment(worker_id)) + int(woodcut.has_assignment(worker_id)) + int(logistics.has_job(worker_id)) + int(builder.has_assignment(worker_id)) + int(farm.has_assignment(worker_id)) + int(wildlife.jobs.has(worker_id)) + int(water.has_assignment(worker_id)) + int(craft.has_assignment(worker_id)) + int(furnace.has_assignment(worker_id))
 
 func set_role(worker_id: int, new_role: String) -> bool:
-	if not new_role in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"]:
+	if new_role not in ["Miner","Woodcutter","Hauler","Builder","Farmer","Generalist"] and new_role not in Defenders.ROLES:
 		return false
 	for c in colonists:
 		if c.id != worker_id:
@@ -1777,20 +1780,52 @@ func restore_worker_settings(saved: Dictionary) -> void:
 		var row = saved.get(str(c.id),{})
 		if row is Dictionary: c.restore_work_settings(row)
 
+func defender_upgrade_issue(worker: Colonist, next_tier: bool) -> String:
+	if worker.job_role not in Defenders.ROLES or worker.health <= 0.0:
+		return "Requires a living defender"
+	var item := Defenders.purchase_material(worker.defender_tier,next_tier)
+	var cost := Defenders.purchase_cost(worker.defender_rank,next_tier)
+	if item == 0 or cost == 0:
+		return "Maximum tier" if next_tier else "Maximum enhancement"
+	if logistics.available_units(item) < cost:
+		return "Insufficient available materials"
+	return ""
+
+func upgrade_defender(worker_id: int, next_tier: bool) -> bool:
+	for worker in colonists:
+		if worker.id != worker_id: continue
+		if not defender_upgrade_issue(worker,next_tier).is_empty(): return false
+		var item := Defenders.purchase_material(worker.defender_tier,next_tier)
+		var remaining := int(logistics.inventory.get(item,0)) - Defenders.purchase_cost(worker.defender_rank,next_tier)
+		if remaining == 0:
+			logistics.inventory.erase(item)
+		else:
+			logistics.inventory[item] = remaining
+		if next_tier:
+			worker.defender_tier += 1
+		else:
+			worker.defender_rank += 1
+		return true
+	return false
+
 func worker_equipment() -> Dictionary:
 	var result := {}
 	for c in colonists:
-		result[str(c.id)] = {"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank,"bag_tier":c.bag_tier,"wood_rank":c.wood_rank,"paid_rank":c.paid_rank}
+		result[str(c.id)] = {"defender_tier":c.defender_tier,"defender_rank":c.defender_rank,"tiered":c.tiered_equipment,"wood":c.wood_remaining,"paid":c.paid_remaining,"bag_rank":c.bag_rank,"bag_tier":c.bag_tier,"wood_rank":c.wood_rank,"paid_rank":c.paid_rank}
 	return result
 
 func restore_worker_equipment(saved: Dictionary) -> void:
 	for c in colonists:
 		var row = saved.get(str(c.id),{})
+		c.defender_tier = 0
+		c.defender_rank = 0
 		c.wood_rank = 0
 		c.paid_rank = 0
 		c.bag_tier = 0
 		c.bag_rank = 0
 		if not row is Dictionary: continue
+		c.defender_tier = c._bounded_counter(row.get("defender_tier",0),Defenders.TIERS.size()-1)
+		c.defender_rank = c._bounded_counter(row.get("defender_rank",0),Tools.MAX_ENHANCEMENT)
 		var bag_tier_value = row.get("bag_tier",0)
 		if (bag_tier_value is int or bag_tier_value is float) and is_finite(float(bag_tier_value)) and float(bag_tier_value) == floor(float(bag_tier_value)) and float(bag_tier_value) >= 0.0 and float(bag_tier_value) <= Colonist.BAG_MAX_TIER:
 			c.bag_tier = int(bag_tier_value)

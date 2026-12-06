@@ -2,6 +2,7 @@ extends RefCounted
 ## Original rustic voxel appearance. Reuse the existing CL1 animated joints,
 ## sockets and equipment; replace ONLY the six visible body mesh batches.
 ## No generated GLB, no texture dependency, no save or simulation changes.
+const Defenders = preload("res://colony/defender_loadout.gd")
 const VARIANT_COUNT := 24
 # Detail geometry is still one surface per joint; enforce a measured mesh cap.
 const BODY_TRIANGLE_CAP := 1100
@@ -30,6 +31,9 @@ static func identity(identifier: int) -> Dictionary:
 static func outfit(role: String, person: Dictionary) -> Color:
 	match role:
 		"Miner": return Color("55504a")
+		"Shield Guard": return Color("465d6f")
+		"Sword Guard": return Color("6f5540")
+		"Lookout Archer": return Color("52684d")
 		"Woodcutter", "Timber": return Color("59664b")
 		"Builder": return Color("925c43")
 		"Hauler": return Color("a08050")
@@ -54,7 +58,12 @@ static func apply(model: Node3D, model_id: String, identifier: int, role: String
 		var bounds := original.mesh.get_aabb()
 		# Key includes actual joint geometry bounds, preventing an equipment
 		# variant from accidentally reusing an incompatible body mesh.
-		var key := "%s|%s|%s|%s|%s" % [body_style,part,person["variant"],role if part.begins_with("arm") or part == "body" or part == "head" else "",str(bounds)]
+		var outfit_key := role
+		if part == "head" and role not in ["Miner","Farmer"]:
+			outfit_key = ""
+		elif part.begins_with("leg") and role not in Defenders.ROLES:
+			outfit_key = ""
+		var key := "%s|%s|%s|%s|%s" % [body_style,part,person["variant"],outfit_key,str(bounds)]
 		if not _cache.has(key):
 			_cache[key] = _build(part,bounds,person,role,body_style)
 		replacement.mesh = _cache[key]
@@ -264,6 +273,26 @@ static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String
 		for x in [0.35,0.65]:
 			_box(s,b,Vector3(x,0.84,front+0.043),Vector3(0.27,0.19,0.07),trim)
 		_box(s,b,Vector3(0.5,0.55,front+0.032),Vector3(0.10,0.46,0.045),coat.darkened(0.24))
+		if role == "Shield Guard":
+			for x in [0.22,0.78]:
+				_box(s,b,Vector3(x,0.80,front+0.057),Vector3(0.26,0.19,0.089),Color("7f9599"))
+			for y in [0.34,0.44,0.55]:
+				_box(s,b,Vector3(0.50,y,front+0.099),Vector3(0.66,0.041,0.045),Color("859a9a"))
+			_box(s,b,Vector3(0.50,0.54,front+0.039),Vector3(0.77,0.52,0.09),Color("647b84"))
+			_box(s,b,Vector3(0.50,0.57,front+0.091),Vector3(0.21,0.15,0.035),GOLD)
+		elif role == "Sword Guard":
+			_box(s,b,Vector3(0.42,0.53,front+0.035),Vector3(0.58,0.46,0.053),Color("5b6461"))
+			for y in [0.41,0.55,0.69]:
+				_box(s,b,Vector3(0.42,y,front+0.074),Vector3(0.52,0.055,0.026),Color("77847c"))
+			for x in [0.25,0.75]:
+				_box(s,b,Vector3(x,0.60,front+0.047),Vector3(0.17,0.46,0.064),Color("af8759"))
+			_box(s,b,Vector3(0.5,0.34,front+0.049),Vector3(0.66,0.105,0.056),Color("452f29"))
+		elif role == "Lookout Archer":
+			_box(s,b,Vector3(0.5,0.87,center),Vector3(1.02,0.15,depth+0.09),Color("354b3b"))
+			_box(s,b,Vector3(0.27,0.67,front+0.065),Vector3(0.24,0.22,0.075),Color("68846d"))
+			_box(s,b,Vector3(0.73,0.27,front+0.075),Vector3(0.24,0.24,0.092),Color("957449"))
+			for i in 5:
+				_box(s,b,Vector3(0.22+0.14*i,0.77-0.101*i,front+0.05),Vector3(0.18,0.17,0.045),Color("b39164"))
 		match role:
 			"Miner":
 				# Heavy leather chest patch, shoulder straps and metal rivets.
@@ -309,6 +338,12 @@ static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String
 		_box(s,b,Vector3(0.5,0.37,0.5),Vector3(0.95,0.11,0.96),trim)
 		_box(s,b,Vector3(0.5,0.25,0.5),Vector3(0.88,0.17,0.88),Color("6d4a36"))
 		_box(s,b,Vector3(0.5,0.115,0.5),Vector3(0.82,0.23,0.82),skin)
+		if role == "Shield Guard" or (role == "Sword Guard" and part == "arm_r"):
+			_box(s,b,Vector3(0.5,0.88,0.5),Vector3(1.10,0.17,1.09),Color("70858c"))
+			_box(s,b,Vector3(0.5,0.78,0.5),Vector3(1.02,0.13,1.02),Color("546b75"))
+		if role in Defenders.ROLES:
+			_box(s,b,Vector3(0.5,0.27,0.95),Vector3(0.59,0.18,0.09),Color("9a8257") if role == "Lookout Archer" else Color("748282"))
+			_box(s,b,Vector3(0.5,0.275,1.01),Vector3(0.13,0.06,0.034),GOLD)
 		if role in ["Miner","Builder"]:
 			_box(s,b,Vector3(0.5,0.255,0.966),Vector3(0.42,0.10,0.05),GOLD.darkened(0.12))
 	else:
@@ -317,5 +352,11 @@ static func _build(part: String,b: AABB,p: Dictionary,role: String,style: String
 		_box(s,b,Vector3(0.5,0.31,0.5),Vector3(0.98,0.10,0.95),Color("746456"))
 		_box(s,b,Vector3(0.5,0.046,0.5),Vector3(1.0,0.092,1.0),Color("292b27"))
 		_box(s,b,Vector3(0.5,0.20,0.952),Vector3(0.79,0.12,0.07),Color("545548"))
+		if role in ["Shield Guard","Sword Guard"]:
+			var shin := Color("61777e") if role == "Shield Guard" else Color("626a62")
+			_box(s,b,Vector3(0.5,0.38,0.963),Vector3(0.63,0.31,0.1),shin)
+			_box(s,b,Vector3(0.5,0.50,1.0),Vector3(0.70,0.08,0.036),shin.lightened(0.14))
+		elif role == "Lookout Archer":
+			_box(s,b,Vector3(0.5,0.39,0.50),Vector3(0.94,0.20,0.87),Color("736344"))
 	s.index()
 	return s.commit()

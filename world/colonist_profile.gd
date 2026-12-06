@@ -4,10 +4,11 @@ const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
+const Defenders = preload("res://colony/defender_loadout.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
-const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"]
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"] + Defenders.ROLES
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
@@ -41,6 +42,7 @@ var maintenance_toggle: CheckButton
 var bag_upgrade_button: Button
 var bag_material_button: Button
 var bag_status: Label
+var defender_tier_button: Button
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
@@ -197,6 +199,8 @@ func _ready() -> void:
 	role_selector.add_icon_item(Frontier.icon("haul"), "Hauler",2)
 	role_selector.add_icon_item(Frontier.icon("build"), "Builder",3)
 	role_selector.add_icon_item(Frontier.icon("farm"), "Farmer",4)
+	for role in Defenders.ROLES:
+		role_selector.add_item(role)
 	role_selector.item_selected.connect(select_role)
 	contents.add_child(role_selector)
 	role_description = Label.new()
@@ -265,6 +269,11 @@ func _ready() -> void:
 	Frontier.decorate(enhance_tool_button,"build","FrontierUtility")
 	enhance_tool_button.pressed.connect(_enhance_tool)
 	contents.add_child(enhance_tool_button)
+	defender_tier_button = Button.new()
+	defender_tier_button.custom_minimum_size.y = 56
+	Frontier.decorate(defender_tier_button,"build","FrontierUtility")
+	defender_tier_button.pressed.connect(_upgrade_defender_tier)
+	contents.add_child(defender_tier_button)
 	maintenance_toggle = CheckButton.new()
 	maintenance_toggle.text = "Auto repair / replace tools"
 	maintenance_toggle.custom_minimum_size.y = 56
@@ -422,9 +431,17 @@ func _upgrade_bag_material() -> void:
 		tool_changed.emit(selected_index)
 	refresh()
 
+func _upgrade_defender_tier() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.upgrade_defender(colony.colonists[selected_index].id,true):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func _enhance_tool() -> void:
 	if colony == null or selected_index >= colony.colonists.size(): return
-	if colony.enhance_tool(colony.colonists[selected_index].id):
+	var worker = colony.colonists[selected_index]
+	var changed := colony.upgrade_defender(worker.id,false) if worker.job_role in Defenders.ROLES else colony.enhance_tool(worker.id)
+	if changed:
 		tool_changed.emit(selected_index)
 	refresh()
 
@@ -539,6 +556,31 @@ func refresh() -> void:
 	if maximum > 0:
 		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
 		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"
+	var defender: bool = worker.job_role in Defenders.ROLES
+	tool_selector.visible = not defender
+	tool_description.visible = not defender
+	maintenance_toggle.visible = not defender
+	defender_tier_button.visible = defender
+	enhance_tool_button.tooltip_text = ""
+	if defender:
+		repair_wood_button.hide()
+		enhancement_status.show()
+		enhance_tool_button.show()
+		var tier: int = worker.defender_tier
+		var rank: int = worker.defender_rank
+		role_description.text = ["Carries a sword and shield.","Carries a sword.","Carries a bow."][Defenders.ROLES.find(worker.job_role)]
+		enhancement_status.text = "%s loadout +%d / +%d" % [Defenders.TIERS[tier],rank,Tools.MAX_ENHANCEMENT]
+		var rank_issue_text := colony.defender_upgrade_issue(worker,false)
+		enhance_tool_button.disabled = not rank_issue_text.is_empty()
+		enhance_tool_button.tooltip_text = rank_issue_text
+		enhance_tool_button.text = "Enhance +%d (%d %s)" % [rank+1,Defenders.purchase_cost(rank,false),Resources.display_name(Defenders.purchase_material(tier,false))] if rank < Tools.MAX_ENHANCEMENT else "Fully enhanced"
+		var tier_issue_text := colony.defender_upgrade_issue(worker,true)
+		defender_tier_button.disabled = not tier_issue_text.is_empty()
+		defender_tier_button.tooltip_text = tier_issue_text
+		if rank_issue_text == "Insufficient available materials" or tier_issue_text == "Insufficient available materials":
+			enhancement_status.text += "\nCheck available stockpile materials for upgrades."
+		defender_tier_button.text = "Upgrade to %s (%d %s)" % [Defenders.TIERS[tier+1],Defenders.TIER_COST,Resources.display_name(Defenders.purchase_material(tier,true))] if tier+1 < Defenders.TIERS.size() else "Highest equipment tier"
+		return
 	match worker.job_role:
 		"Miner": role_description.text = "Breaks marked terrain and searches nearby for reachable ore."
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."

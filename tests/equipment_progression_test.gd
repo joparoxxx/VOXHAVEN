@@ -1,6 +1,8 @@
 extends SceneTree
 const World = preload("res://world/voxel_world.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
+const View = preload("res://colony/colonist_view.gd")
+const Defenders = preload("res://colony/defender_loadout.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Recipes = preload("res://colony/recipe_registry.gd")
@@ -12,6 +14,9 @@ class FlatWorld extends "res://world/voxel_world.gd":
 	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
 	var equipment := _tools_and_recipes()
 	var generation := _world_versions()
 	var enhancement := _enhancement()
@@ -22,7 +27,9 @@ func _initialize() -> void:
 	print("Tool enhancement transactions, timing and persistence: ","PASS" if enhancement else "FAIL")
 	print("Advanced equipment transactions and recipes: ","PASS" if equipment else "FAIL")
 	print("Versioned ore generation and persistence: ","PASS" if generation else "FAIL")
-	quit(0 if equipment and generation and enhancement and fuel and queues else 1)
+	var defenders := _defenders()
+	print("Defender role, equipment, ranks and save: ","PASS" if defenders else "FAIL")
+	quit(0 if defenders and equipment and generation and enhancement and fuel and queues else 1)
 
 func _tools_and_recipes() -> bool:
 	var world := FlatWorld.new()
@@ -309,3 +316,59 @@ func _mixed_production() -> bool:
 	# Old scalar counts survive; malformed/mismatched tail entries are ignored.
 	copy.craft.restore({"recipe":Recipes.DRESS_STONE,"queued":15,"pending":[Recipes.SMELT_IRON,"bad",Recipes.SAW_PLANKS,Recipes.CUT_DIAMOND]})
 	return copy.craft.queue_size() == 16 and copy.craft.pending.size() == 1 and copy.craft.pending[0] == Recipes.SAW_PLANKS and not copy.craft.enqueue_recipe(Recipes.DRESS_STONE)
+
+func _defenders() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i(0,50,0))
+	var worker := colony.colonists[0]
+	var worker_id: int = worker.id
+	var stock = colony.logistics
+	if not colony.set_role(worker_id,"Shield Guard"): return false
+	stock.inventory[Resources.WOOD] = 1
+	if not stock.reserve_stock(99,Resources.WOOD,1): return false
+	if colony.upgrade_defender(worker_id,false): return false
+	stock.release_stock(99)
+	if not colony.upgrade_defender(worker_id,false) or stock.available_units(Resources.WOOD) != 0: return false
+	if colony.upgrade_defender(worker_id,true): return false
+	for tier in range(1,Defenders.TIERS.size()):
+		var item: int = Defenders.MATERIALS[tier]
+		stock.inventory[item] = Defenders.TIER_COST
+		if not colony.upgrade_defender(worker_id,true) or worker.defender_tier != tier or stock.available_units(item) != 0: return false
+	for rank in range(1,Tools.MAX_ENHANCEMENT):
+		stock.inventory[Resources.HEAVENSTEEL_INGOT] = Tools.enhancement_cost(rank)
+		if not colony.upgrade_defender(worker_id,false) or worker.defender_rank != rank+1: return false
+	if colony.upgrade_defender(worker_id,false) or colony.upgrade_defender(worker_id,true): return false
+	var path := "user://defender_equipment_test.json"
+	if not Save.save(FlatWorld.new(),path,[],{},{},{},colony.worker_roles(),{},{},{},false,[],[],{},800,{},colony.worker_equipment()): return false
+	var roles := Save.restore_worker_roles(path)
+	var saved_equipment := Save.restore_worker_equipment(path)
+	DirAccess.remove_absolute(path)
+	if roles.is_empty() or roles[0] != "Shield Guard": return false
+	var restored := Colony.new()
+	restored.initialize(Vector3i(0,50,0))
+	if not restored.set_role(worker_id,roles[0]): return false
+	restored.restore_worker_equipment(saved_equipment)
+	if restored.colonists[0].defender_tier != 5 or restored.colonists[0].defender_rank != 10: return false
+	var view := View.new()
+	root.add_child(view)
+	view.setup(worker)
+	var shield := view.model.find_child("VoxhavenShield",true,false)
+	var sword := view.model.find_child("heavensteal_sword",true,false)
+	var valid := shield != null and shield.get_parent().name == "socket_hand_l" and sword != null and sword.get_parent().name == "socket_hand_r"
+	var face := view.model.find_child("FaceDetails",true,false) as MeshInstance3D
+	var identity := face.mesh
+	var rig := view.model
+	valid = valid and colony.set_role(worker_id,"Lookout Archer")
+	view.sync_state(worker,0.0)
+	valid = valid and view.model == rig and face.mesh == identity and not is_instance_valid(view.model.find_child("VoxhavenShield",true,false))
+	var bow := view.model.find_child("heavensteal_bow",true,false)
+	valid = valid and bow != null and bow.get_parent().name == "socket_hand_l"
+	valid = valid and colony.set_role(worker_id,"Sword Guard")
+	view.sync_state(worker,0.0)
+	valid = valid and view.model == rig and face.mesh == identity and view.model.find_child("heavensteal_sword",true,false) != null
+	valid = valid and colony.set_role(worker_id,"Generalist")
+	view.sync_state(worker,0.0)
+	valid = valid and view.defender_gear.is_empty() and worker.defender_rank == 10
+	view.free()
+	restored.restore_worker_equipment({})
+	return valid and restored.colonists[0].defender_rank == 0 and restored.colonists[0].defender_tier == 0

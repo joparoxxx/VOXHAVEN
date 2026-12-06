@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Defender outfits and loadout progression
+- Colonist Profile → Work exposes Shield Guard, Sword Guard and Lookout Archer. The existing colonist retains its identity and rig. The Shield Guard uses the fitted left-hand grip, and both pieces share the colonist's loadout tier and rank. All three jobs reuse the existing sword and bow assets, overlays and shader.
+- Material tier purchases use four units of the next tier's unreserved main stockpile material. Enhancement uses the worker-tool rank cost curve with the current tier material. Tier and rank are optional save fields and persist through job changes. Enemy targeting, attacks and projectiles are a later gameplay slice.
+- Focused role, equipment, UI and save regressions and local world rendering smoke PASS. Godot 4.7.2 completed the validation test steps, but its graphical asset import logged an environment Vulkan error. Android device validation not run.
+
 ## 2026-12-05 — Land claims and colonist observer
 - Owner reports lag gone; full Godot #232 PASS. Owner authorizes two offline features. Chunk-based colony claims (16×16, max 64) via existing selection/current focus, persisted optional save field, toggleable green external boundary mesh on loaded chunks. Ownership designation only in single-player; no new restrictions, PvP, costs, networking or automated expansion. Observer camera follows selected living colonist at eye height with drag look and perspective; preserves jobs and restores orbit on exit. Model hidden for observer only, not simulation. Full regression validation pending; border contour follows generated terrain and physical controls need device testing.
 
