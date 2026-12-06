@@ -1,5 +1,8 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-06 — Godot 4.5.1 profile import repair
+- Full validation #242 (21a3dd7) FAIL during import: `world/colonist_profile.gd:11` uses array concatenation in a constant expression. Replaced it with an explicit literal preserving all nine role IDs and dropdown order; profile regression checks alignment with canonical defender roles. Pinned Godot 4.5.1, all existing test stages and warnings-as-errors retained. Full validation required on corrected commit; device QA not run.
+
 ## 2026-12-06 — Medic job
 - Profile → Work exposes Medic. The medic approaches a reachable injured colonist using the existing movement constraints, reserves one patient, heals 20 health after two simulated seconds in reach and spends 10 stamina. Treatment assignments are transient. Job, health and stamina remain in their existing save records.
 - Worker and Profile suites cover assignment, movement, healing, cancellation, role persistence and the Profile menu. The Medic uses the normal colonist outfit. A custom outfit can follow visual review.

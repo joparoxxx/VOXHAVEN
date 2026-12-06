@@ -8,7 +8,8 @@ const Defenders = preload("res://colony/defender_loadout.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
-const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"] + Defenders.ROLES + ["Medic"]
+# Explicit literal for Godot 4.5.1 constant-expression compatibility.
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer","Shield Guard","Sword Guard","Lookout Archer","Medic"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
