@@ -18,7 +18,26 @@ class FlatWorld extends "res://world/voxel_world.gd":
 	func surface_at(_x: int, _z: int) -> int: return 49
 	func block_at(p: Vector3i) -> int: return int(edits.get(p,Block.AIR))
 
+func _interactive_step_budget_test() -> bool:
+	var bounded := Colony.new()
+	var reference := Colony.new()
+	bounded.initialize(Vector3i(8,25,8))
+	reference.initialize(Vector3i(8,25,8))
+	bounded.advance(1.0,2)
+	if bounded.elapsed != 2.0*Colony.STEP or bounded.accumulator != 2.0*Colony.STEP: return false
+	bounded.advance(0.125,2)
+	reference.advance(1.125)
+	if bounded.elapsed != reference.elapsed or not is_equal_approx(bounded.accumulator,reference.accumulator): return false
+	if bounded.clock.ticks != reference.clock.ticks: return false
+	for i in bounded.colonists.size():
+		if not is_equal_approx(bounded.colonists[i].hunger,reference.colonists[i].hunger): return false
+	return true
+
 func _initialize() -> void:
+	if not _interactive_step_budget_test():
+		printerr("FAIL: interactive catch-up budget or accumulated time")
+		quit(1)
+		return
 	var colony := Colony.new()
 	colony.initialize(Vector3i(8,25,8))
 	if colony.colonists.size() != 3:

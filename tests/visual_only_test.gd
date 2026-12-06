@@ -78,7 +78,7 @@ func _run() -> void:
 	check(arrays[Mesh.ARRAY_VERTEX] == bare[Mesh.ARRAY_VERTEX] and arrays[Mesh.ARRAY_INDEX] == bare[Mesh.ARRAY_INDEX],"visual detail preserves collision mesh")
 	check(arrays[Mesh.ARRAY_COLOR] == again[Mesh.ARRAY_COLOR],"deterministic vertex shading")
 	var relief: Array = arrays[Mesh.ARRAY_MAX+1]
-	check(relief[Mesh.ARRAY_VERTEX].size() <= Relief.MAX_PATCHES*12,"relief triangle budget")
+	check(relief[Mesh.ARRAY_VERTEX].size() <= Relief.MAX_PATCHES*Relief.TRIANGLES_PER_PATCH*3,"relief triangle budget")
 	var scene := Node3D.new()
 	root.add_child(scene)
 	var solid := MeshInstance3D.new()
@@ -190,7 +190,7 @@ func _run() -> void:
 	scene.add_child(weather)
 	weather.set_mode(1)
 	weather.tick(0.25,Vector3(7,59,6))
-	check(weather.visible and weather.batch.multimesh.instance_count == Weather.COUNT,"bounded rain preview")
+	check(weather.visible and weather.batch.multimesh.instance_count == Weather.COUNT and weather.batch.multimesh.visible_instance_count == Weather.RAIN_COUNT,"bounded rain preview")
 	await capture("07_rain.png")
 	weather.set_mode(2)
 	weather.tick(0.25,Vector3(7,59,6))

@@ -4,10 +4,12 @@ const Colony = preload("res://colony/colony_simulation.gd")
 const Names = preload("res://colony/colonist_names.gd")
 const Tools = preload("res://colony/tool_registry.gd")
 const Colonist = preload("res://colony/colonist_state.gd")
+const Defenders = preload("res://colony/defender_loadout.gd")
 const Resources = preload("res://colony/resource_types.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 const NEEDS := ["health", "stamina", "hunger", "thirst", "happiness"]
-const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer"]
+# Explicit literal for Godot 4.5.1 constant-expression compatibility.
+const ROLE_IDS := ["Miner","Woodcutter","Hauler","Builder","Farmer","Shield Guard","Sword Guard","Lookout Archer","Medic"]
 signal colonist_selected(index: int)
 signal job_changed(index: int)
 signal name_changed(index: int)
@@ -41,6 +43,7 @@ var maintenance_toggle: CheckButton
 var bag_upgrade_button: Button
 var bag_material_button: Button
 var bag_status: Label
+var defender_tier_button: Button
 var needs_bars: Dictionary = {}
 var needs_values: Dictionary = {}
 var portrait: TextureRect
@@ -50,7 +53,7 @@ var profile_tabs: TabContainer
 
 func _ready() -> void:
 	title = "Colonist Profile"
-	ok_button_text = "Close"
+	ok_button_text = "Back to map"
 	if theme == null:
 		theme = Frontier.make_theme()
 	Frontier.decorate(get_ok_button(), "close")
@@ -63,11 +66,12 @@ func _ready() -> void:
 	var previous := Button.new()
 	previous.tooltip_text = "Previous colonist"
 	Frontier.decorate(previous, "chevron_left", "FrontierUtility")
-	previous.custom_minimum_size = Vector2(52,48)
+	previous.custom_minimum_size = Vector2(56,56)
 	navigation.add_child(previous)
 	previous.pressed.connect(change_colonist.bind(-1))
 	portrait = TextureRect.new()
 	portrait.texture = Frontier.icon("colonist")
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	portrait.custom_minimum_size = Vector2(32,32)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -76,14 +80,14 @@ func _ready() -> void:
 	name_label = Label.new()
 	name_label.add_theme_font_size_override("font_size", 22)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	navigation.add_child(name_label)
 	var next := Button.new()
 	next.tooltip_text = "Next colonist"
 	Frontier.decorate(next, "chevron_right", "FrontierUtility")
-	next.custom_minimum_size = Vector2(52,48)
+	next.custom_minimum_size = Vector2(56,56)
 	navigation.add_child(next)
 	next.pressed.connect(change_colonist.bind(1))
 	profile_tabs = TabContainer.new()
@@ -100,14 +104,14 @@ func _ready() -> void:
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Colonist name"
 	name_edit.max_length = Names.MAX_LENGTH
-	name_edit.custom_minimum_size.y = 48
+	name_edit.custom_minimum_size.y = 56
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_submitted.connect(_submit_name)
 	name_row.add_child(name_edit)
 	var random_button := Button.new()
 	random_button.tooltip_text = "Suggest a random name"
 	Frontier.decorate(random_button, "refresh", "FrontierUtility")
-	random_button.custom_minimum_size = Vector2(48,48)
+	random_button.custom_minimum_size = Vector2(48,56)
 	name_row.add_child(random_button)
 	random_button.pressed.connect(suggest_name)
 	var rename_button := Button.new()
@@ -140,7 +144,7 @@ func _ready() -> void:
 	contents.add_child(move_row)
 	move_button = Button.new()
 	move_button.text = "Move to…"
-	move_button.custom_minimum_size.y = 48
+	move_button.custom_minimum_size.y = 56
 	move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Frontier.decorate(move_button,"select","FrontierUtility")
 	move_button.pressed.connect(func():
@@ -148,7 +152,7 @@ func _ready() -> void:
 	move_row.add_child(move_button)
 	cancel_move_button = Button.new()
 	cancel_move_button.text = "Stop move"
-	cancel_move_button.custom_minimum_size.y = 48
+	cancel_move_button.custom_minimum_size.y = 56
 	cancel_move_button.pressed.connect(func():
 		if colony != null and selected_index < colony.colonists.size():
 			colony.cancel_move(colony.colonists[selected_index].id)
@@ -156,7 +160,7 @@ func _ready() -> void:
 	move_row.add_child(cancel_move_button)
 	locate_button = Button.new()
 	locate_button.text = "Locate colonist"
-	locate_button.custom_minimum_size.y = 48
+	locate_button.custom_minimum_size.y = 56
 	Frontier.decorate(locate_button,"colonist","FrontierUtility")
 	locate_button.pressed.connect(func(): locate_requested.emit(selected_index))
 	contents.add_child(locate_button)
@@ -167,7 +171,7 @@ func _ready() -> void:
 	needs_panel.add_child(needs)
 	var needs_title := Label.new()
 	needs_title.text = "WELLBEING"
-	needs_title.add_theme_font_size_override("font_size", 15)
+	needs_title.add_theme_font_size_override("font_size", 16)
 	needs_title.add_theme_color_override("font_color", Frontier.MUTED)
 	needs.add_child(needs_title)
 	for key in NEEDS:
@@ -176,16 +180,16 @@ func _ready() -> void:
 	var job_label := Label.new()
 	job_label.text = "ASSIGNED JOB"
 	job_label.add_theme_color_override("font_color", Frontier.MUTED)
-	job_label.add_theme_font_size_override("font_size", 15)
+	job_label.add_theme_font_size_override("font_size", 16)
 	contents.add_child(job_label)
 	role_selector = OptionButton.new()
-	role_selector.custom_minimum_size.y = 48
+	role_selector.custom_minimum_size.y = 56
 	role_selector.add_theme_stylebox_override("normal", Frontier.skin("dropdown_normal"))
 	role_selector.add_theme_stylebox_override("hover", Frontier.skin("button_neutral_hover"))
 	role_selector.add_theme_stylebox_override("pressed", Frontier.skin("dropdown_open"))
 	role_selector.add_theme_stylebox_override("disabled", Frontier.skin("button_neutral_disabled"))
 	role_selector.add_theme_stylebox_override("focus", Frontier.skin("focus_overlay", Vector4.ZERO))
-	role_selector.add_theme_icon_override("arrow", Frontier.icon("chevron_down"))
+	role_selector.add_theme_icon_override("arrow", Frontier.COMPACT_ARROW)
 	role_selector.add_theme_constant_override("icon_max_width", 24)
 	role_selector.add_theme_color_override("font_color", Frontier.CREAM)
 	role_selector.add_theme_color_override("font_hover_color", Frontier.INK)
@@ -196,6 +200,9 @@ func _ready() -> void:
 	role_selector.add_icon_item(Frontier.icon("haul"), "Hauler",2)
 	role_selector.add_icon_item(Frontier.icon("build"), "Builder",3)
 	role_selector.add_icon_item(Frontier.icon("farm"), "Farmer",4)
+	for role in Defenders.ROLES:
+		role_selector.add_item(role)
+	role_selector.add_item("Medic")
 	role_selector.item_selected.connect(select_role)
 	contents.add_child(role_selector)
 	role_description = Label.new()
@@ -206,7 +213,7 @@ func _ready() -> void:
 	zone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(zone_label)
 	zone_selector = OptionButton.new()
-	zone_selector.custom_minimum_size.y = 48
+	zone_selector.custom_minimum_size.y = 56
 	for radius in [0,8,16,32]:
 		zone_selector.add_item("Unrestricted" if radius == 0 else "Set zone ±%d blocks here" % radius,radius)
 	zone_selector.item_selected.connect(func(index: int):
@@ -217,7 +224,7 @@ func _ready() -> void:
 	contents.add_child(zone_selector)
 	var recenter := Button.new()
 	recenter.text = "Recenter zone at colonist"
-	recenter.custom_minimum_size.y = 48
+	recenter.custom_minimum_size.y = 56
 	recenter.pressed.connect(func():
 		if colony != null and selected_index < colony.colonists.size():
 			var worker = colony.colonists[selected_index]
@@ -226,7 +233,7 @@ func _ready() -> void:
 			refresh())
 	contents.add_child(recenter)
 	shift_selector = OptionButton.new()
-	shift_selector.custom_minimum_size.y = 48
+	shift_selector.custom_minimum_size.y = 56
 	shift_selector.add_item("Day work / night rest",0)
 	shift_selector.add_item("Night work / day rest",1)
 	shift_selector.item_selected.connect(func(index: int):
@@ -242,7 +249,7 @@ func _ready() -> void:
 	tool_label.add_theme_color_override("font_color", Frontier.MUTED)
 	contents.add_child(tool_label)
 	tool_selector = OptionButton.new()
-	tool_selector.custom_minimum_size.y = 48
+	tool_selector.custom_minimum_size.y = 56
 	for tool in Tools.IDS: tool_selector.add_item(Tools.label(tool),tool+1)
 	tool_selector.item_selected.connect(select_tool)
 	contents.add_child(tool_selector)
@@ -252,7 +259,7 @@ func _ready() -> void:
 	contents.add_child(tool_description)
 	repair_wood_button = Button.new()
 	repair_wood_button.text = "Repair Wood tool (2 Wood)"
-	repair_wood_button.custom_minimum_size.y = 48
+	repair_wood_button.custom_minimum_size.y = 56
 	Frontier.decorate(repair_wood_button,"build","FrontierUtility")
 	repair_wood_button.pressed.connect(_repair_wood_tool)
 	contents.add_child(repair_wood_button)
@@ -260,13 +267,18 @@ func _ready() -> void:
 	enhancement_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(enhancement_status)
 	enhance_tool_button = Button.new()
-	enhance_tool_button.custom_minimum_size.y = 48
+	enhance_tool_button.custom_minimum_size.y = 56
 	Frontier.decorate(enhance_tool_button,"build","FrontierUtility")
 	enhance_tool_button.pressed.connect(_enhance_tool)
 	contents.add_child(enhance_tool_button)
+	defender_tier_button = Button.new()
+	defender_tier_button.custom_minimum_size.y = 56
+	Frontier.decorate(defender_tier_button,"build","FrontierUtility")
+	defender_tier_button.pressed.connect(_upgrade_defender_tier)
+	contents.add_child(defender_tier_button)
 	maintenance_toggle = CheckButton.new()
 	maintenance_toggle.text = "Auto repair / replace tools"
-	maintenance_toggle.custom_minimum_size.y = 48
+	maintenance_toggle.custom_minimum_size.y = 56
 	maintenance_toggle.toggled.connect(func(enabled: bool):
 		if colony == null or selected_index >= colony.colonists.size(): return
 		colony.colonists[selected_index].auto_maintain = enabled
@@ -288,15 +300,16 @@ func _ready() -> void:
 	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(bag_status)
 	bag_upgrade_button = Button.new()
-	bag_upgrade_button.custom_minimum_size.y = 48
+	bag_upgrade_button.custom_minimum_size.y = 56
 	Frontier.decorate(bag_upgrade_button,"build","FrontierUtility")
 	bag_upgrade_button.pressed.connect(_upgrade_bag)
 	contents.add_child(bag_upgrade_button)
 	bag_material_button = Button.new()
-	bag_material_button.custom_minimum_size.y = 48
+	bag_material_button.custom_minimum_size.y = 56
 	Frontier.decorate(bag_material_button,"build","FrontierUtility")
 	bag_material_button.pressed.connect(_upgrade_bag_material)
 	contents.add_child(bag_material_button)
+	Frontier.Feedback.bind_tree(self)
 	refresh()
 
 func _profile_page(page_name: String) -> VBoxContainer:
@@ -317,6 +330,7 @@ func _add_need(parent: VBoxContainer, key: String) -> void:
 	var symbol := TextureRect.new()
 	var icon_id: String = {"hunger": "food", "thirst": "water"}.get(key, key)
 	symbol.texture = Frontier.icon(icon_id)
+	symbol.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	symbol.custom_minimum_size = Vector2(24,24)
 	symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -419,9 +433,17 @@ func _upgrade_bag_material() -> void:
 		tool_changed.emit(selected_index)
 	refresh()
 
+func _upgrade_defender_tier() -> void:
+	if colony == null or selected_index >= colony.colonists.size(): return
+	if colony.upgrade_defender(colony.colonists[selected_index].id,true):
+		tool_changed.emit(selected_index)
+	refresh()
+
 func _enhance_tool() -> void:
 	if colony == null or selected_index >= colony.colonists.size(): return
-	if colony.enhance_tool(colony.colonists[selected_index].id):
+	var worker = colony.colonists[selected_index]
+	var changed := colony.upgrade_defender(worker.id,false) if worker.job_role in Defenders.ROLES else colony.enhance_tool(worker.id)
+	if changed:
 		tool_changed.emit(selected_index)
 	refresh()
 
@@ -536,10 +558,41 @@ func refresh() -> void:
 	if maximum > 0:
 		tool_description.text += "\nDurability: %d / %d" % [worker.durability(),maximum]
 		if worker.durability() <= maximum*0.2: tool_description.text += " — low durability"
+	var defender: bool = worker.job_role in Defenders.ROLES
+	tool_selector.visible = not defender and worker.job_role != "Medic"
+	tool_description.visible = tool_selector.visible
+	maintenance_toggle.visible = tool_selector.visible
+	defender_tier_button.visible = defender
+	enhance_tool_button.tooltip_text = ""
+	if defender:
+		repair_wood_button.hide()
+		enhancement_status.show()
+		enhance_tool_button.show()
+		var tier: int = worker.defender_tier
+		var rank: int = worker.defender_rank
+		role_description.text = ["Carries a sword and shield.","Carries a sword.","Carries a bow."][Defenders.ROLES.find(worker.job_role)]
+		enhancement_status.text = "%s loadout +%d / +%d" % [Defenders.TIERS[tier],rank,Tools.MAX_ENHANCEMENT]
+		var rank_issue_text := colony.defender_upgrade_issue(worker,false)
+		enhance_tool_button.disabled = not rank_issue_text.is_empty()
+		enhance_tool_button.tooltip_text = rank_issue_text
+		enhance_tool_button.text = "Enhance +%d (%d %s)" % [rank+1,Defenders.purchase_cost(rank,false),Resources.display_name(Defenders.purchase_material(tier,false))] if rank < Tools.MAX_ENHANCEMENT else "Fully enhanced"
+		var tier_issue_text := colony.defender_upgrade_issue(worker,true)
+		defender_tier_button.disabled = not tier_issue_text.is_empty()
+		defender_tier_button.tooltip_text = tier_issue_text
+		if rank_issue_text == "Insufficient available materials" or tier_issue_text == "Insufficient available materials":
+			enhancement_status.text += "\nCheck available stockpile materials for upgrades."
+		defender_tier_button.text = "Upgrade to %s (%d %s)" % [Defenders.TIERS[tier+1],Defenders.TIER_COST,Resources.display_name(Defenders.purchase_material(tier,true))] if tier+1 < Defenders.TIERS.size() else "Highest equipment tier"
+		return
+	if worker.job_role == "Medic":
+		repair_wood_button.hide()
+		enhancement_status.hide()
+		enhance_tool_button.hide()
+		role_description.text = "Treats nearby injured colonists when they are within reach."
+		return
 	match worker.job_role:
-		"Miner": role_description.text = "Searches nearby for reachable copper, silver and gold."
+		"Miner": role_description.text = "Breaks marked terrain and searches nearby for reachable ore."
 		"Woodcutter": role_description.text = "Searches nearby for trees and cuts them for wood."
 		"Hauler": role_description.text = "Collects and delivers reachable resource drops."
 		"Builder": role_description.text = "Digs marked terrain and builds queued dirt blocks using stored dirt."
-		"Farmer": role_description.text = "Prepares, sows and harvests farm plots. A Hauler brings food to stockpile."
+		"Farmer": role_description.text = "Tends crops first. When enabled, idle Farmers bring nearby hares to the farm."
 		_: role_description.text = "Job is not available in this profile yet."

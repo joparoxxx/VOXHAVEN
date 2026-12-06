@@ -21,8 +21,11 @@ void vertex() {
 void fragment() {
     // Two broad waves, no screen/depth texture, normal map or vertex displacement.
     float phase = TIME * ripple_speed;
-    float a = sin(dot(water_position.xz, vec2(1.7, 3.1)) + phase);
-    float b = sin(dot(water_position.xz, vec2(-2.4, 0.8)) - phase * 0.7);
+    // Broad voxel-shaped ripples, continuous across world chunk boundaries.
+    vec2 cells = floor(water_position.xz * 8.0) / 8.0;
+    vec2 ripple_pos = mix(cells, water_position.xz, 0.35);
+    float a = sin(dot(ripple_pos, vec2(1.7, 3.1)) + phase);
+    float b = sin(dot(ripple_pos, vec2(-2.4, 0.8)) - phase * 0.7);
     float ripple = smoothstep(0.58, 0.95, a * 0.65 + b * 0.35);
     float shore = smoothstep(0.12, 1.0, shore_weight) * surface_face;
     vec3 water = mix(deep_color.rgb, light_color.rgb, 0.20 + 0.30 * ripple * surface_face);

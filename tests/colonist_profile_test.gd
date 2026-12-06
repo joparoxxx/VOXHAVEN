@@ -5,6 +5,7 @@ const Tools = preload("res://colony/tool_registry.gd")
 const World = preload("res://world/voxel_world.gd")
 const Save = preload("res://world/world_save.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const Defenders = preload("res://colony/defender_loadout.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -24,6 +25,12 @@ func _run() -> void:
 	colony.set_role(3,"Hauler")
 	profile.bind_colony(colony,0)
 	var ok: bool = profile.selected_index == 0 and profile.name_label.text == colony.colonists[0].display_name
+	# Keep the 4.5-compatible literal aligned with the canonical role list and dropdown order.
+	var expected_roles: Array = ["Miner","Woodcutter","Hauler","Builder","Farmer"] + Defenders.ROLES + ["Medic"]
+	ok = ok and profile.ROLE_IDS == expected_roles and profile.role_selector.item_count == expected_roles.size()
+	for i in range(expected_roles.size()):
+		var label: String = "Timber (Woodcutter)" if i == 1 else expected_roles[i]
+		ok = ok and profile.role_selector.get_item_text(i) == label
 	colony.enable_colonist_progression()
 	colony.colonists[0].award_work("Mining",10)
 	profile.refresh()
@@ -174,6 +181,19 @@ func _run() -> void:
 	profile.refresh()
 	profile.bag_upgrade_button.pressed.emit()
 	ok = ok and colony.colonists[2].bag_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
+	profile.select_role(profile.ROLE_IDS.find("Shield Guard"))
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 4
+	profile.refresh()
+	ok = ok and profile.defender_tier_button.visible and not profile.defender_tier_button.disabled
+	profile.defender_tier_button.pressed.emit()
+	ok = ok and colony.colonists[2].defender_tier == 1 and profile.enhancement_status.text.contains("Stone loadout")
+	colony.logistics.inventory[Resources.DRESSED_STONE] = 1
+	profile.refresh()
+	profile.enhance_tool_button.pressed.emit()
+	ok = ok and colony.colonists[2].defender_rank == 1 and colony.logistics.available_units(Resources.DRESSED_STONE) == 0
+	profile.select_role(profile.ROLE_IDS.find("Medic"))
+	ok = ok and colony.colonists[2].job_role == "Medic" and profile.role_description.text.contains("injured")
+	ok = ok and not profile.enhance_tool_button.visible and not profile.defender_tier_button.visible
 	DirAccess.remove_absolute(save_path)
 	profile.queue_free()
 	print("Colonist profile, editable names and job persistence: ","PASS" if ok else "FAIL")

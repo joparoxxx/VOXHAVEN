@@ -1,6 +1,83 @@
 extends RefCounted
-## Frontier V1: original pixel atlas, one shared texture; presentation only.
+## Frontier: preserved panel atlas plus original high-resolution vector icon atlas.
+const Feedback = preload("res://assets/ui/frontier/tap_feedback.gd")
 const ATLAS = preload("res://assets/ui/frontier/ui_atlas.png")
+const ICON_ATLAS = preload("res://assets/ui/frontier/voxel_icons.svg")
+const COMPACT_ARROW = preload("res://assets/ui/frontier/voxel_dropdown.svg")
+const ICON_REGIONS := {
+	"house": Rect2(0, 0, 128, 128),
+	"colonist": Rect2(128, 0, 128, 128),
+	"stockpile": Rect2(256, 0, 128, 128),
+	"select": Rect2(384, 0, 128, 128),
+	"build": Rect2(512, 0, 128, 128),
+	"haven": Rect2(640, 0, 128, 128),
+	"mine": Rect2(768, 0, 128, 128),
+	"place": Rect2(896, 0, 128, 128),
+	"confirm": Rect2(0, 128, 128, 128),
+	"checklist": Rect2(128, 128, 128, 128),
+	"close": Rect2(256, 128, 128, 128),
+	"cancel_order": Rect2(384, 128, 128, 128),
+	"clear_selection": Rect2(512, 128, 128, 128),
+	"back": Rect2(640, 128, 128, 128),
+	"settings": Rect2(768, 128, 128, 128),
+	"options": Rect2(896, 128, 128, 128),
+	"layer": Rect2(0, 256, 128, 128),
+	"depth": Rect2(128, 256, 128, 128),
+	"height": Rect2(256, 256, 128, 128),
+	"population": Rect2(384, 256, 128, 128),
+	"wood": Rect2(512, 256, 128, 128),
+	"stone": Rect2(640, 256, 128, 128),
+	"water": Rect2(768, 256, 128, 128),
+	"food": Rect2(896, 256, 128, 128),
+	"crafting": Rect2(0, 384, 128, 128),
+	"job": Rect2(128, 384, 128, 128),
+	"production": Rect2(256, 384, 128, 128),
+	"workshop": Rect2(384, 384, 128, 128),
+	"furnace": Rect2(512, 384, 128, 128),
+	"beacon": Rect2(640, 384, 128, 128),
+	"research": Rect2(768, 384, 128, 128),
+	"map": Rect2(896, 384, 128, 128),
+	"trade": Rect2(0, 512, 128, 128),
+	"inventory": Rect2(128, 512, 128, 128),
+	"storage": Rect2(256, 512, 128, 128),
+	"farm": Rect2(384, 512, 128, 128),
+	"animals": Rect2(512, 512, 128, 128),
+	"blueprint": Rect2(640, 512, 128, 128),
+	"warning": Rect2(768, 512, 128, 128),
+	"events": Rect2(896, 512, 128, 128),
+	"help": Rect2(0, 640, 128, 128),
+	"guide": Rect2(128, 640, 128, 128),
+	"save": Rect2(256, 640, 128, 128),
+	"clock": Rect2(384, 640, 128, 128),
+	"sun": Rect2(512, 640, 128, 128),
+	"cloud": Rect2(640, 640, 128, 128),
+	"rain": Rect2(768, 640, 128, 128),
+	"snow": Rect2(896, 640, 128, 128),
+	"wind": Rect2(0, 768, 128, 128),
+	"night": Rect2(128, 768, 128, 128),
+	"menu": Rect2(256, 768, 128, 128),
+	"plus": Rect2(384, 768, 128, 128),
+	"minus": Rect2(512, 768, 128, 128),
+	"play": Rect2(640, 768, 128, 128),
+	"pause": Rect2(768, 768, 128, 128),
+	"fast_forward": Rect2(896, 768, 128, 128),
+	"chevron_left": Rect2(0, 896, 128, 128),
+	"chevron_right": Rect2(128, 896, 128, 128),
+	"chevron_down": Rect2(256, 896, 128, 128),
+	"info": Rect2(384, 896, 128, 128),
+	"health": Rect2(512, 896, 128, 128),
+	"stamina": Rect2(640, 896, 128, 128),
+	"rest": Rect2(768, 896, 128, 128),
+	"happiness": Rect2(896, 896, 128, 128),
+	"ore": Rect2(0, 1024, 128, 128),
+	"coal": Rect2(128, 1024, 128, 128),
+	"grass": Rect2(256, 1024, 128, 128),
+	"dirt": Rect2(384, 1024, 128, 128),
+	"tree": Rect2(512, 1024, 128, 128),
+	"woodcut": Rect2(640, 1024, 128, 128),
+	"dig": Rect2(768, 1024, 128, 128),
+	"lock": Rect2(896, 1024, 128, 128),
+}
 const REGIONS := {
 	"button_neutral_normal": Rect2(2, 2, 80, 32),
 	"square_neutral_normal": Rect2(86, 2, 32, 32),
@@ -274,8 +351,8 @@ const MUTED := Color("a6b09e")
 
 static func icon(id: String) -> AtlasTexture:
 	var result := AtlasTexture.new()
-	result.atlas = ATLAS
-	result.region = REGIONS[id]
+	result.atlas = ICON_ATLAS if ICON_REGIONS.has(id) else ATLAS
+	result.region = ICON_REGIONS[id] if ICON_REGIONS.has(id) else REGIONS[id]
 	result.filter_clip = true
 	return result
 
@@ -307,12 +384,12 @@ static func button_skin(theme: Theme, type: String, style: String, toggle: bool 
 	theme.set_color("font_hover_color", type, INK)
 	theme.set_color("font_disabled_color", type, MUTED)
 	theme.set_constant("h_separation", type, 5)
-	theme.set_constant("icon_max_width", type, 24)
-	theme.set_font_size("font_size", type, 17)
+	theme.set_constant("icon_max_width", type, 32)
+	theme.set_font_size("font_size", type, 18)
 
 static func make_theme() -> Theme:
 	var result := Theme.new()
-	result.default_font_size = 17
+	result.default_font_size = 18
 	button_skin(result, "Button", "neutral")
 	button_skin(result, "MenuButton", "neutral")
 	for variation in ["FrontierTool", "FrontierCamera", "FrontierDanger", "FrontierUtility", "FrontierPrimary"]:
@@ -329,7 +406,7 @@ static func make_theme() -> Theme:
 	result.set_color("font_color", "PopupMenu", CREAM)
 	result.set_color("font_hover_color", "PopupMenu", CREAM)
 	result.set_color("font_disabled_color", "PopupMenu", MUTED)
-	result.set_constant("v_separation", "PopupMenu", 10)
+	result.set_constant("v_separation", "PopupMenu", 18)
 	result.set_constant("icon_max_width", "PopupMenu", 24)
 	result.set_stylebox("panel", "AcceptDialog", skin("dialog", Vector4(12, 12, 12, 12)))
 	result.set_stylebox("panel", "TooltipPanel", skin("tooltip"))
@@ -350,5 +427,6 @@ static func decorate(button: Button, id: String, variation: String = "") -> void
 		button.theme_type_variation = variation
 	button.icon = icon(id)
 	button.expand_icon = true
-	button.custom_minimum_size.y = maxf(48.0, button.custom_minimum_size.y)
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.custom_minimum_size = button.custom_minimum_size.max(Vector2(56,56))
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	Feedback.bind_button(button)

@@ -1,10 +1,6 @@
 name: Visual validation
 on:
   workflow_dispatch:
-  push:
-    branches: [game/colony-foundation]
-    paths:
-      - '.github/workflows/visual-validation.yml'
 concurrency:
   group: visual-validation-${{ github.ref }}
   cancel-in-progress: true
