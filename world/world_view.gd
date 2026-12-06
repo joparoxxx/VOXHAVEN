@@ -3310,6 +3310,19 @@ func _process(_delta: float) -> void:
 					view.jump_active = false
 				view.sync_state(colonist,_delta*simulation_speed,_delta,colony.work_target(colonist.id))
 	_sync_move_markers()
+	_update_chunk_worker()
+	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
+		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
+		if smoke_ok and "--terrain-preview" in OS.get_cmdline_user_args():
+			set_process(false)
+			await RenderingServer.frame_post_draw
+			var preview := get_viewport().get_texture().get_image()
+			smoke_ok = preview != null and not preview.is_empty()
+			if smoke_ok:
+				smoke_ok = preview.save_png("res://terrain_preview.png") == OK
+		get_tree().quit(0 if smoke_ok else 1)
+
+func _update_chunk_worker() -> void:
 	if worker.is_started() and not worker.is_alive():
 		var arrays: Array = worker.wait_to_finish()
 		if active_revision == revision and (in_window(active_key) or chunks.has(active_key)):
@@ -3323,16 +3336,6 @@ func _process(_delta: float) -> void:
 		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas,layer_y)) != OK:
 			var generated := Mesher.generate(snapshot,active_key,atlas,layer_y)
 			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated),Mesher.upload_relief(generated))
-	if "--world-smoke" in OS.get_cmdline_user_args() and pending.is_empty() and not worker.is_started():
-		var smoke_ok := chunks.size() == (MIN_RADIUS*2+1)*(MIN_RADIUS*2+1)
-		if smoke_ok and "--terrain-preview" in OS.get_cmdline_user_args():
-			set_process(false)
-			await RenderingServer.frame_post_draw
-			var preview := get_viewport().get_texture().get_image()
-			smoke_ok = preview != null and not preview.is_empty()
-			if smoke_ok:
-				smoke_ok = preview.save_png("res://terrain_preview.png") == OK
-		get_tree().quit(0 if smoke_ok else 1)
 
 func in_window(key: Vector2i) -> bool:
 	return absi(key.x-center_chunk.x)<=render_radius and absi(key.y-center_chunk.y)<=render_radius

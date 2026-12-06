@@ -508,7 +508,7 @@ The [implementation specification](QUEST_NIGHT_PROGRESSION.md) maps quests, colo
 
 ### Immediate execution queue and handoff
 
-1. **Terrain reliability (4R/4B).** Add a regression that edits a block and immediately pans across a chunk boundary. Assert that both the edited cell and its affected neighbor agree with the visible mesh and collision after the worker finishes. Run the terrain group.
+1. **Terrain reliability (4R/4B).** Automated seam regression PASS in the Godot 4.5.1 terrain group (13/13). Queue a boundary voxel edit and reconcile the camera window before the worker starts. Both rebuilt meshes and collision shapes agree with the terrain. Physical acceptance remains open.
 2. **Ledger and shifts (4L/4D).** Use the economy group for the new ledger and shift regressions. Check conservation during transit and reload, and verify older saves retain their work preference. Record commit and scope in the checkpoint.
 3. **Physical acceptance (4R-06).** On an authorized ARM64 build, exercise mining, placement, a blocked route, low-stamina recovery, background/resume and an older save. Record device, seed, frame-time distribution and memory. Keep unmeasured cases open.
 4. **Dependent expansion.** Take the next eligible Phase 5 consumer, then the Phase 6–8 slices with their stated dependencies. Optional night survival starts with the peaceful migration and recovery rules in RTS-01–07. Phase 9 follows the gameplay and device gates.

@@ -5,6 +5,7 @@ const Climate = preload("res://colony/climate.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Farm = preload("res://colony/farm_jobs.gd")
 const Save = preload("res://world/world_save.gd")
+const Mesher = preload("res://world/chunk_mesh.gd")
 const View = preload("res://world/world_view.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -16,10 +17,12 @@ func _initialize() -> void:
 	var replay := _replay()
 	var farm := _farm()
 	var chunks := _chunks()
+	var seam := _chunk_seam()
 	print("Climate cycle, clock replay and save: ","PASS" if replay else "FAIL")
 	print("Bounded irrigation and collection modifiers: ","PASS" if farm else "FAIL")
 	print("Loaded dirty chunk retained across camera boundary: ","PASS" if chunks else "FAIL")
-	quit(0 if replay and farm and chunks else 1)
+	print("Queued voxel edit refreshes both seam meshes and collisions: ","PASS" if seam else "FAIL")
+	quit(0 if replay and farm and chunks and seam else 1)
 
 func _replay() -> bool:
 	var states := {}
@@ -102,3 +105,68 @@ func _chunks() -> bool:
 	ok = ok and v.pending.has(dirty) and not v.chunks.has(buffered) and not v.pending.has(buffered)
 	v.free()
 	return ok
+
+func _chunk_seam() -> bool:
+	var view := View.new()
+	var world := World.new(123)
+	view.world = world
+	view.layer_y = 62
+	view.center_chunk = Vector2i.ZERO
+	view.render_radius = 1
+	var edited := Vector3i(15,60,8)
+	var neighbor := edited + Vector3i.RIGHT
+	var left := world.chunk_of(edited)
+	var right := world.chunk_of(neighbor)
+	world.set_block(edited,World.Block.STONE)
+	world.set_block(neighbor,World.Block.STONE)
+	for key in [left,right]:
+		view.build_chunk(key,Mesher.upload(Mesher.generate(world,key,{},view.layer_y)))
+	var original_left: MeshInstance3D = view.chunks[left]
+	var original_right: MeshInstance3D = view.chunks[right]
+	var ok := _seam_geometry(original_left,original_right,true)
+	ok = view.edit_block(edited,World.Block.AIR) and ok
+	view._reconcile_chunk_queue(right,1)
+	ok = ok and view.center_chunk == right and view.pending.count(left) == 1 and view.pending.count(right) == 1
+	# Service the production queue until both published chunks are replaced.
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline and (view.chunks[left] == original_left or view.chunks[right] == original_right):
+		view._update_chunk_worker()
+		if view.worker.is_alive():
+			OS.delay_msec(1)
+	ok = ok and view.chunks[left] != original_left and view.chunks[right] != original_right
+	ok = ok and world.block_at(edited) == World.Block.AIR and world.block_at(neighbor) == World.Block.STONE
+	ok = ok and _seam_geometry(view.chunks[left],view.chunks[right],false)
+	view._exit_tree()
+	view.free()
+	return ok
+
+func _seam_geometry(left: MeshInstance3D,right: MeshInstance3D, before: bool) -> bool:
+	var left_top := Rect2(15,8,1,1)
+	var right_side := Rect2(60,8,1,1)
+	for source in [0,1]:
+		var left_faces := _terrain_faces(left,source == 1)
+		var right_faces := _terrain_faces(right,source == 1)
+		if left_faces.is_empty() or right_faces.is_empty(): return false
+		if _face_present(left_faces,1,61.0,left_top) != before: return false
+		if _face_present(right_faces,0,0.0,right_side) == before: return false
+	return true
+
+func _terrain_faces(chunk: MeshInstance3D,collision: bool) -> PackedVector3Array:
+	if not collision:
+		return chunk.mesh.get_faces()
+	var shapes := chunk.find_children("*","CollisionShape3D",true,false)
+	if shapes.size() != 1: return PackedVector3Array()
+	var shape := (shapes[0] as CollisionShape3D).shape as ConcavePolygonShape3D
+	return shape.get_faces() if shape != null else PackedVector3Array()
+
+func _face_present(faces: PackedVector3Array,axis: int,coordinate: float,region: Rect2) -> bool:
+	for i in range(0,faces.size(),3):
+		var a := faces[i]
+		var b := faces[i+1]
+		var c := faces[i+2]
+		if a[axis] != coordinate or b[axis] != coordinate or c[axis] != coordinate:
+			continue
+		var center := (a + b + c) / 3.0
+		if region.has_point(Vector2(center[1-axis],center.z)):
+			return true
+	return false

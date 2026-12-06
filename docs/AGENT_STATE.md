@@ -1,5 +1,15 @@
 # VOXHAVEN agent checkpoint
 
+## 2026-12-06 — P0 chunk-boundary regression
+
+- **Current phase:** P0 terrain reliability.
+- **Completed:** A real queued boundary edit followed by a camera chunk transition rebuilds both affected chunks. The regression checks the removed block's top and exposed neighbor face in the published render mesh and concave collision shape.
+- **Modified files:** `world/world_view.gd`, `tests/environment_test.gd`, roadmap and checkpoint.
+- **Verified:** Godot 4.5.1 headless import and terrain group PASS 13/13. Full CI, APK and Android device validation NOT RUN.
+- **Pending:** Economy ledger and shift regressions, broader P0 checks and physical acceptance.
+- **Blockers:** Physical acceptance is still open. The quest and combat gates remain active.
+- **Next task:** Run economy validation for ledger claims, in-transit stock, and saved work-shift preferences.
+
 ## 2026-12-06 — Quest and night progression handoff
 
 - **Current phase:** Q1 specification on `game/colony-foundation`, audited at `7f58c6c`.
