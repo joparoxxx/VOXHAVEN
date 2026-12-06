@@ -99,6 +99,7 @@ func _update_equipment(state: State) -> void:
 		elif defender_key.x >= 0:
 			for player in animation_players:
 				if player.has_animation_library("Defender"):
+					player.stop(true)
 					player.remove_animation_library("Defender")
 		defender_key = next_key
 	var cargo := state.activity == "Carrying resources" and active_model_id.ends_with("_crate")

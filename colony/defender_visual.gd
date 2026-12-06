@@ -173,6 +173,7 @@ static func weapon_finish(parent: Node3D, name: String) -> void:
 
 static func _install_poses(model: Node3D, player: AnimationPlayer, arms: Array[Vector3]) -> void:
 	if player.has_animation_library("Defender"):
+		player.stop(true)
 		player.remove_animation_library("Defender")
 	var root_node := player.get_node(player.root_node)
 	var lib := AnimationLibrary.new()
