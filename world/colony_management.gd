@@ -11,14 +11,16 @@ const SECTIONS := [
 	["Zones","map"], ["Needs & health","health"], ["Farming & animals","farm"],
 	["Production","crafting"], ["Equipment","equipment"], ["Schedule","clock"],
 	["Research","research"], ["Exploration & trade","map"], ["Events & alerts","warning"],
-	["Game & settings","settings"], ["Help","help"]
+	["Game & settings","settings"], ["Help","help"], ["Quest Journal","checklist"]
 ]
 # Row format: title, description, existing Frontier icon, command (empty = planned).
 const PAGES := {
 	"Overview": [
 		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
 		["Center settlement","Return the camera to the colony.","house","center"],
-		["Claim mission reward","Check Live data for mission progress and rewards.","checklist","quest_claim"]],
+		["Quest Journal","Check main and daily mission progress.","checklist","quest_journal"]],
+	"Quest Journal": [
+		["Claim mission reward","Collect the next completed mission reward in the main stockpile.","checklist","quest_claim"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],
@@ -142,7 +144,7 @@ const PAGES := {
 }
 # Stable section indexes from SECTIONS; every section belongs to one group.
 const GROUPS := [
-	["Home",[0,2,14]],
+	["Home",[0,2,14,17]],
 	["People",[1,7,11]],
 	["Build",[5,6,8]],
 	["Economy",[3,4,9,10,12,13]],
@@ -246,7 +248,7 @@ func show_section(index: int) -> void:
 		descriptions.append(tr(row[0])+(" ("+tr("Planned")+")" if str(row[3]).is_empty() else "")+"\n"+tr(row[1]))
 	guide.text = "\n\n".join(descriptions)
 	_render_actions()
-	tabs.current_tab = 1 if active_rows.is_empty() else 0
+	tabs.current_tab = 1 if active_rows.is_empty() or section_name() == "Quest Journal" else 0
 	action_scroll.set_deferred("scroll_vertical",0)
 	scroll.set_deferred("scroll_vertical",0)
 	summary.text = tr("Select Live data to inspect current colony status.")
@@ -318,5 +320,5 @@ func set_live_summary(value: String) -> void:
 	if summary != null and summary.text != value: summary.text = value
 
 func _request(command: String) -> void:
-	hide()
+	if command != "quest_claim": hide()
 	command_requested.emit(command)

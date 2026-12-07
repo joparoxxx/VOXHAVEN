@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Quest Journal in Colony navigation
+- Added a Quest Journal entry using the existing mobile side panel and Colony management tabs. Open directly on the main and daily progress view. Claims return to the journal with feedback and keep the dialog open. Overview continues to show the compact progress summary.
+- Godot 4.5.1 UI layout regression checks real reward dispatch, stockpile credit, and persistent dialog visibility. Full Godot validation runs on push. Standalone tracker and physical Android verification remain pending.
+
+
 ## 2026-12-06 — Defender and Medic animation transition fix
 - Reproduced shoulder offsets collapsing into the hips after blending the custom defender pose with imported clips. Defender idle and walking now reuse the CL1 track layout and change only arm rotations. Returning to a civilian role clears the Defender animation library.
 - Godot 4.5.1 equipment and CL1 suites cover both rigs, all three defender roles, multiple blend frames, socket height, and Medic idle/walk after switching roles. Full Godot validation runs on push. Physical Android and APK NOT RUN.

@@ -6,6 +6,7 @@ const WorldView = preload("res://world/world_view.gd")
 const Management = preload("res://world/colony_management.gd")
 const Profile = preload("res://world/colonist_profile.gd")
 const Chat = preload("res://world/haven_chat_panel.gd")
+const Resources = preload("res://colony/resource_types.gd")
 const Colony = preload("res://colony/colony_simulation.gd")
 const Frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 var failures := 0
@@ -148,6 +149,28 @@ func _run() -> void:
 		shown.sort()
 		check(shown == expected,"all active actions visible in one scroll list")
 		check(menu.cards.get_parent() == menu.action_scroll,"no pagination")
+	var journal := Management.SECTIONS.size()-1
+	menu.show_section(journal)
+	menu.popup_centered(Vector2i(700,440))
+	await process_frame
+	check(menu.section_name() == "Quest Journal" and menu.tabs.current_tab == 1,"quest journal opens directly on mission progress")
+	var journal_view := WorldView.new()
+	journal_view.colony = colony
+	journal_view.colony_management = menu
+	colony.quests.record("chop",Resources.WOOD,3)
+	journal_view._refresh_management()
+	check(menu.summary.text.contains("First Timber — Reward ready"),"quest progress reaches the journal")
+	menu.command_requested.connect(journal_view._management_command)
+	var journal_commands: Array[String] = []
+	menu.command_requested.connect(func(command: String): journal_commands.append(command))
+	var claims := menu.cards.find_children("Action","Button",true,false)
+	check(claims.size() == 1,"quest journal has one claim action")
+	if claims.size() == 1:
+		(claims[0] as Button).pressed.emit()
+		check(menu.visible and journal_commands == ["quest_claim"],"claim keeps the quest journal open for feedback")
+		check(menu.summary.text.contains("First Timber reward claimed") and colony.logistics.inventory.get(Resources.PLANKS,0) == 2,"journal claim credits the reward and shows feedback")
+	menu.hide()
+	journal_view.free()
 	check(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand","expand aspect")
 	menu.show_section(9)
 	menu.popup_centered(Vector2i(700,440))

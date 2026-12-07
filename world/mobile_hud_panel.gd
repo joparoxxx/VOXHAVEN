@@ -22,7 +22,8 @@ const PAGES := {
 	"Colony": [
 		["People", "colonist", "people"], ["Needs", "health", "needs"],
 		["Work orders", "checklist", "orders"], ["Haven", "haven", "haven"],
-		["Overview", "house", "overview"], ["Schedule", "clock", "schedule"],
+		["Overview", "house", "overview"], ["Quest Journal", "checklist", "quest_journal"],
+		["Schedule", "clock", "schedule"],
 		["Events & alerts", "warning", "alerts"], ["Farming & animals", "farm", "farm_animals"],
 	],
 	"Stock": [

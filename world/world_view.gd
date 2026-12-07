@@ -913,6 +913,7 @@ func _on_hud_command(command: String) -> void:
 		"catalog": _open_management_section("Construction")
 		"orders": _open_management_section("Work orders")
 		"overview": _open_management_section("Overview")
+		"quest_journal": _management_command("quest_journal")
 		"people": _open_colonist_profile()
 		"needs": _open_management_section("Needs & health")
 		"farm_animals": _open_management_section("Farming & animals")
@@ -1221,6 +1222,9 @@ func _management_command(command: String) -> void:
 	_reset_touch_gesture()
 	match command:
 		"haven_chat": _open_haven_chat()
+		"quest_journal":
+			quest_feedback = ""
+			_open_management_section("Quest Journal")
 		"quest_claim":
 			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
 			colony_management.tabs.current_tab = 1
@@ -1365,7 +1369,9 @@ func _refresh_management() -> void:
 		"Overview":
 			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
 			result += "\n\n"+colony.quests.summary()
-			if not quest_feedback.is_empty(): result += "\n"+quest_feedback
+		"Quest Journal":
+			result = colony.quests.summary()
+			if not quest_feedback.is_empty(): result += "\n\n"+quest_feedback
 		"Colonists":
 			var lines := PackedStringArray()
 			for worker in colony.colonists:
