@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — First Haul transport milestone
+- Woodcut drops track freshly harvested units through stacking, split pickups, interrupted hauling, terrain clearance and ground-stack saves. A committed main or satellite deposit advances First Haul. The Journal pays 1 Plank and 5 Colony XP for 3 fresh Wood once.
+- Legacy drops have unknown origin and start uncredited. The existing in-flight save recovery deposits cargo without simulating delivery. Previously earned progress and receipts persist.
+- Modified mining, woodcutting, logistics, simulation and quest progress. Godot 4.5.1 woodcut/stockpile, hauling queue, resource logistics, wood delivery, colony simulation and UI layout passed locally. Full CI passed on aa45eb4. Android untested.
+- Next eligible objective is permanent player-designated block placement. Check the Builder commit and temporary scaffold ownership before advancing progress.
+
 ## 2026-12-07 — First Survey exploration quest
 - Completed the first exploration objective using the existing expedition return and validated survey history. The Journal and tracker show its progress. Stockpile filters and capacity govern reward claims.
 - Modified quest progress, expedition completion, simulation restore, Journal copy and the settlement progression regression. Godot 4.5.1 settlement progression, colony simulation and UI layout passed locally. Previous full CI passed on 929972c. Physical Android untested.

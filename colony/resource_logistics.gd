@@ -31,6 +31,7 @@ const PICKUP_OFFSETS := [
 ]
 
 signal delivered(block: int, count: int)
+signal gathered_delivered(item: int, count: int)
 
 var terrain: World
 var mining: MiningJobs
@@ -89,12 +90,12 @@ func set_depot(p: Vector3i) -> bool:
 
 # Generic item drop API for mining and woodcutting; never silently overwrite
 # another resource type at the same position.
-func add_drop(p: Vector3i, item_id: int, amount: int) -> bool:
+func add_drop(p: Vector3i, item_id: int, amount: int, gathered: int = 0) -> bool:
  if mining == null or terrain == null or not Resources.is_valid(item_id) or amount <= 0:
   return false
  if p.y < 0 or p.y >= World.HEIGHT:
   return false
- return mining.add_drop(p,item_id,amount)
+ return mining.add_drop(p,item_id,amount,gathered)
 
 func stored_units() -> int:
  var result := 0
@@ -453,7 +454,7 @@ func release(worker: int, position: Vector3i) -> void:
   assignments.erase(worker)
  if carried.has(worker):
   var item: Dictionary = carried[worker]
-  if mining != null and mining.add_drop(position,int(item["block"]),int(item["count"])):
+  if mining != null and mining.add_drop(position,int(item["block"]),int(item["count"]),int(item.get("gathered",0))):
    carried.erase(worker)
  if not carried.has(worker): delivery_claims.erase(worker)
 
@@ -489,15 +490,17 @@ func apply_build_drop_clearance(moves: Dictionary) -> void:
   var entry: Dictionary = mining.drops[source]
   var existing: Dictionary = mining.drops.get(target,{"block":entry["block"],"count":0})
   existing["count"] = int(existing["count"])+int(entry["count"])
+  if entry.has("gathered"):
+   existing["gathered"] = int(existing.get("gathered",0))+int(entry["gathered"])
   mining.drops[target] = existing
   mining.drops.erase(source)
   # An outstanding pickup of the old cell will revalidate and release on
   # arrival. Never move its claim to another stack or duplicate resources.
 
-func _add_drop(p: Vector3i, block: int, amount: int) -> void:
+func _add_drop(p: Vector3i, block: int, amount: int, gathered: int = 0) -> void:
  if mining == null or amount <= 0:
   return
- if not mining.add_drop(p,block,amount):
+ if not mining.add_drop(p,block,amount,gathered):
   # Preserve legacy saved resources if a malformed save overfills the drop registry.
   inventory[block] = int(inventory.get(block,0)) + amount
 
@@ -850,6 +853,8 @@ func progress(c: Colonist) -> bool:
    delivery_claims.erase(c.id)
    c.activity = "Delivered resources"
    c.award_work("Hauling",mini(10,maxi(2,count)))
+   if int(item.get("gathered",0)) > 0:
+    gathered_delivered.emit(block,int(item["gathered"]))
    delivered.emit(block, count)
    return true
   if site == 0:
@@ -881,6 +886,10 @@ func progress(c: Colonist) -> bool:
   release(c.id,c.position)
   return false
  carried[c.id] = {"block":int(entry["block"]),"count":amount}
+ var gathered := mini(amount,int(entry.get("gathered",0)))
+ if gathered > 0:
+  carried[c.id]["gathered"] = gathered
+  entry["gathered"] = int(entry["gathered"])-gathered
  delivery_claims[c.id] = carried[c.id].duplicate()
  delivery_claims[c.id]["site"] = int(claim.get("site",0))
  if amount == int(entry["count"]):
@@ -901,7 +910,9 @@ func snapshot() -> Dictionary:
  if mining != null:
   for p in mining.drops:
    var entry: Dictionary = mining.drops[p]
-   remaining.append([p.x, p.y, p.z, int(entry["block"]), int(entry["count"])])
+   var row := [p.x,p.y,p.z,int(entry["block"]),int(entry["count"])]
+   if int(entry.get("gathered",0)) > 0: row.append(int(entry["gathered"]))
+   remaining.append(row)
  # Recover in-flight cargo exactly once at its promised destination.
  # Source reservations are transient; unpicked exports stay in the buffer.
  var sites: Array = []
@@ -975,11 +986,11 @@ func restore(data: Dictionary) -> void:
   for entry in rows:
    if mining.drops.size() >= MAX_DROPS:
     break
-   if not entry is Array or entry.size() != 5:
+   if not entry is Array or entry.size() not in [5,6]:
     continue
    var valid := true
-   for value in entry:
-    if not _integer(value):
+   for index in 5:
+    if not _integer(entry[index]):
      valid = false
    if not valid:
     continue
@@ -988,7 +999,10 @@ func restore(data: Dictionary) -> void:
    var count := int(entry[4])
    if p.y < 0 or p.y >= World.HEIGHT or not Resources.is_valid(block) or count <= 0:
     continue
-   _add_drop(p, block, count)
+   var gathered := 0
+   if entry.size() == 6 and _integer(entry[5]) and entry[5] >= 0 and entry[5] <= count:
+    gathered = int(entry[5])
+   _add_drop(p,block,count,gathered)
 
 # Optional version-1 extension. Invalid satellite geometry recovers its
 # valid item rows into the main ledger rather than deleting stock.

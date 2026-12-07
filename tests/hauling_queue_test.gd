@@ -155,26 +155,35 @@ func _satellite_storage() -> bool:
 	var id: int = stock.add_satellite(site)
 	if id <= 0 or stock.add_satellite(site) != 0 or stock.set_depot(site): return false
 	if not colony.mining.is_protected(site-Vector3i.UP) or colony.builder.designate(site,World.Block.DIRT): return false
-	if not stock.configure_satellite(id,World.Block.STONE,1,false): return false
+	if not stock.configure_satellite(id,Resources.WOOD,1,false): return false
 	var source := Vector3i(8,49,0)
-	colony.mining.drops[source] = {"block":World.Block.STONE,"count":20}
+	# Two fresh units share a stack with eighteen previously stored or refunded units.
+	if not stock.add_drop(source,Resources.WOOD,18) or not stock.add_drop(source,Resources.WOOD,2,2): return false
+	stock.restore(JSON.parse_string(JSON.stringify(stock.snapshot())))
 	worker.position = Vector3i(8,50,0)
 	if not stock.reserve(worker) or int(stock.delivery_claims[1]["site"]) != id or stock.incoming_units(id) != 16 or stock.incoming_units() != 0: return false
 	if stock.remove_satellite(id): return false
 	# Filter changes preserve the incoming promise. A snapshot during cargo
 	# transit restores it at the same destination without duplicating drops.
 	if not stock.configure_satellite(id,World.Block.GOLD,1,false) or not stock.progress(worker): return false
+	# A released pickup carries its source count back to the ground.
+	stock.release(1,source)
+	if not stock.configure_satellite(id,Resources.WOOD,1,false): return false
+	if not stock.reserve(worker) or not stock.progress(worker): return false
+	if not colony.quests.tracker_text().contains("First Haul · 0/3"): return false
 	var snapshot: Dictionary = stock.snapshot()
 	var restored := Colony.new()
 	restored.initialize(Vector3i(0,50,0))
 	restored.terrain = world
 	restored.logistics.terrain = world
 	restored.logistics.restore(snapshot)
-	if restored.logistics.satellite_stored(id) != 16 or restored.logistics.supply_units(World.Block.STONE) != 20 or restored.logistics.available_units(World.Block.STONE) != 0: return false
+	if restored.logistics.satellite_stored(id) != 16 or restored.logistics.supply_units(Resources.WOOD) != 20 or restored.logistics.available_units(Resources.WOOD) != 0: return false
 	for tick in range(40):
 		colony.advance(Colony.STEP)
 		if not stock.has_job(1): break
-	if stock.satellite_stored(id) != 16 or stock.stored_units() != 0 or stock.supply_units(World.Block.STONE) != 20: return false
+	if stock.satellite_stored(id) != 16 or stock.stored_units() != 0 or stock.supply_units(Resources.WOOD) != 20: return false
+	if not colony.quests.tracker_text().contains("First Haul · 2/3"): return false
+	colony.restore_production(JSON.parse_string(JSON.stringify(colony.production_snapshot())))
 	# Export from this buffer using a real second transport. Reserve source
 	# first, then consume it only when the worker reaches the satellite.
 	if not stock.configure_satellite(id,World.Block.GOLD,1,true): return false
@@ -186,8 +195,9 @@ func _satellite_storage() -> bool:
 	for tick in range(100):
 		colony.advance(Colony.STEP)
 		if not stock.has_job(1): break
-	var ok: bool = stock.available_units(World.Block.STONE) == 16 and stock.satellite_stored(id) == 0 and stock.supply_units(World.Block.STONE) == 20
+	var ok: bool = stock.available_units(Resources.WOOD) == 16 and stock.satellite_stored(id) == 0 and stock.supply_units(Resources.WOOD) == 20
 	ok = ok and stock.remove_satellite(id) and not colony.mining.is_protected(site-Vector3i.UP)
+	ok = ok and colony.quests.tracker_text().contains("First Haul · 2/3")
 	# Legacy saves retain the main ledger and have no satellite state.
 	stock.restore({"depot":[0,50,0],"inventory":[[World.Block.STONE,9]]})
 	ok = ok and stock.satellites.is_empty() and stock.available_units(World.Block.STONE) == 9

@@ -1,5 +1,7 @@
 # Voxhaven
 
+For **First Haul**, designate a tree for chopping and let a colonist deliver 3 freshly chopped Wood to the main or a satellite stockpile. Claim 1 Plank and 5 Colony XP in the Quest Journal.
+
 For **First Survey**, choose a healthy idle colonist near the depot and use **Exploration & trade → Start nearby survey**. After the colonist returns, open **Quest Journal → Claim mission reward** for 2 Wood and 10 Colony XP. A completed survey from an older save also qualifies.
 
 Assign Shield Guard, Sword Guard or Lookout Archer in **Colonist Profile → Work**. Defender loadouts have six material tiers and ten enhancement ranks. Upgrades consume unreserved main-stockpile materials and stay with the colonist when changing jobs. Shield Guard upgrades apply to both sword and shield. Assign Medic in the same menu to treat reachable injured colonists using the medic’s stamina.

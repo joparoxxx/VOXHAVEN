@@ -126,7 +126,7 @@ func complete(c: Colonist) -> bool:
 		release(c.id)
 		return false
 	# Do not remove the tree if the resource registry has no room for the drop.
-	if not logistics.add_drop(p, Resources.WOOD, WOOD_YIELD):
+	if not logistics.add_drop(p, Resources.WOOD, WOOD_YIELD, WOOD_YIELD):
 		release(c.id)
 		return false
 	harvested[p] = true

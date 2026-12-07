@@ -6,13 +6,15 @@ const MAIN := "first_timber"
 const DAILY := "daily_stone" # Stable save slot for either daily template.
 const TIMBER_DAILY := "daily_timber"
 const FIRST_SURVEY := "first_survey"
+const FIRST_HAUL := "first_haul"
 const DEFINITIONS := {
 	MAIN: {"category":"Main","title":"First Timber","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":3,"reward_item":Resources.PLANKS,"reward_count":2,"xp":20},
 	DAILY: {"category":"Daily","title":"Stone Supply","objective":"Mine Stone blocks","event":"mine","item":World.Block.STONE,"target":3,"reward_item":Resources.WOOD,"reward_count":2,"xp":5},
 	TIMBER_DAILY: {"category":"Daily","title":"Timber Supply","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":6,"reward_item":Resources.PLANKS,"reward_count":2,"xp":5},
 	FIRST_SURVEY: {"category":"Exploration","title":"First Survey","objective":"Return home from a nearby survey","event":"survey_return","target":1,"reward_item":Resources.WOOD,"reward_count":2,"xp":10},
+	FIRST_HAUL: {"category":"Milestone","title":"First Haul","objective":"Deliver freshly chopped Wood to a stockpile","event":"transport","item":Resources.WOOD,"target":3,"reward_item":Resources.PLANKS,"reward_count":1,"xp":5},
 }
-const IDS := [MAIN,DAILY,FIRST_SURVEY]
+const IDS := [MAIN,DAILY,FIRST_SURVEY,FIRST_HAUL]
 signal changed
 const RANKS := [
 	{"name":"Survivor","xp":0,"population":0,"beds":0,"depots":0,"planks":0},
@@ -143,6 +145,7 @@ func restore(saved: Variant, day: int, has_completed_survey: bool = false) -> vo
 	var rows = saved.get("rows",{})
 	if not rows is Dictionary: return
 	_restore_row(MAIN,rows.get(MAIN))
+	_restore_row(FIRST_HAUL,rows.get(FIRST_HAUL))
 	var survey_row = rows.get(FIRST_SURVEY)
 	if has_completed_survey and survey_row is Dictionary:
 		_rows[FIRST_SURVEY]["claimed"] = survey_row.get("claimed",false) == true

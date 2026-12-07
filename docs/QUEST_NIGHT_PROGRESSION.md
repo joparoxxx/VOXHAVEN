@@ -22,7 +22,7 @@ Use `LOCKED → AVAILABLE → ACTIVE → COMPLETED → REWARDED`, with terminal 
 | Objective | Commit source or dependency |
 | --- | --- |
 | Gather, mine specific ore, chop | Use validated resource harvest, `mining.mined` or `woodcut.chopped`. Match item or block ID. Count the designated action once. |
-| Transport | Use `logistics.delivered` after checking destination and credited stock. Add a typed commit payload if the existing signal cannot distinguish delivery from transfer or refunds. |
+| Transport | First Haul counts 3 freshly chopped Wood across main and satellite deposits. The gathered_delivered signal reports eligible units after the stock ledger is credited. Stored goods, stock transfers, refunds and automatic recovery of in-flight cargo on load do not count. |
 | Place blocks | Use `builder.built` plus structured provenance for any direct placement that should qualify. Filter temporary scaffolds and validate the committed cell. |
 | Construct buildings | Require verified structure identity and completion. Individual placements cannot complete this objective on their own. |
 | Craft equipment | Audit equipment acquisition separately from `batch_committed` for workshop outputs. Activate equipment objectives only when equipment crafting emits its own commit. |

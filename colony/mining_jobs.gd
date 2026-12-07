@@ -27,7 +27,7 @@ var assignments: Dictionary = {} # worker id -> Vector3i
 var work_positions: Dictionary = {} # worker id -> safe work stand
 var build_stands: Dictionary = {} # live construction reservations
 var chop_stands: Dictionary = {} # live woodcut reservations
-var drops: Dictionary = {} # Vector3i -> {block, count}; awaiting hauling
+var drops: Dictionary = {} # Cell -> block, count and optional freshly gathered unit count.
 var scan_cursor := 0
 # Updated by the simulation before each fixed step. Prefer stable work floors.
 var clearance_targets: Dictionary = {}
@@ -52,7 +52,7 @@ func drop_cell(p: Vector3i, item_id: int) -> Variant:
    return cell
  return null
 
-func add_drop(p: Vector3i, item_id: int, amount: int) -> bool:
+func add_drop(p: Vector3i, item_id: int, amount: int, gathered: int = 0) -> bool:
  if amount <= 0:
   return false
  var found = drop_cell(p,item_id)
@@ -60,6 +60,8 @@ func add_drop(p: Vector3i, item_id: int, amount: int) -> bool:
   return false
  var cell: Vector3i = found
  var entry: Dictionary = drops.get(cell,{"block":item_id,"count":0})
+ if gathered > 0:
+  entry["gathered"] = int(entry.get("gathered",0))+mini(gathered,amount)
  entry["count"] = int(entry["count"]) + amount
  drops[cell] = entry
  return true

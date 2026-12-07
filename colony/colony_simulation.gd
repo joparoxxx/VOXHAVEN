@@ -154,6 +154,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 	water.collection_rate = 1.0
 	if not mining.furniture_removed.is_connected(_record_furniture_salvage):
 		mining.furniture_removed.connect(_record_furniture_salvage)
+	if not logistics.gathered_delivered.is_connected(_record_gathered_delivery):
+		logistics.gathered_delivered.connect(_record_gathered_delivery)
 	if not woodcut.chopped.is_connected(_record_wood_harvest):
 		woodcut.chopped.connect(_record_wood_harvest)
 	if not builder.material_spent.is_connected(_record_consumption):
@@ -387,6 +389,9 @@ func _record_consumption(item: int,amount: int) -> void:
 
 func _record_furniture_salvage(_p: Vector3i) -> void:
 	_record_production(Resources.WOOD,2)
+
+func _record_gathered_delivery(item: int,amount: int) -> void:
+	quests.record("transport",item,amount)
 
 func _record_wood_harvest(_p: Vector3i,amount: int) -> void:
 	quests.record("chop",Resources.WOOD,amount)

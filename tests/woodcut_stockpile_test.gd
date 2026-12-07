@@ -50,6 +50,7 @@ func _initialize() -> void:
 			break
 	ok = ok and signals.size() == 1
 	ok = ok and colony.quests.summary().contains("First Timber — Reward ready: 2 Planks")
+	ok = ok and colony.quests.tracker_text().contains("First Haul · 0/3")
 	ok = ok and signals[0][0] == tree and signals[0][1] == 3
 	ok = ok and colony.woodcut.harvested.has(tree)
 	ok = ok and not colony.woodcut.tree_exists(tree)
@@ -65,6 +66,12 @@ func _initialize() -> void:
 	ok = ok and colony.logistics.unhauled_units() == 0
 	ok = ok and colony.logistics.carried.is_empty()
 	ok = ok and colony.logistics.depot == starting_cell
+	ok = ok and colony.quests.tracker_text().contains("First Haul · Reward ready")
+	ok = ok and colony.quests.claim_next(colony.logistics,1).begins_with("First Timber reward claimed")
+	ok = ok and colony.quests.claim_next(colony.logistics,1).begins_with("First Haul reward claimed")
+	colony.restore_production(JSON.parse_string(JSON.stringify(colony.production_snapshot())))
+	ok = ok and colony.quests.colony_xp == 25 and colony.logistics.inventory.get(Resources.PLANKS) == 3
+	ok = ok and colony.quests.claim_next(colony.logistics,1) == "No mission reward to claim."
 	# Relocate the physical destination while preserving the recorded inventory.
 	var new_depot := starting_cell
 	for direction in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
