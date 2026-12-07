@@ -1,6 +1,6 @@
 # Quest and night progression implementation specification
 
-**Status — Q1 starter slice implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Q1 adds two observational quests and stockpile rewards. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
+**Status — Q3 starter ranks implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Q1 adds two observational quests and stockpile rewards. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
 
 | Phase | Implementation and exit condition |
 | --- | --- |
@@ -34,6 +34,9 @@ Use `LOCKED → AVAILABLE → ACTIVE → COMPLETED → REWARDED`, with terminal 
 Subscribe once to commit points around `colony_simulation.gd` and index active objectives by event and subject. Use `daily_economy.gd` as a reference for event wiring, and keep the existing Haven Wood target in `ai/objective_manager.gd` compatible. Maintain bounded active missions and a bounded archive. Test valid and invalid sources, duplicate signals, reservation/arrival versus commit, cancelled jobs and reload. Select daily candidates only when progression, resource source, equipment, job eligibility and reachable capability are established with existing bounded checks. Skip or defer an offer when feasibility cannot be established.
 
 ## Colony rank, cycle and encounters
+
+The playable starter ranks are Survivor, Camp and Settlement. Quest claims grant XP alongside stockpile rewards. Camp requires 20 XP, First Timber claimed, two living colonists and an accessible bed. Settlement requires 35 XP, three living colonists, accessible housing, a satellite stockpile and four unreserved Planks. Promotion checks these requirements without spending stock. Later ranks and research gates remain planned.
+
 
 - Define the 12 ranks from Survivor through Empire as data rows with XP, population, completed mains, infrastructure, available stock and technology predicates. Count completed structures and applicable research from the simulation. Keep progression independent of night. Gate unlocks on actual assets and gameplay handlers. Keep late ranks pending where recruitment, infrastructure or technology is unavailable. Preserve supported Wood/Stone/Copper/Iron/Diamond/final-tier equipment and optional Gold where supported.
 - `world_clock.gd` currently uses 2,400 ticks per day, 0.25 seconds per tick and an 08:00 day-one start. The proposed Morning/Daytime/Sunset/Night duration is 240/1,920/240/1,200 ticks, totaling 3,600 at default speed. Use configurable durations in a versioned calendar and preserve day and intra-day position when migrating older saves. Audit climate, shifts, event deadlines and UI before changing the calendar. Persist the simulation tick and phase cursor, process every crossed boundary exactly once, and avoid wall-clock catch-up. Derive one night number at sunset and use it through sunrise.

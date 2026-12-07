@@ -1,5 +1,11 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Q3 starter colony ranks
+- Quest reward claims award 20 Colony XP for First Timber and 5 for Stone Supply. Colony Overview and Quest Journal show rank and XP. Journal promotion validates living population, accessible furnished housing, stockpile infrastructure and unreserved materials as applicable.
+- Survivor, Camp and Settlement are available. Rank and XP use the existing quest save record. Legacy quest saves credit only receipts still present. No content gates were added to existing features.
+- Godot 4.5.1 simulation, UI layout and controls PASS. Full validation runs on push. Q3 later ranks, research prerequisites and more varied eligible dailies remain open. Physical Android and APK NOT RUN.
+
+
 ## 2026-12-07 — Large rectangular selections and side placement
 - Large rectangular Fill/Floor and Excavate/Level/Layer confirmations stage up to eight columns per HUD interval as existing job capacity opens. Work orders shows the remaining count and can cancel unstaged batches. Staged work is session-only and advanced shapes retain their existing bounds.
 - Build labels the single-block route as face placement. Controls, UI layout and selection concurrency regressions cover the 81-column queue, real excavation dispatch and side-face coordinates. Godot 4.5.1 local PASS. Full validation runs on push. Android and APK NOT RUN.

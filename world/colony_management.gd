@@ -21,7 +21,8 @@ const PAGES := {
 		["Quest Journal","Check main and daily mission progress.","checklist","quest_journal"]],
 	"Quest Journal": [
 		["Claim mission reward","Collect the next completed mission reward in the main stockpile.","checklist","quest_claim"],
-		["Toggle quest tracker","Show or hide mission progress below the clock.","checklist","quest_tracker"]],
+		["Toggle quest tracker","Show or hide mission progress below the clock.","checklist","quest_tracker"],
+		["Promote colony","Check the next rank requirements and promote when eligible.","research","colony_promote"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],
@@ -322,5 +323,5 @@ func set_live_summary(value: String) -> void:
 	if summary != null and summary.text != value: summary.text = value
 
 func _request(command: String) -> void:
-	if command not in ["quest_claim","quest_tracker"]: hide()
+	if command not in ["quest_claim","quest_tracker","colony_promote"]: hide()
 	command_requested.emit(command)

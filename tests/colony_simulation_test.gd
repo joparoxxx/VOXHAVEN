@@ -123,6 +123,11 @@ func _initialize() -> void:
 		printerr("FAIL: quest job events, daily rollover or reward save")
 		quit(1)
 		return
+	if not _rank_test():
+		printerr("FAIL: colony ranks, XP or migration")
+		quit(1)
+		return
+	print("Colony ranks, XP and migration: PASS")
 	print("Quest job events, daily rollover and reward save: PASS")
 
 	print("Colony simulation, needs, wildlife, crafting, construction, copper processing and equipment work wear passed")
@@ -946,3 +951,34 @@ func _quests_test() -> bool:
 	restored.quests.record("mine",World.Block.STONE,1)
 	restored.quests.advance_day(4)
 	return restored.quests.summary().contains("Daily (Day 4) · Stone Supply — Mine Stone blocks (0/3)")
+
+func _rank_test() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i.ZERO)
+	var quests := colony.quests
+	var stock = colony.logistics
+	if quests.colony_level != 1 or quests.colony_xp != 0: return false
+	quests.record("chop",Resources.WOOD,3)
+	quests.claim_next(stock,1)
+	quests.claim_next(stock,1)
+	if quests.colony_xp != 20 or not colony.promote_colony().contains("accessible bed"): return false
+	if not quests.promote(1,1,0,0).contains("living colonists"): return false
+	if quests.promote(2,1,0,0) != "Promoted to Camp.": return false
+	for day in range(1,4):
+		quests.advance_day(day)
+		quests.record("mine",World.Block.STONE,3)
+		quests.claim_next(stock,day)
+	if quests.colony_xp != 35: return false
+	if not quests.promote(3,1,0,3).contains("satellite stockpile"): return false
+	if not quests.promote(3,1,1,3).contains("unreserved Planks"): return false
+	if quests.promote(3,1,1,4) != "Promoted to Settlement.": return false
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(colony.production_snapshot()))
+	var copy := Colony.new()
+	copy.initialize(Vector3i.ZERO)
+	copy.clock.restore(Clock.TICKS_PER_DAY*2)
+	copy.restore_production(saved)
+	if copy.quests.colony_level != 3 or copy.quests.colony_xp != 35: return false
+	saved["quests"].erase("colony_level")
+	saved["quests"].erase("colony_xp")
+	copy.restore_production(saved)
+	return copy.quests.colony_level == 1 and copy.quests.colony_xp == 25

@@ -28,6 +28,7 @@ const Progression = preload("res://colony/settlement_progression.gd")
 var settlement_progress := Progression.new()
 const Haven = preload("res://ai/objective_manager.gd")
 var haven := Haven.new()
+const ColonyHousing = preload("res://colony/housing.gd")
 const QuestProgress = preload("res://colony/quest_progress.gd")
 var quests := QuestProgress.new()
 var events := Events.new()
@@ -327,6 +328,10 @@ func _try_rest(c: Colonist) -> bool:
 	return true
 
 # Stable worker IDs and optional v1 data; paths/claims are rebuilt on load.
+func promote_colony() -> String:
+	var housing := ColonyHousing.assess(terrain,logistics.depot)
+	return quests.promote(living_workers(),int(housing["accessible"]),logistics.satellites.size(),logistics.available_units(Resources.PLANKS))
+
 func living_workers() -> int:
 	var total := 0
 	for c in colonists:

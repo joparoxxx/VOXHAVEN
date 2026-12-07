@@ -1310,6 +1310,10 @@ func _management_command(command: String) -> void:
 		"cancel_pending_area":
 			pending_area.clear()
 			status.text = "Remaining area batches cancelled. Existing orders are still queued."
+		"colony_promote":
+			quest_feedback = colony.promote_colony()
+			colony_management.tabs.current_tab = 1
+			_refresh_management()
 		"quest_claim":
 			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
 			colony_management.tabs.current_tab = 1
@@ -1462,9 +1466,9 @@ func _refresh_management() -> void:
 	match colony_management.section_name():
 		"Overview":
 			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
-			result += "\n\n"+colony.quests.summary()
+			result += "\n\n"+colony.quests.rank_summary()+"\n"+colony.quests.summary()
 		"Quest Journal":
-			result = colony.quests.summary()
+			result = colony.quests.rank_summary()+"\n\n"+colony.quests.summary()
 			if not quest_feedback.is_empty(): result += "\n\n"+quest_feedback
 		"Colonists":
 			var lines := PackedStringArray()

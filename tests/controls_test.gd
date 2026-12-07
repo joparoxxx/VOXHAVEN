@@ -314,7 +314,7 @@ func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","build_door","build_bed","build_house","inspect","water","farm","toggle_husbandry","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","haven_chat","survey_start","survey_resume","survey_cancel","trade_accept","research_irrigation","research_workshop","event_accept","event_decline","event_ack","event_mode","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
-	allowed.append_array(["quest_journal","quest_claim","quest_tracker","cancel_pending_area"])
+	allowed.append_array(["quest_journal","quest_claim","quest_tracker","colony_promote","cancel_pending_area"])
 	var titles := {}
 	var planned := 0
 	var active := 0
