@@ -89,8 +89,24 @@ func _initialize() -> void:
 	_moving_blocker_detour()
 	_staircase_handoff()
 	_idle_staircase_blocker()
+	_recheck_edited_passage()
 	print("Colonist path avoidance: ","PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
+
+func _recheck_edited_passage() -> void:
+	var world := FlatWorld.new()
+	var start := Vector3i(0,50,0)
+	var landing := start+Vector3i(1,1,0)
+	var goal := start+Vector3i(2,0,0)
+	for cell in [start,landing,goal]:
+		world.set_block(cell+Vector3i.DOWN,World.Block.STONE)
+	_check(Nav.route(world,start,goal) == [landing,goal],"raised landing connects the passage")
+	var overhead := start+Vector3i.UP*2
+	world.set_block(overhead,World.Block.STONE)
+	_check(Nav.route(world,start,goal).is_empty(),"new overhead block prevents the jump")
+	world.set_block(overhead,World.Block.AIR)
+	_check(Nav.route(world,start,goal,{landing:true}).is_empty(),"occupied landing blocks the passage")
+	_check(Nav.route(world,start,goal) == [landing,goal],"cleared headroom and landing reopen the route")
 
 # Single-width staircase with a refuge only at its lower end. The higher
 # ID worker must wait in the refuge, then resume the original destination.

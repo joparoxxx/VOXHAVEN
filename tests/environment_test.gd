@@ -16,7 +16,7 @@ class FlatWorld extends "res://world/voxel_world.gd":
 func _initialize() -> void:
 	var replay := _replay()
 	var farm := _farm()
-	var chunks := _chunks()
+	var chunks := _chunks() and _edit_footprint()
 	var seam := _chunk_seam()
 	var animals := _farm_animals()
 	print("Climate cycle, clock replay and save: ","PASS" if replay else "FAIL")
@@ -149,6 +149,33 @@ func _chunks() -> bool:
 	v._reconcile_chunk_queue(Vector2i(2,0),2)
 	ok = ok and v.pending.has(dirty) and not v.chunks.has(buffered) and not v.pending.has(buffered)
 	v.free()
+	return ok
+
+func _edit_footprint() -> bool:
+	var view := View.new()
+	view.world = World.new(123)
+	for z in range(-1,2):
+		for x in range(-1,2):
+			var node := MeshInstance3D.new()
+			view.add_child(node)
+			view.chunks[Vector2i(x,z)] = node
+	view.queue_chunk_rebuild(Vector3i(7,52,6))
+	var ok: bool = view.pending == [Vector2i.ZERO]
+	view.pending.clear()
+	view.queue_chunk_rebuild(Vector3i(-1,52,-1))
+	ok = ok and view.pending.size() == 4
+	for key in [Vector2i(-1,-1),Vector2i(0,-1),Vector2i(-1,0),Vector2i.ZERO]:
+		ok = ok and view.pending.has(key)
+	view.pending.clear()
+	view.pending.append(Vector2i.ZERO)
+	view._update_chunk_worker()
+	var active: int = view.active_revision
+	view.queue_chunk_rebuild(Vector3i(23,52,20))
+	ok = ok and view.revision == active
+	view.queue_chunk_rebuild(Vector3i(16,52,6))
+	ok = ok and view.revision != active
+	view._exit_tree()
+	view.free()
 	return ok
 
 func _chunk_seam() -> bool:

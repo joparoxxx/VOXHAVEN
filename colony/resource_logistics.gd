@@ -252,6 +252,7 @@ func _site_route(start: Vector3i,worker: int,id: int) -> Dictionary:
  var length := 1000000
  for offset in [Vector3i.ZERO,Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
   var p: Vector3i = site+offset
+  if Nav.heuristic(start,p) >= length: continue
   if not Nav.standable(terrain,p) or _occupied(p,worker): continue
   var path := Nav.route(terrain,start,p)
   if p != start and path.is_empty(): continue
@@ -748,6 +749,7 @@ func reserve(c: Colonist) -> bool:
   var pickup_found := false
   for offset in PICKUP_OFFSETS:
    var target: Vector3i = p + offset
+   if Nav.heuristic(c.position,target) >= pickup_length: continue
    if not Nav.standable(terrain, target) or _occupied(target,c.id):
     continue
    var path: Array[Vector3i] = Nav.route(terrain, c.position, target)
@@ -797,6 +799,7 @@ func _depot_route(start: Vector3i, worker_id: int) -> Array[Vector3i]:
  var found := false
  for offset in [Vector3i.ZERO, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
   var target: Vector3i = depot + offset
+  if Nav.heuristic(start,target) >= best_length: continue
   if not Nav.standable(terrain, target) or _occupied(target,worker_id):
    continue
   var path: Array[Vector3i] = Nav.route(terrain, start, target)

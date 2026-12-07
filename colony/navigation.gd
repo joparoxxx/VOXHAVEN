@@ -2,7 +2,9 @@ extends RefCounted
 const World = preload("res://world/voxel_world.gd")
 const LIMIT := 256
 static func standable(world: World,p: Vector3i) -> bool:
-	return p.y > 0 and p.y < World.HEIGHT-1 and world.block_at(p-Vector3i.UP)!=World.Block.AIR and world.block_at(p-Vector3i.UP)!=World.Block.WATER and world.block_at(p)==World.Block.AIR and world.block_at(p+Vector3i.UP)==World.Block.AIR and not world.furniture_blocks(p) and not world.furniture_blocks(p+Vector3i.UP)
+	if p.y <= 0 or p.y >= World.HEIGHT-1: return false
+	var floor_block := world.block_at(p-Vector3i.UP)
+	return floor_block != World.Block.AIR and floor_block != World.Block.WATER and world.block_at(p)==World.Block.AIR and world.block_at(p+Vector3i.UP)==World.Block.AIR and not world.furniture_blocks(p) and not world.furniture_blocks(p+Vector3i.UP)
 
 # Traverse the grid from the worker's eyes, excluding the work cell itself.
 # Work ranges are bounded, so this never needs a physics query or a world scan.
@@ -55,10 +57,11 @@ static func can_step(world: World, start_cell: Vector3i, end_cell: Vector3i) -> 
 	var delta := end_cell-start_cell
 	if absi(delta.x)+absi(delta.z) != 1 or absi(delta.y) > 1: return false
 	if not standable(world,end_cell): return false
-	if delta.y == 1:
-		var overhead := start_cell+Vector3i.UP*2
-		if world.block_at(overhead) != World.Block.AIR or world.furniture_blocks(overhead): return false
-	return true
+	return delta.y != 1 or _jump_clear(world,start_cell)
+
+static func _jump_clear(world: World, cell: Vector3i) -> bool:
+	var overhead := cell+Vector3i.UP*2
+	return world.block_at(overhead) == World.Block.AIR and not world.furniture_blocks(overhead)
 
 static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionary = {}) -> Array[Vector3i]:
 	var empty: Array[Vector3i] = []
@@ -66,9 +69,14 @@ static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionar
 	var open: Array[Vector3i] = [start]
 	var costs := {start:0}
 	var parent := {}
+	var scores := {start:heuristic(start,goal)}
+	var by_score := func(a: Vector3i,b: Vector3i) -> bool: return scores[a] < scores[b]
+	# A route is synchronous. Terrain, doors and workers cannot change during
+	# this search, but the next route must observe edits and blocked cells anew.
+	var standing := {start:true,goal:true}
 	for iteration in LIMIT:
 		if open.is_empty(): break
-		open.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return int(costs[a])+heuristic(a,goal)<int(costs[b])+heuristic(b,goal))
+		open.sort_custom(by_score)
 		var p: Vector3i = open.pop_front()
 		if p == goal:
 			var result: Array[Vector3i] = []
@@ -76,16 +84,19 @@ static func route(world: World,start: Vector3i,goal: Vector3i,blocked: Dictionar
 				result.push_front(p)
 				p = parent[p]
 			return result
+		var next_cost := int(costs[p])+1
+		var jump_clear := _jump_clear(world,p)
 		for d in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
 			for dy in [0,1,-1]:
 				var q: Vector3i = p+d+Vector3i.UP*dy
-				if blocked.has(q): continue
-				if not can_step(world,p,q): continue
-				var cost: int = int(costs[p])+1
-				if cost < int(costs.get(q,1000000)):
-					costs[q]=cost
-					parent[q]=p
-					if not open.has(q): open.append(q)
+				if blocked.has(q) or next_cost >= int(costs.get(q,1000000)): continue
+				if dy == 1 and not jump_clear: continue
+				if not standing.has(q): standing[q] = standable(world,q)
+				if not standing[q]: continue
+				costs[q] = next_cost
+				scores[q] = next_cost+heuristic(q,goal)
+				parent[q] = p
+				if not open.has(q): open.append(q)
 	return empty
 
 ## Preview-only reachability: one bounded search to any adjacent work stand.

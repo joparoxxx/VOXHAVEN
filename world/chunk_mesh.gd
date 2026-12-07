@@ -160,6 +160,22 @@ static func generate(world: World, chunk: Vector2i, atlas: Dictionary = {}, laye
 	arrays.append(Relief.pack(relief_vertices,relief_normals,relief_uvs,relief_colors))
 	return arrays
 
+# Prepare the solid collision from the same triangle indices as the visual
+# mesh. The worker owns this shape until publication on the main thread.
+static func prepare_chunk(world: World, key: Vector2i, atlas: Dictionary, layer_y: int) -> Dictionary:
+	var arrays := generate(world,key,atlas,layer_y)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var shape: ConcavePolygonShape3D
+	if not indices.is_empty():
+		var faces := PackedVector3Array()
+		faces.resize(indices.size())
+		for i in indices.size():
+			faces[i] = vertices[indices[i]]
+		shape = ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+	return {"arrays":arrays,"shape":shape}
+
 static func upload(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	if not arrays[Mesh.ARRAY_VERTEX].is_empty():

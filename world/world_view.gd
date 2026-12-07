@@ -3874,9 +3874,9 @@ func _update_autosave(delta: float) -> void:
 
 func _update_chunk_worker(checkpoint: int = -1) -> void:
 	if worker.is_started() and not worker.is_alive():
-		var arrays: Array = worker.wait_to_finish()
+		var result: Dictionary = worker.wait_to_finish()
 		if active_revision == revision and (in_window(active_key) or chunks.has(active_key)):
-			build_chunk(active_key,Mesher.upload(arrays),Mesher.upload_water(arrays),Mesher.upload_relief(arrays))
+			_publish_chunk(active_key,result)
 		elif (in_window(active_key) or chunks.has(active_key)) and not pending.has(active_key):
 			pending.append(active_key)
 	if checkpoint >= 0: checkpoint = _perf_mark(8,checkpoint)
@@ -3884,9 +3884,8 @@ func _update_chunk_worker(checkpoint: int = -1) -> void:
 		active_key = pending.pop_front()
 		active_revision = revision
 		var snapshot := _mesh_world_snapshot()
-		if worker.start(Mesher.generate.bind(snapshot,active_key,atlas,layer_y)) != OK:
-			var generated := Mesher.generate(snapshot,active_key,atlas,layer_y)
-			build_chunk(active_key,Mesher.upload(generated),Mesher.upload_water(generated),Mesher.upload_relief(generated))
+		if worker.start(Mesher.prepare_chunk.bind(snapshot,active_key,atlas,layer_y)) != OK:
+			_publish_chunk(active_key,Mesher.prepare_chunk(snapshot,active_key,atlas,layer_y))
 	if checkpoint >= 0: _perf_mark(9,checkpoint)
 
 func in_window(key: Vector2i) -> bool:
@@ -3976,7 +3975,11 @@ func _refresh_claim_border(key: Vector2i) -> void:
 	border.visible = claims_visible
 	node.add_child(border)
 
-func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, relief_mesh: ArrayMesh = null) -> void:
+func _publish_chunk(key: Vector2i,result: Dictionary) -> void:
+	var arrays: Array = result["arrays"]
+	build_chunk(key,Mesher.upload(arrays),Mesher.upload_water(arrays),Mesher.upload_relief(arrays),result["shape"])
+
+func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, relief_mesh: ArrayMesh = null, shape: ConcavePolygonShape3D = null) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
 		chunks.erase(key)
@@ -3985,7 +3988,12 @@ func build_chunk(key: Vector2i, mesh: ArrayMesh, water_mesh: ArrayMesh = null, r
 	node.material_override = material
 	node.position = Vector3(key.x*16,0,key.y*16)
 	add_child(node)
-	if mesh.get_surface_count()>0: node.create_trimesh_collision()
+	if mesh.get_surface_count() > 0:
+		var collider := CollisionShape3D.new()
+		collider.shape = shape if shape != null else mesh.create_trimesh_shape()
+		var body := StaticBody3D.new()
+		body.add_child(collider)
+		node.add_child(body)
 	if water_mesh != null and water_mesh.get_surface_count()>0:
 		var water_node := MeshInstance3D.new()
 		water_node.mesh = water_mesh
@@ -4022,17 +4030,15 @@ func edit_block(p: Vector3i, block: int) -> bool:
 	return true
 
 func queue_chunk_rebuild(p: Vector3i) -> void:
-	revision += 1
-	var key := world.chunk_of(p)
-	# AO corner sampling crosses two chunk borders at an edited corner.
-	var offsets := [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
-	var lx := posmod(p.x,World.CHUNK_SIZE)
-	var lz := posmod(p.z,World.CHUNK_SIZE)
-	if lx in [0,World.CHUNK_SIZE-1] and lz in [0,World.CHUNK_SIZE-1]:
-		offsets.append(Vector2i(-1 if lx == 0 else 1,-1 if lz == 0 else 1))
-	for offset in offsets:
-		var affected: Vector2i = key+offset
-		if chunks.has(affected) and not pending.has(affected): pending.append(affected)
+	# Faces, corner shading and shoreline samples read a one-cell halo.
+	# An interior edit cannot change a neighbor or unrelated in-flight mesh.
+	var first := world.chunk_of(p-Vector3i(1,0,1))
+	var last := world.chunk_of(p+Vector3i(1,0,1))
+	for z in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var affected := Vector2i(x,z)
+			if worker.is_started() and affected == active_key: revision += 1
+			if chunks.has(affected) and not pending.has(affected): pending.append(affected)
 
 var touch_points: Dictionary = {}
 var touch_start := Vector2.ZERO

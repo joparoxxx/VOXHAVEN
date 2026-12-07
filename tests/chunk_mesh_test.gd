@@ -4,12 +4,14 @@ const Mesher = preload("res://world/chunk_mesh.gd")
 func _initialize() -> void:
 	var world := World.new(123)
 	var thread := Thread.new()
-	if thread.start(Mesher.generate.bind(world,Vector2i.ZERO)) != OK:
+	if thread.start(Mesher.prepare_chunk.bind(world,Vector2i.ZERO,{},World.HEIGHT-1)) != OK:
 		quit(1)
 		return
-	var generated: Array = thread.wait_to_finish()
+	var result: Dictionary = thread.wait_to_finish()
+	var generated: Array = result["arrays"]
 	var mesh := Mesher.upload(generated)
 	var ok: bool = World.CHUNK_SIZE == 16 and mesh.get_surface_count() == 1
+	ok = ok and result["shape"] != null and result["shape"].get_faces() == mesh.get_faces()
 	if ok:
 		var arrays := mesh.surface_get_arrays(0)
 		ok = arrays[Mesh.ARRAY_VERTEX].size() > 0 and arrays[Mesh.ARRAY_INDEX].size() % 6 == 0

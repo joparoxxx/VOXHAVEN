@@ -1,5 +1,13 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Terrain and colony frame-time investigation
+
+- Current phase: Q8 stability on `game/colony-foundation`.
+- Completed: the terrain worker prepares solid collision. Voxel edits refresh only chunks within the one-cell sampling border. Each colonist route reuses walkability checks within that search. Miner, Woodcutter and Hauler skip destinations whose minimum distance already exceeds or ties the best route.
+- Modified files: chunk mesher and WorldView, navigation and the three job scripts, chunk mesh, environment and colonist path regressions.
+- Verified locally against 5a2d628 with Godot 4.5.1. At 960×540 with Linux software OpenGL, main-thread publication of 49 chunks took 10.32 ms at P95 before and 3.53 ms after. Across 480 starter-colony simulation ticks, P95 fell from 7.19 to 2.17 ms and the slowest tick from 171.88 to 26.32 ms. These timings cover individual stages.
+- Next task: measure whole-frame times on physical Android while panning, editing a chunk boundary and running simultaneous colony jobs.
+
 ## 2026-12-07 — Playable quest catalog and Journal
 - Phase: Q1/Q2 playable objectives, Q7 quest persistence. 16 authored missions in six categories. First Watch uses existing 19:00 and 05:00 world-clock boundaries. House completion checks the full 62-component furnished blueprint at the committed site.
 - Completed: event-indexed tracking, prerequisite/rank/night gates, one-time filtered claims, optional night bonus, retry after cancelled/failed watches, eight expired daily records, category filtering, completion feedback and sandbox-only quest controls.

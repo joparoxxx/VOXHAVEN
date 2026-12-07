@@ -319,6 +319,7 @@ func reserve(c: Colonist) -> bool:
    for direction in ADJACENT:
     for height_offset in [2,1,0,-1]:
      var stand: Vector3i = p+direction+Vector3i.UP*height_offset
+     if Nav.heuristic(c.position,stand) >= shortest: continue
      if blocked.has(stand) or not Nav.standable(terrain,stand) or not can_reach_target(stand,p): continue
      var candidate: Array[Vector3i] = Nav.route(terrain,c.position,stand,blocked)
      if stand != c.position and candidate.is_empty(): continue

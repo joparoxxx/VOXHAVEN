@@ -88,6 +88,7 @@ func reserve(c: Colonist) -> bool:
 		for d in OFFSETS:
 			for dy in [0,1,-1]:
 				var candidate: Vector3i = p + d + Vector3i.UP * dy
+				if Nav.heuristic(c.position,candidate) >= shortest: continue
 				if not Nav.standable(terrain,candidate):
 					continue
 				var route: Array[Vector3i] = Nav.route(terrain,c.position,candidate)
