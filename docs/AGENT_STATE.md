@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — First Survey exploration quest
+- Completed the first exploration objective using the existing expedition return and validated survey history. The Journal and tracker show its progress. Stockpile filters and capacity govern reward claims.
+- Modified quest progress, expedition completion, simulation restore, Journal copy and the settlement progression regression. Godot 4.5.1 settlement progression, colony simulation and UI layout passed locally. Previous full CI passed on 929972c. Physical Android untested.
+- Next eligible objective is transport. Distinguish committed deposit of gathered resources from stock transfers and refunds before counting deliveries.
+
 ## 2026-12-07 — Daily mission variety
 - Even-numbered days offer Timber Supply when a living Woodcutter has a tool eligible for chopping. Other days keep Stone Supply. The offered template is fixed at rollover. An older completed daily keeps its reward and the following eligible offer is saved.
 - Timber Supply rewards 2 Planks and 5 Colony XP after 6 Wood from committed chops. Existing saves without a template continue as Stone Supply. Godot 4.5.1 simulation and UI layout pass locally. Full validation runs on push. Android and APK NOT RUN.

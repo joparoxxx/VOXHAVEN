@@ -53,14 +53,16 @@ func start(worker_id: int,home: Vector3i,target: Vector3i) -> void:
 func goal() -> Vector3i:
 	return _cell(mission["target"] if mission["leg"] == "outbound" else mission["home"])
 
-func finish(world: World,ticks: int) -> void:
+func finish(world: World,ticks: int) -> bool:
 	var target: Vector3i = _cell(mission["target"])
 	var biome := world.biome_at(target.x,target.z)
-	if not known(target):
+	var discovered := not known(target)
+	if discovered:
 		if surveys.size() >= MAX_SURVEYS: surveys.pop_front()
 		surveys.append({"position":_coord(target),"biome":biome,"surface":world.surface_at(target.x,target.z),"day":int(ticks/Clock.TICKS_PER_DAY)+1})
 	mission.clear()
-	last_survey = "Returned; survey recorded (no free material reward)"
+	last_survey = "Returned from survey"
+	return discovered
 
 func abort() -> void:
 	mission.clear()

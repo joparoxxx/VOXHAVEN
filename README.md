@@ -1,5 +1,7 @@
 # Voxhaven
 
+For **First Survey**, choose a healthy idle colonist near the depot and use **Exploration & trade → Start nearby survey**. After the colonist returns, open **Quest Journal → Claim mission reward** for 2 Wood and 10 Colony XP. A completed survey from an older save also qualifies.
+
 Assign Shield Guard, Sword Guard or Lookout Archer in **Colonist Profile → Work**. Defender loadouts have six material tiers and ten enhancement ranks. Upgrades consume unreserved main-stockpile materials and stay with the colonist when changing jobs. Shield Guard upgrades apply to both sword and shield. Assign Medic in the same menu to treat reachable injured colonists using the medic’s stamina.
 
 Mobile usability V2 branch: responsive landscape UI, direct colony tabs and scrollable action cards. Terrain validation #226 PASS; rain correction #228 PASS; first frame-spike mitigation #229 PASS; bounded cache and catch-up #232 PASS; land claims and observer camera validation pending. Physical Android usability and performance remain unverified.

@@ -18,7 +18,7 @@ const PAGES := {
 	"Overview": [
 		["Haven Intelligence","Chat with the offline colony command interpreter; preview, confirm and monitor Wood objectives.","help","haven_chat"],
 		["Center settlement","Return the camera to the colony.","house","center"],
-		["Quest Journal","Check main and daily mission progress.","checklist","quest_journal"]],
+		["Quest Journal","Check main, daily and exploration missions.","checklist","quest_journal"]],
 	"Quest Journal": [
 		["Claim mission reward","Collect the next completed mission reward in the main stockpile.","checklist","quest_claim"],
 		["Toggle quest tracker","Show or hide mission progress below the clock.","checklist","quest_tracker"],

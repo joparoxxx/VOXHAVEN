@@ -1,6 +1,6 @@
 # Quest and night progression implementation specification
 
-**Status — Q3 starter ranks implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Q1 adds two observational quests and stockpile rewards. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
+**Status — Q3 starter ranks implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Implemented quests track committed tree harvests, Stone mining and the first completed nearby survey. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
 
 | Phase | Implementation and exit condition |
 | --- | --- |
@@ -26,7 +26,7 @@ Use `LOCKED → AVAILABLE → ACTIVE → COMPLETED → REWARDED`, with terminal 
 | Place blocks | Use `builder.built` plus structured provenance for any direct placement that should qualify. Filter temporary scaffolds and validate the committed cell. |
 | Construct buildings | Require verified structure identity and completion. Individual placements cannot complete this objective on their own. |
 | Craft equipment | Audit equipment acquisition separately from `batch_committed` for workshop outputs. Activate equipment objectives only when equipment crafting emits its own commit. |
-| Explore territory | Observe the committed return of the existing settlement survey. Cancelled or outbound trips do not count. |
+| Explore territory | First Survey completes when a returning colonist adds a new site to the settlement ledger. Existing worlds with a validated survey qualify on load. The Journal pays 2 Wood and 10 Colony XP once. |
 | Recruit, claim land | Require authoritative recruitment and claim commit events on the target branch. |
 | Defeat, protect, survive | Require resolved encounter events, damage or structure-state checks, and one sunrise event after the matching night. |
 | Previous quest | Check the authoritative quest state and subscribe to the relevant completion transition. |

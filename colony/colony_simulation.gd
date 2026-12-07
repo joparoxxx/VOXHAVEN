@@ -217,7 +217,7 @@ func restore_production(saved: Dictionary) -> void:
 	events.restore(saved.get("events",{}),clock.ticks)
 	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
 	haven.restore(saved.get("haven",{}))
-	quests.restore(saved.get("quests",{}),clock.day())
+	quests.restore(saved.get("quests",{}),clock.day(),not settlement_progress.surveys.is_empty())
 	wildlife.restore(saved.get("wildlife",{}))
 	_apply_research()
 	_last_event_tick = -1
@@ -559,7 +559,8 @@ func _update_survey() -> void:
 		settlement_progress.abort()
 		return
 	if settlement_progress.mission["leg"] == "return":
-		settlement_progress.finish(terrain,clock.ticks)
+		if settlement_progress.finish(terrain,clock.ticks):
+			quests.record("survey_return")
 		return
 	settlement_progress.mission["leg"] = "return"
 	var issue := request_move(id,settlement_progress.goal())

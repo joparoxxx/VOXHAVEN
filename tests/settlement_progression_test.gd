@@ -32,10 +32,17 @@ func _fixture() -> Colony:
 
 func _survey() -> bool:
 	var c := _fixture()
+	if not c.start_survey(1).is_empty() or not c.cancel_survey(): return false
+	if not c.quests.summary().contains("First Survey — Return home from a nearby survey (0/1)"): return false
 	if not c.start_survey(1).is_empty(): return false
+	for i in range(100):
+		c.advance(Colony.STEP)
+		if c.settlement_progress.mission.get("leg") == "return": break
+	if c.settlement_progress.mission.get("leg") != "return" or c.quests.tracker_text().contains("Reward ready"): return false
 	if c.start_survey(1).is_empty() or not c.settlement_progress.surveys.is_empty(): return false
 	var data: Dictionary = JSON.parse_string(JSON.stringify(c.production_snapshot()))
 	var restored := _fixture()
+	restored.colonists[0].position = c.colonists[0].position
 	restored.restore_production(data)
 	if restored.settlement_progress.mission.is_empty() or not restored.settlement_progress.mission["paused"]: return false
 	if not restored.resume_survey().is_empty(): return false
@@ -44,7 +51,29 @@ func _survey() -> bool:
 		if restored.settlement_progress.mission.is_empty(): break
 	if restored.settlement_progress.surveys.size() != 1 or restored.colonists[0].position != Vector3i(0,50,0): return false
 	if not restored.start_survey(1).is_empty() or not restored.cancel_survey() or restored.cancel_survey(): return false
-	return restored.settlement_progress.surveys.size() == 1 and not restored.manual_moves.has(1)
+	if restored.settlement_progress.surveys.size() != 1 or restored.manual_moves.has(1): return false
+	if not restored.quests.tracker_text().contains("First Survey · Reward ready"): return false
+
+	# Old worlds with a verified survey can also collect the new reward.
+	var legacy := restored.production_snapshot()
+	legacy.erase("quests")
+	var loaded := _fixture()
+	loaded.restore_production(legacy)
+	if not loaded.quests.summary().contains("Exploration · First Survey — Reward ready"): return false
+	loaded.logistics.set_filter(Resources.PLANKS)
+	if not loaded.quests.claim_next(loaded.logistics,1).begins_with("Allow Wood"): return false
+	if loaded.quests.colony_xp != 0 or loaded.logistics.inventory.has(Resources.WOOD): return false
+	loaded.quests.record("chop",Resources.WOOD,3)
+	loaded.logistics.set_filter(Resources.WOOD)
+	if not loaded.quests.claim_next(loaded.logistics,1).begins_with("First Survey reward claimed"): return false
+	var claimed: Dictionary = JSON.parse_string(JSON.stringify(loaded.production_snapshot()))
+	loaded.restore_production(claimed)
+	if not loaded.quests.claim_next(loaded.logistics,1).begins_with("Allow Planks"): return false
+	if not loaded.quests.summary().contains("First Survey — Reward claimed"): return false
+	if loaded.quests.colony_xp != 10 or loaded.logistics.inventory.get(Resources.WOOD) != 2: return false
+	claimed.erase("settlement_progress")
+	loaded.restore_production(claimed)
+	return loaded.quests.summary().contains("First Survey — Return home from a nearby survey (0/1)")
 
 func _economy() -> bool:
 	var c := _fixture()

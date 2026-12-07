@@ -5,12 +5,14 @@ const World = preload("res://world/voxel_world.gd")
 const MAIN := "first_timber"
 const DAILY := "daily_stone" # Stable save slot for either daily template.
 const TIMBER_DAILY := "daily_timber"
+const FIRST_SURVEY := "first_survey"
 const DEFINITIONS := {
-	MAIN: {"title":"First Timber","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":3,"reward_item":Resources.PLANKS,"reward_count":2,"xp":20},
-	DAILY: {"title":"Stone Supply","objective":"Mine Stone blocks","event":"mine","item":World.Block.STONE,"target":3,"reward_item":Resources.WOOD,"reward_count":2,"xp":5},
-	TIMBER_DAILY: {"title":"Timber Supply","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":6,"reward_item":Resources.PLANKS,"reward_count":2,"xp":5},
+	MAIN: {"category":"Main","title":"First Timber","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":3,"reward_item":Resources.PLANKS,"reward_count":2,"xp":20},
+	DAILY: {"category":"Daily","title":"Stone Supply","objective":"Mine Stone blocks","event":"mine","item":World.Block.STONE,"target":3,"reward_item":Resources.WOOD,"reward_count":2,"xp":5},
+	TIMBER_DAILY: {"category":"Daily","title":"Timber Supply","objective":"Harvest Wood from trees","event":"chop","item":Resources.WOOD,"target":6,"reward_item":Resources.PLANKS,"reward_count":2,"xp":5},
+	FIRST_SURVEY: {"category":"Exploration","title":"First Survey","objective":"Return home from a nearby survey","event":"survey_return","target":1,"reward_item":Resources.WOOD,"reward_count":2,"xp":10},
 }
-const IDS := [MAIN,DAILY]
+const IDS := [MAIN,DAILY,FIRST_SURVEY]
 signal changed
 const RANKS := [
 	{"name":"Survivor","xp":0,"population":0,"beds":0,"depots":0,"planks":0},
@@ -33,7 +35,9 @@ func reset(day: int) -> void:
 	_daily_day = day
 	_daily_template = DAILY
 	_next_daily_template = DAILY
-	_rows = {MAIN: _new_row(),DAILY: _new_row()}
+	_rows = {}
+	for id in IDS:
+		_rows[id] = _new_row()
 
 func _new_row() -> Dictionary:
 	return {"progress":0,"claimed":false}
@@ -54,11 +58,11 @@ func _roll_daily(day: int) -> bool:
 func _definition(id: String) -> Dictionary:
 	return DEFINITIONS[_daily_template if id == DAILY else id]
 
-func record(event: String, item: int, amount: int) -> void:
+func record(event: String, item: int = 0, amount: int = 1) -> void:
 	if amount <= 0: return
 	for id in IDS:
 		var definition: Dictionary = _definition(id)
-		if definition["event"] == event and definition["item"] == item and not _complete(id):
+		if definition["event"] == event and definition.get("item",item) == item and not _complete(id):
 			_rows[id]["progress"] = mini(int(definition["target"]),int(_rows[id]["progress"])+amount)
 			changed.emit()
 
@@ -66,19 +70,25 @@ func _complete(id: String) -> bool:
 	return int(_rows[id]["progress"]) == int(_definition(id)["target"])
 
 func claim_next(logistics, day: int) -> String:
+	var blocked_reason := "No mission reward to claim."
 	for id in IDS:
 		if not _complete(id) or _rows[id]["claimed"]: continue
 		var definition: Dictionary = _definition(id)
 		var count: int = definition["reward_count"]
-		if logistics.free_units() < count: return "Make room in the main stockpile for the mission reward."
 		var item: int = definition["reward_item"]
+		if logistics.free_units() < count:
+			blocked_reason = "Make room in the main stockpile for the mission reward."
+			continue
+		if not logistics.accepts(item):
+			blocked_reason = "Allow %s in the main stockpile to claim the mission reward." % Resources.display_name(item)
+			continue
 		logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
 		_rows[id]["claimed"] = true
 		colony_xp = mini(MAX_XP,colony_xp+int(definition["xp"]))
 		_roll_daily(day)
 		changed.emit()
 		return "%s reward claimed: %d %s + %d Colony XP" % [definition["title"],count,Resources.display_name(item),definition["xp"]]
-	return "No mission reward to claim."
+	return blocked_reason
 
 func rank_summary() -> String:
 	return "Colony Lv %d · %s · %d XP" % [colony_level,RANKS[colony_level-1]["name"],colony_xp]
@@ -114,7 +124,8 @@ func summary() -> String:
 	var lines := PackedStringArray()
 	for id in IDS:
 		var definition: Dictionary = _definition(id)
-		var category := "Main" if id == MAIN else "Daily (Day %d)" % _daily_day
+		var category: String = definition["category"]
+		if id == DAILY: category += " (Day %d)" % _daily_day
 		var state := "%s (%d/%d)" % [definition["objective"],_rows[id]["progress"],definition["target"]]
 		if _complete(id):
 			state = "Reward claimed" if _rows[id]["claimed"] else "Reward ready: %d %s" % [definition["reward_count"],Resources.display_name(definition["reward_item"])]
@@ -124,12 +135,17 @@ func summary() -> String:
 func snapshot() -> Dictionary:
 	return {"colony_xp":colony_xp,"colony_level":colony_level,"daily_day":_daily_day,"daily_template":_daily_template,"next_daily_template":_next_daily_template,"rows":_rows.duplicate(true)}
 
-func restore(saved: Variant, day: int) -> void:
+func restore(saved: Variant, day: int, has_completed_survey: bool = false) -> void:
 	reset(day)
+	# The survey ledger is authoritative, including for worlds saved before this quest.
+	_rows[FIRST_SURVEY]["progress"] = int(has_completed_survey)
 	if not saved is Dictionary: return
 	var rows = saved.get("rows",{})
 	if not rows is Dictionary: return
 	_restore_row(MAIN,rows.get(MAIN))
+	var survey_row = rows.get(FIRST_SURVEY)
+	if has_completed_survey and survey_row is Dictionary:
+		_rows[FIRST_SURVEY]["claimed"] = survey_row.get("claimed",false) == true
 	var saved_day := _counter(saved.get("daily_day"),day)
 	if saved_day > 0:
 		_daily_day = saved_day
