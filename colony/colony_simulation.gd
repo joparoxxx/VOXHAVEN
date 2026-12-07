@@ -158,6 +158,8 @@ func initialize(spawn: Vector3i, name_seed: int = 0) -> void:
 		logistics.gathered_delivered.connect(_record_gathered_delivery)
 	if not woodcut.chopped.is_connected(_record_wood_harvest):
 		woodcut.chopped.connect(_record_wood_harvest)
+	if not builder.built.is_connected(_record_block_placement):
+		builder.built.connect(_record_block_placement)
 	if not builder.material_spent.is_connected(_record_consumption):
 		builder.material_spent.connect(_record_consumption)
 	if not farm.harvested_food.is_connected(_record_production):
@@ -389,6 +391,12 @@ func _record_consumption(item: int,amount: int) -> void:
 
 func _record_furniture_salvage(_p: Vector3i) -> void:
 	_record_production(Resources.WOOD,2)
+
+func _record_block_placement(cell: Vector3i,block: int) -> void:
+	if builder.scaffold_cells.has(cell): return
+	if not builder.is_direct_job(block) and block != World.Block.OAK_PLANK: return
+	if builder.terrain.block_at(cell) == block:
+		quests.record("place_block",block)
 
 func _record_gathered_delivery(item: int,amount: int) -> void:
 	quests.record("transport",item,amount)

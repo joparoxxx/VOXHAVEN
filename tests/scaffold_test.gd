@@ -76,6 +76,8 @@ func _access_and_cleanup() -> bool:
 		var row: Dictionary = colony.mining.drops[p]
 		if int(row["block"]) == World.Block.DIRT: recovered += int(row["count"])
 	var ok := safe and elevated and removed and colony.terrain.block_at(target) == World.Block.DIRT and jobs.scaffold_target == null and recovered == 6
+	colony.restore_production(JSON.parse_string(JSON.stringify(colony.production_snapshot())))
+	ok = ok and colony.quests.tracker_text().contains("First Foundations · 1/3")
 	if not ok: printerr("FAIL: scaffold lifecycle safe=",safe," elevated=",elevated," removed=",removed," recovered=",recovered," orders=",jobs.orders," cells=",jobs.scaffold_cells," worker=",worker.position," activity=",worker.activity)
 	return ok
 

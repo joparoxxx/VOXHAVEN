@@ -36,6 +36,7 @@ func _initialize() -> void:
   colony.advance(Colony.STEP)
   if world.block_at(target) == World.Block.OAK_PLANK: break
  ok = ok and world.block_at(target) == World.Block.OAK_PLANK and colony.logistics.inventory.get(Resources.WOOD,0) == 0
+ ok = ok and colony.quests.tracker_text().contains("First Foundations · 1/3")
  ok = ok and not colony.builder.orders.has(target) and colony.logistics.carried.is_empty()
  if not ok: printerr("FAIL: initial wood pickup/build")
  var fixture_0 := _transaction_tests(world)

@@ -23,7 +23,7 @@ Use `LOCKED → AVAILABLE → ACTIVE → COMPLETED → REWARDED`, with terminal 
 | --- | --- |
 | Gather, mine specific ore, chop | Use validated resource harvest, `mining.mined` or `woodcut.chopped`. Match item or block ID. Count the designated action once. |
 | Transport | First Haul counts 3 freshly chopped Wood across main and satellite deposits. The gathered_delivered signal reports eligible units after the stock ledger is credited. Stored goods, stock transfers, refunds and automatic recovery of in-flight cargo on load do not count. |
-| Place blocks | Use `builder.built` plus structured provenance for any direct placement that should qualify. Filter temporary scaffolds and validate the committed cell. |
+| Place blocks | First Foundations uses the existing `builder.built` signal. Count a completed Dirt, Stone or Oak Plank voxel after checking the committed cell and temporary scaffold ownership. Three placements earn 2 Dressed Stone and 5 Colony XP. |
 | Construct buildings | Require verified structure identity and completion. Individual placements cannot complete this objective on their own. |
 | Craft equipment | Audit equipment acquisition separately from `batch_committed` for workshop outputs. Activate equipment objectives only when equipment crafting emits its own commit. |
 | Explore territory | First Survey completes when a returning colonist adds a new site to the settlement ledger. Existing worlds with a validated survey qualify on load. The Journal pays 2 Wood and 10 Colony XP once. |

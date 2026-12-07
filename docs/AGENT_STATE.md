@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — First Foundations Builder milestone
+- Three permanent Builder voxel placements qualify across single, area and blueprint orders. The simulation observes the completed build signal, filters temporary scaffold cells and furniture jobs, and verifies the terrain at the target. Existing worlds start this objective at zero.
+- Modified quest progress, simulation and the builder, scaffold and wood delivery regressions. Godot 4.5.1 builder jobs, scaffold, wood delivery, colony simulation and UI layout passed locally, including partial progress reload and a one-time reward claim. Physical Android untested.
+- Next task is the construct-building objective. Verify a complete blueprint at its designated site before awarding structure credit.
+
 ## 2026-12-07 — Quest Journal HUD shortcut
 - Quests beside the clock opens the Journal directly. The tracker starts visible and shows one claimable, in-progress or available mission in that order. The Journal can hide it while the shortcut stays accessible.
 - Modified WorldView, quest presentation and the UI layout regression. Godot 4.5.1 UI layout and controls passed locally. A 960×540 Compatibility-rendered game verified the visible touch target, startup progress and Journal activation. Android untested.

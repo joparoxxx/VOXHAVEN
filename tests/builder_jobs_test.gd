@@ -31,6 +31,7 @@ func _initialize() -> void:
 	var ok: bool = colony.builder.designate(target,World.Block.DIRT)
 	for tick in 8: colony.advance(Colony.STEP)
 	ok = ok and world.block_at(target) == World.Block.AIR and colony.builder.orders.has(target)
+	ok = ok and colony.quests.tracker_text().contains("First Foundations · 0/3")
 	var path := "user://vox-builder-test.json"
 	ok = ok and Save.save(world,path,[],colony.logistics.snapshot(),{},{},colony.worker_roles(),colony.builder.snapshot())
 	var pending: Dictionary = Save.restore_build_orders(path)
@@ -59,6 +60,7 @@ func _initialize() -> void:
 	var other := Vector3i(1,50,1)
 	ok = ok and colony.builder.designate(other,World.Block.DIRT)
 	ok = ok and colony.builder.cancel(other) and not colony.builder.orders.has(other)
+	ok = ok and colony.quests.tracker_text().contains("First Foundations · 1/3")
 	ok = ok and _stock_claims()
 	ok = ok and _competing_builders()
 	ok = ok and _gather_haul_build()
@@ -286,6 +288,11 @@ func _occupied_area_fill() -> bool:
 		for z in range(4):
 			if world.block_at(Vector3i(x,50,z)) == World.Block.DIRT: built += 1
 	var ok := safe and built == 12 and colony.builder.orders.is_empty() and colony.logistics.available_units(World.Block.DIRT) == 0 and colony.logistics.stock_claims.is_empty()
+	ok = ok and colony.quests.tracker_text().contains("First Foundations · Reward ready")
+	ok = ok and colony.quests.claim_next(colony.logistics,1).begins_with("First Foundations reward claimed")
+	colony.restore_production(JSON.parse_string(JSON.stringify(colony.production_snapshot())))
+	ok = ok and colony.quests.claim_next(colony.logistics,1) == "No mission reward to claim."
+	ok = ok and colony.quests.colony_xp == 5 and colony.logistics.available_units(Resources.DRESSED_STONE) == 2
 	if not ok: printerr("3x4 area fill: built=",built," pending=",colony.builder.orders," worker=",worker.position," activity=",worker.activity)
 	return ok
 
@@ -526,6 +533,7 @@ func _bed_exit_and_pause() -> bool:
 	colony.colonists[1].position = Vector3i(4,50,-1)
 	if not jobs.reserve(worker) or not worker.route.is_empty(): return false
 	var ok: bool = jobs.complete(worker) and world.furniture.has(site) and not jobs.orders.has(site) and jobs.delivered_wood.is_empty()
+	ok = ok and colony.quests.tracker_text().contains("First Foundations · 0/3")
 	if not ok: printerr("FAIL: bed closure, pause or material conservation")
 	return ok
 
