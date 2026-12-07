@@ -5,7 +5,7 @@
 | Phase | Implementation and exit condition |
 | --- | --- |
 | Q1 — Quest foundation | Define shared quest and objective Resources. Subscribe to committed gameplay events. Verify eligibility, lifecycle, event filtering and actual completion using real jobs. |
-| Q2 — Quest UI | Add a Journal to the Colony UI, a collapsible tracker, daily tab and reward notification. Update from state changes. Reuse mobile layout and theme. Enable only after save and reward tests pass. |
+| Q2 — Quest UI | The HUD Quests button opens the Journal directly. A collapsible single-line tracker shows a claimable mission first, then one in progress. Daily filtering and reward notifications remain pending. Update from state changes. Reuse mobile layout and theme. Enable only after save and reward tests pass. |
 | Q3 — Colony progression | Add one XP ledger and data-defined rank requirements. Generate bounded daily offers from eligible templates at morning. Verify cross-requirement gates and deterministic daily offers. |
 | Q4 — Night foundation | Migrate the clock explicitly, expose night number and difficulty, and persist deterministic sunset snapshots. Ship peaceful timing and forecasts first when authorized. |
 | Q5 — Combat integration | After RTS recovery, housing, combat and device gates, implement one enemy and one bounded night wave using registered threat costs. Gate defeat and protection objectives on the corresponding committed events. |

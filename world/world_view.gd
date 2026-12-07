@@ -252,7 +252,7 @@ var debug_badge: Button
 var debug_population: Label
 var speed_button: Button
 var quest_feedback := ""
-var quest_tracker_enabled := false
+var quest_tracker_enabled := true
 var quest_tracker: Label
 var autosave_elapsed := 0.0
 var _autosave_worker := Thread.new()
@@ -496,13 +496,15 @@ func _ready() -> void:
 	MobileHud.compact_button(alerts_button, Vector2(56,44))
 	time_row.add_child(alerts_button)
 	alerts_button.pressed.connect(_open_alerts)
+	var journal_button := _add_hud_button(time_row,"Quests","checklist",_management_command.bind("quest_journal"))
+	MobileHud.compact_button(journal_button,Vector2(70,44))
 	quest_tracker = Label.new()
 	quest_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	quest_tracker.add_theme_font_size_override("font_size",14)
 	quest_tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock_contents.add_child(quest_tracker)
-	quest_tracker.hide()
 	colony.quests.changed.connect(_update_quest_tracker)
+	_update_quest_tracker()
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
 	panel.name = "Actions"
 	var controls := VBoxContainer.new()
@@ -1454,7 +1456,7 @@ func _update_quest_tracker() -> void:
 	if not quest_tracker_enabled:
 		quest_tracker.hide()
 		return
-	var text := colony.quests.tracker_text()
+	var text := colony.quests.tracker_text(true)
 	if quest_tracker.text != text: quest_tracker.text = text
 	quest_tracker.visible = not text.is_empty()
 

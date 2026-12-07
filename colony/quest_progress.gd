@@ -113,14 +113,23 @@ func promote(population: int, beds: int, depots: int, planks: int, dressed_stone
 	changed.emit()
 	return "Promoted to %s." % next_rank["name"]
 
-func tracker_text() -> String:
+func tracker_text(compact: bool = false) -> String:
 	var lines := PackedStringArray()
+	var featured := ""
+	var highest_priority := -1
 	for id in IDS:
 		if _rows[id]["claimed"]: continue
 		var definition: Dictionary = _definition(id)
 		var progress := "Reward ready" if _complete(id) else "%d/%d" % [_rows[id]["progress"],definition["target"]]
-		lines.append("%s · %s" % [definition["title"],progress])
-	return "\n".join(lines)
+		var line := "%s · %s" % [definition["title"],progress]
+		if compact:
+			var priority := 2 if _complete(id) else int(_rows[id]["progress"] > 0)
+			if priority > highest_priority:
+				highest_priority = priority
+				featured = line
+		else:
+			lines.append(line)
+	return featured if compact else "\n".join(lines)
 
 func summary() -> String:
 	var lines := PackedStringArray()

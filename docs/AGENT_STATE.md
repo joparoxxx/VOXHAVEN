@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Quest Journal HUD shortcut
+- Quests beside the clock opens the Journal directly. The tracker starts visible and shows one claimable, in-progress or available mission in that order. The Journal can hide it while the shortcut stays accessible.
+- Modified WorldView, quest presentation and the UI layout regression. Godot 4.5.1 UI layout and controls passed locally. A 960×540 Compatibility-rendered game verified the visible touch target, startup progress and Journal activation. Android untested.
+- Next gameplay slice remains permanent player-designated block placement.
+
 ## 2026-12-07 — First Haul transport milestone
 - Woodcut drops track freshly harvested units through stacking, split pickups, interrupted hauling, terrain clearance and ground-stack saves. A committed main or satellite deposit advances First Haul. The Journal pays 1 Plank and 5 Colony XP for 3 fresh Wood once.
 - Legacy drops have unknown origin and start uncredited. The existing in-flight save recovery deposits cargo without simulating delivery. Previously earned progress and receipts persist.

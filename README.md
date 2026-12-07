@@ -1,5 +1,7 @@
 # Voxhaven
 
+Tap **Quests** beside the clock to open the Quest Journal. The HUD shows one mission by default, prioritizing rewards ready to claim. Use **Toggle quest tracker** in the Journal to hide or show this line.
+
 For **First Haul**, designate a tree for chopping and let a colonist deliver 3 freshly chopped Wood to the main or a satellite stockpile. Claim 1 Plank and 5 Colony XP in the Quest Journal.
 
 For **First Survey**, choose a healthy idle colonist near the depot and use **Exploration & trade → Start nearby survey**. After the colonist returns, open **Quest Journal → Claim mission reward** for 2 Wood and 10 Colony XP. A completed survey from an older save also qualifies.

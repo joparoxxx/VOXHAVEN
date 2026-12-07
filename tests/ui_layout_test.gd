@@ -172,14 +172,14 @@ func _run() -> void:
 	journal_view.quest_tracker = Label.new()
 	journal_view.add_child(journal_view.quest_tracker)
 	colony.quests.changed.connect(journal_view._update_quest_tracker)
-	if tracker_card != null:
-		(tracker_card.get_node("CardBody/Action") as Button).pressed.emit()
-		check(journal_view.quest_tracker.visible and journal_view.quest_tracker.text.contains("First Timber · Reward ready"),"tracker shows ready reward")
+	journal_view._update_quest_tracker()
+	check(journal_view.quest_tracker.visible and journal_view.quest_tracker.text == "First Timber · Reward ready","compact tracker defaults to one ready reward")
+	colony.quests.record("transport",Resources.WOOD,2)
 	if claim_card != null:
 		(claim_card.get_node("CardBody/Action") as Button).pressed.emit()
 		check(menu.visible and journal_commands.has("quest_claim"),"claim keeps the quest journal open for feedback")
 		check(menu.summary.text.contains("First Timber reward claimed") and colony.logistics.inventory.get(Resources.PLANKS,0) == 2,"journal claim credits the reward and shows feedback")
-		check(not journal_view.quest_tracker.text.contains("First Timber"),"claimed reward is removed from tracker")
+		check(journal_view.quest_tracker.text == "First Haul · 2/3","after a claim the HUD features a mission in progress")
 	if tracker_card != null:
 		(tracker_card.get_node("CardBody/Action") as Button).pressed.emit()
 		check(not journal_view.quest_tracker.visible,"tracker can be hidden")
