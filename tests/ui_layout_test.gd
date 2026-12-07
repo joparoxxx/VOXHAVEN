@@ -163,12 +163,26 @@ func _run() -> void:
 	menu.command_requested.connect(journal_view._management_command)
 	var journal_commands: Array[String] = []
 	menu.command_requested.connect(func(command: String): journal_commands.append(command))
-	var claims := menu.cards.find_children("Action","Button",true,false)
-	check(claims.size() == 1,"quest journal has one claim action")
-	if claims.size() == 1:
-		(claims[0] as Button).pressed.emit()
-		check(menu.visible and journal_commands == ["quest_claim"],"claim keeps the quest journal open for feedback")
+	var claim_card: Node
+	var tracker_card: Node
+	for card in menu.cards.get_children():
+		if card.get_meta("command","") == "quest_claim": claim_card = card
+		if card.get_meta("command","") == "quest_tracker": tracker_card = card
+	check(claim_card != null and tracker_card != null,"journal has claim and tracker actions")
+	journal_view.quest_tracker = Label.new()
+	journal_view.add_child(journal_view.quest_tracker)
+	colony.quests.changed.connect(journal_view._update_quest_tracker)
+	if tracker_card != null:
+		(tracker_card.get_node("CardBody/Action") as Button).pressed.emit()
+		check(journal_view.quest_tracker.visible and journal_view.quest_tracker.text.contains("First Timber · Reward ready"),"tracker shows ready reward")
+	if claim_card != null:
+		(claim_card.get_node("CardBody/Action") as Button).pressed.emit()
+		check(menu.visible and journal_commands.has("quest_claim"),"claim keeps the quest journal open for feedback")
 		check(menu.summary.text.contains("First Timber reward claimed") and colony.logistics.inventory.get(Resources.PLANKS,0) == 2,"journal claim credits the reward and shows feedback")
+		check(not journal_view.quest_tracker.text.contains("First Timber"),"claimed reward is removed from tracker")
+	if tracker_card != null:
+		(tracker_card.get_node("CardBody/Action") as Button).pressed.emit()
+		check(not journal_view.quest_tracker.visible,"tracker can be hidden")
 	menu.hide()
 	journal_view.free()
 	check(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand","expand aspect")

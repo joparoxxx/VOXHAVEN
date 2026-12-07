@@ -250,6 +250,8 @@ var debug_badge: Button
 var debug_population: Label
 var speed_button: Button
 var quest_feedback := ""
+var quest_tracker_enabled := false
+var quest_tracker: Label
 var autosave_elapsed := 0.0
 var _autosave_worker := Thread.new()
 var hud_elapsed := 0.0
@@ -480,7 +482,10 @@ func _ready() -> void:
 	var time_row := HBoxContainer.new()
 	time_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	time_row.add_theme_constant_override("separation",4)
-	clock_plate.add_child(time_row)
+	var clock_contents := VBoxContainer.new()
+	clock_contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_plate.add_child(clock_contents)
+	clock_contents.add_child(time_row)
 	clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	time_row.add_child(clock_label)
 	alerts_button = Button.new()
@@ -489,6 +494,13 @@ func _ready() -> void:
 	MobileHud.compact_button(alerts_button, Vector2(56,44))
 	time_row.add_child(alerts_button)
 	alerts_button.pressed.connect(_open_alerts)
+	quest_tracker = Label.new()
+	quest_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_tracker.add_theme_font_size_override("font_size",14)
+	quest_tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_contents.add_child(quest_tracker)
+	quest_tracker.hide()
+	colony.quests.changed.connect(_update_quest_tracker)
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
 	panel.name = "Actions"
 	var controls := VBoxContainer.new()
@@ -1225,6 +1237,12 @@ func _management_command(command: String) -> void:
 		"quest_journal":
 			quest_feedback = ""
 			_open_management_section("Quest Journal")
+		"quest_tracker":
+			quest_tracker_enabled = not quest_tracker_enabled
+			quest_feedback = "Quest tracker shown." if quest_tracker_enabled else "Quest tracker hidden."
+			_update_quest_tracker()
+			colony_management.tabs.current_tab = 1
+			_refresh_management()
 		"quest_claim":
 			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
 			colony_management.tabs.current_tab = 1
@@ -1359,6 +1377,15 @@ func _station_rooms() -> String:
 		station_room_key = key
 		station_room_cache = {"workshop":Housing.station_room(world,colony.craft.station,colony.logistics.depot),"furnace":Housing.station_room(world,colony.furnace.station,colony.logistics.depot)}
 	return "Workshop: %s | Furnace: %s" % [station_room_cache["workshop"],station_room_cache["furnace"]]
+
+func _update_quest_tracker() -> void:
+	if quest_tracker == null: return
+	if not quest_tracker_enabled:
+		quest_tracker.hide()
+		return
+	var text := colony.quests.tracker_text()
+	if quest_tracker.text != text: quest_tracker.text = text
+	quest_tracker.visible = not text.is_empty()
 
 func _refresh_management() -> void:
 	if colony_management == null or not colony_management.visible:

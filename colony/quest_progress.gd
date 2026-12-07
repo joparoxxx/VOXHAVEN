@@ -9,6 +9,7 @@ const DEFINITIONS := {
 	DAILY: {"title":"Stone Supply","objective":"Mine Stone blocks","event":"mine","item":World.Block.STONE,"target":3,"reward_item":Resources.WOOD,"reward_count":2},
 }
 const IDS := [MAIN,DAILY]
+signal changed
 
 var _rows: Dictionary = {}
 var _daily_day := 1
@@ -26,6 +27,7 @@ func advance_day(day: int) -> void:
 		return
 	_daily_day = day
 	_rows[DAILY] = _new_row()
+	changed.emit()
 
 func record(event: String, item: int, amount: int) -> void:
 	if amount <= 0: return
@@ -33,6 +35,7 @@ func record(event: String, item: int, amount: int) -> void:
 		var definition: Dictionary = DEFINITIONS[id]
 		if definition["event"] == event and definition["item"] == item and not _complete(id):
 			_rows[id]["progress"] = mini(int(definition["target"]),int(_rows[id]["progress"])+amount)
+			changed.emit()
 
 func _complete(id: String) -> bool:
 	return int(_rows[id]["progress"]) == int(DEFINITIONS[id]["target"])
@@ -47,8 +50,18 @@ func claim_next(logistics, day: int) -> String:
 		logistics.inventory[item] = int(logistics.inventory.get(item,0))+count
 		_rows[id]["claimed"] = true
 		advance_day(day)
+		changed.emit()
 		return "%s reward claimed: %d %s" % [definition["title"],count,Resources.display_name(item)]
 	return "No mission reward to claim."
+
+func tracker_text() -> String:
+	var lines := PackedStringArray()
+	for id in IDS:
+		if _rows[id]["claimed"]: continue
+		var definition: Dictionary = DEFINITIONS[id]
+		var progress := "Reward ready" if _complete(id) else "%d/%d" % [_rows[id]["progress"],definition["target"]]
+		lines.append("%s · %s" % [definition["title"],progress])
+	return "\n".join(lines)
 
 func summary() -> String:
 	var lines := PackedStringArray()

@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Quest tracker
+- Quest Journal toggles a compact, session-only progress tracker below the clock. It listens for actual quest changes, shows completed missions awaiting reward, and drops claimed missions. It starts hidden and passes map input through.
+- Godot 4.5.1 UI layout and colony simulation regressions passed. Full Godot validation runs on push. Physical Android and APK NOT RUN. Separate daily filtering remains open along with Q3 colony ranks.
+
+
 ## 2026-12-07 — Quest Journal in Colony navigation
 - Added a Quest Journal entry using the existing mobile side panel and Colony management tabs. Open directly on the main and daily progress view. Claims return to the journal with feedback and keep the dialog open. Overview continues to show the compact progress summary.
 - Godot 4.5.1 UI layout regression checks real reward dispatch, stockpile credit, and persistent dialog visibility. Full Godot validation runs on push. Standalone tracker and physical Android verification remain pending.
