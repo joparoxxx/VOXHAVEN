@@ -33,6 +33,13 @@ func _catalog_and_claims() -> void:
 	invalid[Quests.MAIN].erase("prerequisites")
 	invalid[Quests.MAIN]["reward_item"] = -4
 	check(not Quests.catalog_issue(invalid).is_empty(),"invalid reward rejected")
+	var bad_rank := Quests.DEFINITIONS.duplicate(true)
+	bad_rank["establish_outpost"]["rank_goal"] = 5
+	check(not Quests.catalog_issue(bad_rank).is_empty(),"unavailable rank rejected")
+	var forged := quests.snapshot()
+	forged.rows["establish_outpost"] = {"progress":1,"claimed":true}
+	quests.restore(forged,1)
+	check(quests.state("establish_outpost") == "LOCKED" and quests.colony_xp == 0,"unearned rank receipt cannot grant progress or XP")
 	for id in Quests.DEFINITIONS:
 		var def: Dictionary = Quests.DEFINITIONS[id]
 		check(def.category in Quests.CATEGORIES and def.category != "All","known category for "+id)

@@ -2,6 +2,7 @@ extends SceneTree
 const Colony = preload("res://colony/colony_simulation.gd")
 const World = preload("res://world/voxel_world.gd")
 const Resources = preload("res://colony/resource_types.gd")
+const Save = preload("res://world/world_save.gd")
 const Progression = preload("res://colony/settlement_progression.gd")
 
 class FlatWorld extends "res://world/voxel_world.gd":
@@ -14,7 +15,9 @@ func _initialize() -> void:
 	var economy := _economy()
 	print("Nearby expedition return, cancellation and save: ","PASS" if survey else "FAIL")
 	print("Atomic barter and prerequisite research: ","PASS" if economy else "FAIL")
-	quit(0 if survey and economy else 1)
+	var outpost := _outpost_campaign()
+	print("Journal promotions, real rank gates and Outpost save receipts: ","PASS" if outpost else "FAIL")
+	quit(0 if survey and economy and outpost else 1)
 
 func _fixture() -> Colony:
 	var world := FlatWorld.new()
@@ -104,3 +107,70 @@ func _economy() -> bool:
 	var restored := _fixture()
 	restored.restore_production(data)
 	return restored.farm.researched_irrigation and restored.craft.researched_methods and restored.settlement_progress.trade_count == 1 and restored.settlement_progress.trade_day == c.clock.day() and not restored.accept_local_trade() and not restored.buy_research("irrigation")
+
+func _outpost_campaign() -> bool:
+	var c := _fixture()
+	var q := c.quests
+	if q.colony_level != 1 or q.state("establish_outpost") != "LOCKED": return false
+	# Supply the harvest commit; woodcut_stockpile_test covers the originating job.
+	c.woodcut.chopped.emit(Vector3i(4,50,0),3)
+	if not q.claim_next(c.logistics,1,"Main").begins_with("First Timber reward"): return false
+	if not c.start_survey(1).is_empty(): return false
+	for tick in 150:
+		c.advance(Colony.STEP)
+		if c.settlement_progress.mission.is_empty(): break
+	if not q.claim_next(c.logistics,1,"Exploration").begins_with("First Survey reward"): return false
+	for worker in c.colonists: worker.health = 100.0
+	if not c.promote_colony().contains("accessible bed"): return false
+	# An enclosed room with a traversable door and a two-cell bed.
+	for x in range(4):
+		for z in range(4):
+			c.terrain.set_block(Vector3i(x,52,z),World.Block.OAK_PLANK)
+			if (x in [0,3] or z in [0,3]) and Vector2i(x,z) != Vector2i(1,0):
+				for y in [50,51]: c.terrain.set_block(Vector3i(x,y,z),World.Block.OAK_PLANK)
+	if not c.terrain.place_furniture(Vector3i(2,50,1),"bed") or not c.terrain.place_furniture(Vector3i(1,50,0),"door"): return false
+	if not c.logistics.set_depot(Vector3i(1,50,-2)): return false
+	if c.promote_colony() != "Promoted to Camp.": return false
+	if not q.claim_next(c.logistics,1,"Main").begins_with("Found a Camp reward"): return false
+	if not c.promote_colony().contains("satellite stockpile") or c.logistics.add_satellite(Vector3i(6,50,0)) == 0: return false
+	if c.promote_colony() != "Promoted to Settlement.": return false
+	if not q.claim_next(c.logistics,1,"Main").begins_with("Establish a Settlement reward"): return false
+	c.terrain.land_claims.expanded.connect(c._record_land_claim)
+	var chunks: Array[Vector2i] = [Vector2i.ZERO]
+	c.terrain.land_claims.set_claims(chunks,true)
+	if not q.claim_next(c.logistics,1,"Exploration").begins_with("Stake a Claim reward"): return false
+	if not c.promote_colony().contains("Workshop methods research"): return false
+	if not c.farm.designate(Vector3i(5,49,3)) or not c.craft.set_station(Vector3i(5,50,2)): return false
+	# Four Planks and four Dressed Stone will be spent on the research chain.
+	c.logistics.inventory[Resources.PLANKS] = 8
+	c.logistics.inventory[Resources.DRESSED_STONE] = 10
+	if not c.buy_research("irrigation") or not c.buy_research("workshop"): return false
+	if not c.logistics.reserve_stock(91,Resources.DRESSED_STONE,1): return false
+	if not c.promote_colony().contains("6 unreserved Dressed Stone"): return false
+	c.logistics.release_stock(91)
+	if c.promote_colony() != "Promoted to Outpost." or q.state("establish_outpost") != "COMPLETED": return false
+	if c.logistics.available_units(Resources.DRESSED_STONE) != 6 or c.logistics.available_units(Resources.PLANKS) != 4: return false
+	var path := "user://outpost-rank-test.json"
+	var xp := q.colony_xp
+	for paid in [false,true]:
+		if not Save.save(c.terrain,path,[],c.logistics.snapshot(),{},{},[],{},{},{},false,[],[],{},c.clock.ticks,c.production_snapshot()): return false
+		var restored_world := Save.restore(path)
+		if restored_world == null: return false
+		var loaded := Colony.new()
+		loaded.initialize(c.logistics.depot)
+		loaded.terrain = restored_world
+		loaded.logistics.terrain = restored_world
+		loaded.logistics.restore(Save.restore_logistics(path))
+		loaded.restore_production(Save.restore_craft(path))
+		DirAccess.remove_absolute(path)
+		if loaded.logistics.satellites.size() != 1 or not loaded.settlement_progress.unlocked.has("workshop"): return false
+		if loaded.quests.colony_level != 4 or loaded.promote_colony() != "Outpost is the highest available rank.": return false
+		var payout := loaded.quests.claim_next(loaded.logistics,1,"Main")
+		if paid and payout != "No mission reward to claim.": return false
+		if not paid and not payout.begins_with("Establish an Outpost reward"): return false
+		if loaded.quests.colony_xp != xp+5 or loaded.logistics.available_units(Resources.DRESSED_STONE) != 8: return false
+		c = loaded
+	var legacy := c.production_snapshot()
+	for id in ["form_camp","establish_settlement","establish_outpost"]: legacy.quests.rows.erase(id)
+	c.restore_production(legacy)
+	return c.quests.state("establish_outpost") == "COMPLETED" and c.quests.colony_xp == xp+5

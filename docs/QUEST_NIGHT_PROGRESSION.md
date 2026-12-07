@@ -1,10 +1,10 @@
 # Quest and night progression implementation specification
 
-**Playable quest catalog on game/colony-foundation.** Six categories have 16 authored player missions. The existing world clock, jobs, terrain and stock ledger drive progress. Recruitment, enemy defeat and structure defense await the [RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04). The broader Night Director and encounter rollout are separate milestones.
+**Playable quest catalog on game/colony-foundation.** Six categories have 19 authored player missions. The existing world clock, jobs, terrain and stock ledger drive progress. Recruitment, enemy defeat and structure defense await the [RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04). The broader Night Director and encounter rollout are separate milestones.
 
 | Journal category | Playable missions |
 | --- | --- |
-| Main | First Timber, A Place to Call Home, Camp Stores, Settled In |
+| Main | First Timber, A Place to Call Home, Camp Stores, Settled In, Found a Camp, Establish a Settlement, Establish an Outpost |
 | Daily | Stone Supply, Timber Supply |
 | Exploration | First Survey, Stake a Claim |
 | Milestone | First Haul, First Foundations, First Harvest, Copper Vein, Workshop Order, Toolmaker |
@@ -46,7 +46,7 @@ Subscribe once to commit points around `colony_simulation.gd` and index active o
 
 ## Colony rank, cycle and encounters
 
-The playable starter ranks are Survivor, Camp, Settlement and Outpost. Quest claims grant XP alongside stockpile rewards. Camp requires 20 XP, First Timber claimed, two living colonists and an accessible bed. Settlement requires 35 XP, three living colonists, accessible housing, a satellite stockpile and four unreserved Planks. Outpost requires 45 XP, the Settlement infrastructure and supply checks, six unreserved Dressed Stone, and Workshop methods research. Promotion checks these requirements without spending stock. Later ranks remain planned.
+The playable starter ranks are Survivor, Camp, Settlement and Outpost. Quest claims grant XP alongside stockpile rewards. Camp requires 20 XP, First Timber claimed, two living colonists and an accessible bed. Settlement requires 35 XP, three living colonists, accessible housing, a satellite stockpile and four unreserved Planks. Outpost requires 45 XP, the Settlement infrastructure and supply checks, six unreserved Dressed Stone, and Workshop methods research. Promotion checks these requirements without spending stock. The Journal lists missing requirements under All and Main. Each of the three promotions finishes a main quest and pays 5 XP on claim. Camp also pays 2 Planks. Settlement and Outpost each pay 2 Dressed Stone. Earlier saves qualify using their validated permanent rank and retain any prior claim receipts. Level 4 closes this questline.
 
 
 - Define the 12 ranks from Survivor through Empire as data rows with XP, population, completed mains, infrastructure, available stock and technology predicates. Count completed structures and applicable research from the simulation. Keep progression independent of night. Gate unlocks on actual assets and gameplay handlers. Keep late ranks pending where recruitment, infrastructure or technology is unavailable. Preserve supported Wood/Stone/Copper/Iron/Diamond/final-tier equipment and optional Gold where supported.

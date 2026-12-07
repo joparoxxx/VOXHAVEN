@@ -1,5 +1,12 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Main questline through Outpost
+- Current phase: Q1–Q3 and Q7, Survivor through Outpost (Level 4).
+- Completed: three rank missions and one-time claims. The Journal shows missing promotion requirements under All and Main. Existing colonies receive credit for earned ranks.
+- Modified: quest ledger, WorldView and Journal help, quest catalog, settlement progression and UI regressions, README and quest roadmap.
+- Verified: 43/43 local gameplay suites. Godot 4.5.1 integration fixture reached all three promotions with a furnished room, satellite, survey, research and stock reservations. Saved to disk before and after the Outpost reward and verified the XP and stock receipt. The fixture supplies the harvest commit and research materials. Separate rendered UI regression at 854×480 passed.
+- Pending: physical Android touch and save/resume check. Level 4 is the endpoint of this milestone.
+
 ## 2026-12-07 — Terrain and colony frame-time investigation
 
 - Current phase: Q8 stability on `game/colony-foundation`.

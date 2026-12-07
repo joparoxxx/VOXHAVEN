@@ -2,7 +2,9 @@
 
 Tap **Quests** beside the clock to open the Quest Journal. The HUD shows one mission by default, prioritizing rewards ready to claim. Use **Toggle quest tracker** in the Journal to hide or show this line.
 
-The Journal has 16 playable missions in six categories. Choose a category to see objectives, rewards and available claims. **First Watch** runs from nightfall to dawn, **First Aid** starts when a Medic finds a patient, and **A Place to Call Home** checks the furnished House Shell. See the [full mission list](docs/QUEST_NIGHT_PROGRESSION.md).
+The Journal has 19 playable missions in six categories. Choose a category to see objectives, rewards and available claims. **First Watch** runs from nightfall to dawn, **First Aid** starts when a Medic finds a patient, and **A Place to Call Home** checks the furnished House Shell. See the [full mission list](docs/QUEST_NIGHT_PROGRESSION.md).
+
+Choose **Main missions** to see what your next rank still needs. When ready, open **Actions → Promote colony**, then **Claim mission reward**. Found a Camp, Establish a Settlement and Establish an Outpost follow the colony from Level 1 to Level 4. Existing colonies can claim rewards for ranks they already earned.
 
 For **First Foundations**, order a Builder to place 3 permanent Dirt, Stone or Oak Plank blocks. Tap **Quests → Claim mission reward** to collect 2 Dressed Stone and 5 Colony XP.
 

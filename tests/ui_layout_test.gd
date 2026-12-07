@@ -165,6 +165,7 @@ func _run() -> void:
 	menu.quest_filter.select(0)
 	menu.quest_filter.item_selected.emit(0)
 	check(menu.summary.text.contains("First Timber — Reward ready"),"quest progress reaches the journal")
+	check(menu.summary.text.contains("Camp needs") and menu.summary.text.contains("claim First Timber"),"Journal shows the next promotion requirements")
 	menu.command_requested.connect(journal_view._management_command)
 	var journal_commands: Array[String] = []
 	menu.command_requested.connect(func(command: String): journal_commands.append(command))

@@ -34,6 +34,9 @@ const DEFINITIONS := {
 	"camp_stores": {"category":"Main","title":"Camp Stores","objective":"Deliver fresh Wood after establishing Camp","event":"transport","item":Resources.WOOD,"target":6,"prerequisites":[FIRST_HAUL],"min_level":2,"min_night":1,"reward_item":Resources.DRESSED_STONE,"reward_count":3,"xp":10},
 	TEST: {"category":"Milestone","title":"Test Delivery","objective":"Complete the developer sandbox delivery","event":"sandbox_delivery","target":1,"reward_item":Resources.WOOD,"reward_count":1,"xp":1},
 	CAPSTONE: {"category":"Main","title":"Settled In","objective":"Complete First Timber, First Haul and First Foundations","requires":[MAIN,FIRST_HAUL,FIRST_FOUNDATIONS],"target":3,"reward_item":Resources.PLANKS,"reward_count":3,"xp":10},
+	"form_camp": {"category":"Main","title":"Found a Camp","objective":"Promote the colony to Camp","rank_goal":2,"target":1,"reward_item":Resources.PLANKS,"reward_count":2,"xp":5},
+	"establish_settlement": {"category":"Main","title":"Establish a Settlement","objective":"Promote the colony to Settlement","rank_goal":3,"target":1,"reward_item":Resources.DRESSED_STONE,"reward_count":2,"xp":5},
+	"establish_outpost": {"category":"Main","title":"Establish an Outpost","objective":"Promote the colony to Outpost","rank_goal":4,"target":1,"reward_item":Resources.DRESSED_STONE,"reward_count":2,"xp":5},
 }
 signal completed(title: String)
 signal changed
@@ -71,7 +74,9 @@ static func catalog_issue(catalog: Dictionary) -> String:
 		for field in ["target","reward_count","xp"]:
 			if not entry.get(field) is int or entry[field] < 1 or entry[field] > MAX_XP: return "Invalid "+field+" for "+id
 		if not entry.get("reward_item") is int or not Resources.is_valid(entry.reward_item): return "Invalid reward for "+id
-		if entry.get("event","") not in EVENTS and not entry.has("requires"): return "Unknown objective for "+id
+		if entry.has("rank_goal"):
+			if not entry.rank_goal is int or entry.rank_goal < 2 or entry.rank_goal > RANKS.size() or entry.target != 1: return "Invalid rank goal for "+id
+		elif entry.get("event","") not in EVENTS and not entry.has("requires"): return "Unknown objective for "+id
 		if entry.has("optional_event") and entry.optional_event not in EVENTS: return "Unknown optional objective for "+id
 		for field in ["prerequisites","requires"]:
 			if not entry.get(field,[]) is Array: return "Invalid prerequisites for "+id
@@ -148,6 +153,7 @@ func state(id: String) -> String:
 	if id in [NIGHT,EMERGENCY] and not row.get("started",false): return "LOCKED"
 	if id == CAPSTONE and row["progress"] == 0: return "LOCKED"
 	var definition := _definition(id)
+	if colony_level < int(definition.get("rank_goal",1))-1: return "LOCKED"
 	if colony_level < int(definition.get("min_level",1)) or _night_number < int(definition.get("min_night",0)): return "LOCKED"
 	for required in definition.get("prerequisites",[]):
 		if not is_complete(required): return "LOCKED"
@@ -257,8 +263,10 @@ func _reward_xp(id: String) -> int:
 func rank_summary() -> String:
 	return "Colony Lv %d · %s · %d XP" % [colony_level,RANKS[colony_level-1]["name"],colony_xp]
 
-func promote(population: int, beds: int, depots: int, planks: int, dressed_stone: int = 0, workshop_researched: bool = false) -> String:
-	if colony_level >= RANKS.size(): return "%s is the highest available rank." % RANKS.back()["name"]
+func rank_limit_text() -> String:
+	return "%s is the highest available rank." % RANKS.back()["name"]
+
+func _rank_needs(population: int, beds: int, depots: int, planks: int, dressed_stone: int, workshop_researched: bool) -> PackedStringArray:
 	var next_rank: Dictionary = RANKS[colony_level]
 	var missing := PackedStringArray()
 	if colony_xp < int(next_rank["xp"]): missing.append("%d Colony XP" % next_rank["xp"])
@@ -270,8 +278,25 @@ func promote(population: int, beds: int, depots: int, planks: int, dressed_stone
 	var stone_required := int(next_rank.get("dressed_stone",0))
 	if dressed_stone < stone_required: missing.append("%d unreserved Dressed Stone" % stone_required)
 	if next_rank.get("workshop",false) and not workshop_researched: missing.append("Workshop methods research")
+	return missing
+
+func rank_guidance(population: int, beds: int, depots: int, planks: int, dressed_stone: int, workshop_researched: bool) -> String:
+	if colony_level >= RANKS.size(): return rank_limit_text()
+	var rank_name: String = RANKS[colony_level]["name"]
+	var missing := _rank_needs(population,beds,depots,planks,dressed_stone,workshop_researched)
+	if missing.is_empty(): return "Ready for %s. Open Actions and choose Promote colony." % rank_name
+	return "%s needs %s." % [rank_name,", ".join(missing)]
+
+func promote(population: int, beds: int, depots: int, planks: int, dressed_stone: int = 0, workshop_researched: bool = false) -> String:
+	if colony_level >= RANKS.size(): return rank_limit_text()
+	var next_rank: Dictionary = RANKS[colony_level]
+	var missing := _rank_needs(population,beds,depots,planks,dressed_stone,workshop_researched)
 	if not missing.is_empty(): return "%s needs %s." % [next_rank["name"],", ".join(missing)]
 	colony_level += 1
+	for id in quest_ids:
+		if _definition(id).get("rank_goal",0) == colony_level:
+			_rows[id]["progress"] = 1
+			completed.emit(_definition(id)["title"])
 	changed.emit()
 	return "Promoted to %s." % next_rank["name"]
 
@@ -307,6 +332,8 @@ func summary(category_filter: String = "All", show_rewards: bool = false) -> Str
 		if lifecycle == "LOCKED":
 			if id == NIGHT: description = "Available at nightfall"
 			elif id == EMERGENCY: description = "Available when a Medic takes a patient"
+			elif definition.has("rank_goal"):
+				description = "Reach %s first" % RANKS[int(definition["rank_goal"])-2]["name"]
 			elif definition.has("prerequisites"):
 				var gates := PackedStringArray()
 				for required in definition["prerequisites"]: gates.append(DEFINITIONS[required]["title"])
@@ -343,7 +370,7 @@ func restore(saved: Variant, day: int, has_completed_survey: bool = false) -> vo
 	var rows = saved.get("rows",{})
 	if not rows is Dictionary: return
 	for id in quest_ids:
-		if id not in [DAILY,FIRST_SURVEY,CAPSTONE,NIGHT,EMERGENCY]: _restore_row(id,rows.get(id))
+		if id not in [DAILY,FIRST_SURVEY,CAPSTONE,NIGHT,EMERGENCY] and not _definition(id).has("rank_goal"): _restore_row(id,rows.get(id))
 	_night_started = _counter(saved.get("night_started"),day)
 	_night_number = maxi(_night_started,_counter(saved.get("night_number"),day))
 	for id in [NIGHT,EMERGENCY]:
@@ -382,6 +409,15 @@ func restore(saved: Variant, day: int, has_completed_survey: bool = false) -> vo
 	var saved_level := maxi(1,_counter(saved.get("colony_level"),RANKS.size()))
 	if _rows[MAIN]["claimed"] and colony_xp >= int(RANKS[saved_level-1]["xp"]):
 		colony_level = saved_level
+	# Promotion is permanent. Older saves can claim each earned rank once.
+	for id in quest_ids:
+		var definition := _definition(id)
+		if not definition.has("rank_goal") or colony_level < int(definition.rank_goal): continue
+		_rows[id]["progress"] = 1
+		if rows.get(id) is Dictionary and rows[id].get("claimed") == true:
+			_rows[id]["claimed"] = true
+			receipt_xp += _reward_xp(id)
+	colony_xp = maxi(colony_xp,receipt_xp)
 	_roll_daily(day)
 	_index_events()
 

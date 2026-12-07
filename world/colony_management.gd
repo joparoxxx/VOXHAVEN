@@ -23,7 +23,7 @@ const PAGES := {
 		["Claim mission reward","Collect a completed reward from the selected mission category.","checklist","quest_claim"],
 		["Cancel night watch","Leave the active watch and try again at the next nightfall.","close","quest_cancel_watch"],
 		["Toggle quest tracker","Show or hide mission progress below the clock.","checklist","quest_tracker"],
-		["Promote colony","Check the next rank requirements and promote when eligible.","research","colony_promote"]],
+		["Promote colony","Check missing requirements in Main missions. For Workshop methods, finish a survey, designate a farm plot and workshop, then research Irrigation methods followed by Workshop methods.","research","colony_promote"]],
 	"Colonists": [
 		["Profiles & occupations","Miner, Timber, Hauler and Builder; wellbeing and names.","job","profile"],
 		["Work priorities","Per-colonist task priority matrix.","sort",""],

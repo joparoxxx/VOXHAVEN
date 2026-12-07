@@ -36,6 +36,7 @@ const BlueprintCopy = preload("res://colony/blueprint_copy.gd")
 const Housing = preload("res://colony/housing.gd")
 var copied_blueprint: Dictionary = {}
 var housing_cache: Dictionary = {}
+var journal_rank_guide := ""
 var housing_revision := -1
 var housing_world_id := -1
 var housing_depot := Vector3i.ZERO
@@ -1437,14 +1438,19 @@ func _management_command(command: String) -> void:
 
 # Geometry assessment only when the management section is visible and
 # world identity/revision or depot changes. Supply and population are live.
-func _housing_summary() -> String:
-	if world == null: return "Housing unavailable"
+func _housing_assessment() -> Dictionary:
+	if world == null: return {}
 	var depot: Vector3i = colony.logistics.depot
 	if housing_world_id != world.get_instance_id() or housing_revision != world.edit_revision or housing_depot != depot:
 		housing_cache = Housing.assess(world,depot)
 		housing_world_id = world.get_instance_id()
 		housing_revision = world.edit_revision
 		housing_depot = depot
+	return housing_cache
+
+func _housing_summary() -> String:
+	if world == null: return "Housing unavailable"
+	_housing_assessment()
 	var report := Housing.capacity(housing_cache,colony.living_workers(),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER))
 	var readiness := Housing.growth_readiness(housing_cache,colony.living_workers(),colony.logistics.available_units(ResourceTypes.FOOD),colony.logistics.available_units(ResourceTypes.DRINKING_WATER),colony.daily_economy)
 	return "Housing: %d furnished rooms | %d beds | %d accessible (bounded search) | %d unchecked\nPopulation: %d | Supply-supported: %d | Unhoused: %d | Spare: %d\nOne meal and drink per supported resident; stock snapshot only. Recruitment remains disabled." % [housing_cache.get("rooms",0),housing_cache.get("beds",0),report["housing"],housing_cache.get("unchecked",0),report["living"],report["supported"],report["unhoused"],report["spare"]]+"\n"+readiness
@@ -1459,6 +1465,14 @@ func _station_rooms() -> String:
 
 func _quest_category() -> String:
 	return colony.quests.CATEGORIES[colony_management.quest_filter.selected]
+
+func _journal_rank_guidance() -> String:
+	if _quest_category() not in ["All","Main"]: return ""
+	if colony.quests.colony_level == colony.quests.RANKS.size(): return colony.quests.rank_limit_text()
+	var stock = colony.logistics
+	return colony.quests.rank_guidance(colony.living_workers(),int(_housing_assessment().get("accessible",0)),
+		stock.satellites.size(),stock.available_units(ResourceTypes.PLANKS),stock.available_units(ResourceTypes.DRESSED_STONE),
+		colony.settlement_progress.unlocked.has("workshop"))
 
 func _on_quest_completed(title: String) -> void:
 	quest_feedback = title+" complete · Claim in the Quest Journal"
@@ -1487,8 +1501,14 @@ func _refresh_management() -> void:
 			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
 			result += "\n\n"+colony.quests.rank_summary()+"\n"+colony.quests.summary()
 		"Quest Journal":
-			result = colony.quests.rank_summary()+"\n"+colony.quests.summary(_quest_category(),true)
-			if not quest_feedback.is_empty(): result += "\n\n"+quest_feedback
+			var new_guide := _journal_rank_guidance()
+			if journal_rank_guide != new_guide and quest_feedback == journal_rank_guide: quest_feedback = ""
+			journal_rank_guide = new_guide
+			var lines := PackedStringArray([colony.quests.rank_summary()])
+			if not quest_feedback.is_empty(): lines.append(quest_feedback)
+			if not journal_rank_guide.is_empty() and journal_rank_guide != quest_feedback: lines.append(journal_rank_guide)
+			lines.append(colony.quests.summary(_quest_category(),true))
+			result = "\n".join(lines)
 		"Colonists":
 			var lines := PackedStringArray()
 			for worker in colony.colonists:
@@ -2408,7 +2428,9 @@ func update_info() -> void:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
 		_refresh_storage_dialog()
-	if colony_management != null and colony_management.section_name() != "Quest Journal": _refresh_management()
+	if colony_management != null and colony_management.visible:
+		if colony_management.section_name() != "Quest Journal" or journal_rank_guide != _journal_rank_guidance():
+			_refresh_management()
 	if action_mode == "Move colonist" and _controlled_worker() == null:
 		var live := _move_ids()
 		if move_group_enabled and not live.is_empty():
