@@ -128,6 +128,11 @@ func _initialize() -> void:
 		quit(1)
 		return
 	print("Colony ranks, XP and migration: PASS")
+	if not _daily_templates_test():
+		printerr("FAIL: daily templates, rollover or reload")
+		quit(1)
+		return
+	print("Daily template eligibility, rollover and reload: PASS")
 	print("Quest job events, daily rollover and reward save: PASS")
 
 	print("Colony simulation, needs, wildlife, crafting, construction, copper processing and equipment work wear passed")
@@ -990,3 +995,32 @@ func _rank_test() -> bool:
 	saved["quests"].erase("colony_xp")
 	copy.restore_production(saved)
 	return copy.quests.colony_level == 1 and copy.quests.colony_xp == 25
+
+func _daily_templates_test() -> bool:
+	var colony := Colony.new()
+	colony.initialize(Vector3i.ZERO)
+	if not colony.set_role(colony.colonists[0].id,"Woodcutter"): return false
+	colony.quests.record("mine",World.Block.STONE,3)
+	colony.clock.restore(Clock.TICKS_PER_DAY-1)
+	colony.advance(Colony.STEP)
+	if not colony.quests.summary().contains("Daily (Day 1) · Stone Supply — Reward ready"): return false
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(colony.production_snapshot()))
+	var restored := Colony.new()
+	restored.initialize(Vector3i.ZERO)
+	restored.clock.restore(colony.clock.ticks)
+	restored.restore_production(saved)
+	if not restored.quests.claim_next(restored.logistics,2).begins_with("Stone Supply reward claimed"): return false
+	if not restored.quests.summary().contains("Daily (Day 2) · Timber Supply — Harvest Wood from trees (0/6)"): return false
+	restored.quests.record("mine",World.Block.STONE,3)
+	restored.quests.record("chop",Resources.WOOD,3)
+	if not restored.quests.summary().contains("Daily (Day 2) · Timber Supply — Harvest Wood from trees (3/6)"): return false
+	var timber_save: Dictionary = JSON.parse_string(JSON.stringify(restored.production_snapshot()))
+	restored.restore_production(timber_save)
+	restored.quests.record("chop",Resources.WOOD,3)
+	if not restored.quests.summary().contains("Timber Supply — Reward ready"): return false
+	if not restored.quests.claim_next(restored.logistics,2).begins_with("First Timber reward claimed"): return false
+	if not restored.quests.claim_next(restored.logistics,2).begins_with("Timber Supply reward claimed"): return false
+	if restored.quests.colony_xp != 30 or restored.logistics.available_units(Resources.PLANKS) != 4: return false
+	restored.clock.restore(Clock.TICKS_PER_DAY*3-1)
+	restored.advance(Colony.STEP)
+	return restored.quests.summary().contains("Daily (Day 4) · Stone Supply")

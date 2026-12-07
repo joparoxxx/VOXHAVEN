@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Daily mission variety
+- Even-numbered days offer Timber Supply when a living Woodcutter has a tool eligible for chopping. Other days keep Stone Supply. The offered template is fixed at rollover. An older completed daily keeps its reward and the following eligible offer is saved.
+- Timber Supply rewards 2 Planks and 5 Colony XP after 6 Wood from committed chops. Existing saves without a template continue as Stone Supply. Godot 4.5.1 simulation and UI layout pass locally. Full validation runs on push. Android and APK NOT RUN.
+
+
 ## 2026-12-07 — Outpost promotion
 - Outpost requires 45 Colony XP, the existing Settlement checks, six unreserved Dressed Stone and Workshop methods. Promotion uses existing stock availability and research state. Rank 4 persists in the existing save.
 - Godot 4.5.1 simulation, settlement progression and UI layout passed. Full validation runs on push. Further ranks and daily templates remain pending. Android and APK NOT RUN.

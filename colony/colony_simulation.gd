@@ -645,7 +645,12 @@ func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 		elapsed += STEP
 		clock.advance_tick()
 		if clock.ticks % Clock.TICKS_PER_DAY == 0:
-			quests.advance_day(clock.day())
+			var timber_eligible := false
+			for worker in colonists:
+				if worker.health > 0.0 and worker.job_role == "Woodcutter" and worker.can_work("chop"):
+					timber_eligible = true
+					break
+			quests.advance_day(clock.day(),timber_eligible)
 		_update_survey()
 		_update_environment()
 		_update_events()
