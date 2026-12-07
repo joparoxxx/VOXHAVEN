@@ -330,7 +330,11 @@ func _try_rest(c: Colonist) -> bool:
 # Stable worker IDs and optional v1 data; paths/claims are rebuilt on load.
 func promote_colony() -> String:
 	var housing := ColonyHousing.assess(terrain,logistics.depot)
-	return quests.promote(living_workers(),int(housing["accessible"]),logistics.satellites.size(),logistics.available_units(Resources.PLANKS))
+	return quests.promote(
+		living_workers(),int(housing["accessible"]),logistics.satellites.size(),
+		logistics.available_units(Resources.PLANKS),logistics.available_units(Resources.DRESSED_STONE),
+		settlement_progress.unlocked.has("workshop")
+	)
 
 func living_workers() -> int:
 	var total := 0

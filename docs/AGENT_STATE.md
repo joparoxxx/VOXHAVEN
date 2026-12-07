@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Outpost promotion
+- Outpost requires 45 Colony XP, the existing Settlement checks, six unreserved Dressed Stone and Workshop methods. Promotion uses existing stock availability and research state. Rank 4 persists in the existing save.
+- Godot 4.5.1 simulation, settlement progression and UI layout passed. Full validation runs on push. Further ranks and daily templates remain pending. Android and APK NOT RUN.
+
+
 ## 2026-12-07 — Q3 starter colony ranks
 - Quest reward claims award 20 Colony XP for First Timber and 5 for Stone Supply. Colony Overview and Quest Journal show rank and XP. Journal promotion validates living population, accessible furnished housing, stockpile infrastructure and unreserved materials as applicable.
 - Survivor, Camp and Settlement are available. Rank and XP use the existing quest save record. Legacy quest saves credit only receipts still present. No content gates were added to existing features.

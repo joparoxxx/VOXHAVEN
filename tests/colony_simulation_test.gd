@@ -972,12 +972,20 @@ func _rank_test() -> bool:
 	if not quests.promote(3,1,0,3).contains("satellite stockpile"): return false
 	if not quests.promote(3,1,1,3).contains("unreserved Planks"): return false
 	if quests.promote(3,1,1,4) != "Promoted to Settlement.": return false
+	for day in [4,5]:
+		quests.advance_day(day)
+		quests.record("mine",World.Block.STONE,3)
+		quests.claim_next(stock,day)
+	if not quests.promote(3,1,1,4,6,false).contains("Workshop methods research"): return false
+	if not quests.promote(3,1,1,4,5,true).contains("unreserved Dressed Stone"): return false
+	if quests.promote(3,1,1,4,6,true) != "Promoted to Outpost.": return false
+	if quests.promote(3,1,1,4,6,true) != "Outpost is the highest available rank.": return false
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(colony.production_snapshot()))
 	var copy := Colony.new()
 	copy.initialize(Vector3i.ZERO)
-	copy.clock.restore(Clock.TICKS_PER_DAY*2)
+	copy.clock.restore(Clock.TICKS_PER_DAY*4)
 	copy.restore_production(saved)
-	if copy.quests.colony_level != 3 or copy.quests.colony_xp != 35: return false
+	if copy.quests.colony_level != 4 or copy.quests.colony_xp != 45: return false
 	saved["quests"].erase("colony_level")
 	saved["quests"].erase("colony_xp")
 	copy.restore_production(saved)

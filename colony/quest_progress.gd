@@ -14,6 +14,7 @@ const RANKS := [
 	{"name":"Survivor","xp":0,"population":0,"beds":0,"depots":0,"planks":0},
 	{"name":"Camp","xp":20,"population":2,"beds":1,"depots":0,"planks":0},
 	{"name":"Settlement","xp":35,"population":3,"beds":1,"depots":1,"planks":4},
+	{"name":"Outpost","xp":45,"population":3,"beds":1,"depots":1,"planks":4,"dressed_stone":6,"workshop":true},
 ]
 const MAX_XP := 10000000
 var colony_xp := 0
@@ -68,8 +69,8 @@ func claim_next(logistics, day: int) -> String:
 func rank_summary() -> String:
 	return "Colony Lv %d · %s · %d XP" % [colony_level,RANKS[colony_level-1]["name"],colony_xp]
 
-func promote(population: int, beds: int, depots: int, planks: int) -> String:
-	if colony_level >= RANKS.size(): return "Settlement is the highest available rank."
+func promote(population: int, beds: int, depots: int, planks: int, dressed_stone: int = 0, workshop_researched: bool = false) -> String:
+	if colony_level >= RANKS.size(): return "%s is the highest available rank." % RANKS.back()["name"]
 	var next_rank: Dictionary = RANKS[colony_level]
 	var missing := PackedStringArray()
 	if colony_xp < int(next_rank["xp"]): missing.append("%d Colony XP" % next_rank["xp"])
@@ -78,6 +79,9 @@ func promote(population: int, beds: int, depots: int, planks: int) -> String:
 	if beds < int(next_rank["beds"]): missing.append("an accessible bed in an enclosed room")
 	if depots < int(next_rank["depots"]): missing.append("a satellite stockpile")
 	if planks < int(next_rank["planks"]): missing.append("%d unreserved Planks" % next_rank["planks"])
+	var stone_required := int(next_rank.get("dressed_stone",0))
+	if dressed_stone < stone_required: missing.append("%d unreserved Dressed Stone" % stone_required)
+	if next_rank.get("workshop",false) and not workshop_researched: missing.append("Workshop methods research")
 	if not missing.is_empty(): return "%s needs %s." % [next_rank["name"],", ".join(missing)]
 	colony_level += 1
 	changed.emit()

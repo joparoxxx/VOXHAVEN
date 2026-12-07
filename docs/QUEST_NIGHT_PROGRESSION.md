@@ -35,7 +35,7 @@ Subscribe once to commit points around `colony_simulation.gd` and index active o
 
 ## Colony rank, cycle and encounters
 
-The playable starter ranks are Survivor, Camp and Settlement. Quest claims grant XP alongside stockpile rewards. Camp requires 20 XP, First Timber claimed, two living colonists and an accessible bed. Settlement requires 35 XP, three living colonists, accessible housing, a satellite stockpile and four unreserved Planks. Promotion checks these requirements without spending stock. Later ranks and research gates remain planned.
+The playable starter ranks are Survivor, Camp, Settlement and Outpost. Quest claims grant XP alongside stockpile rewards. Camp requires 20 XP, First Timber claimed, two living colonists and an accessible bed. Settlement requires 35 XP, three living colonists, accessible housing, a satellite stockpile and four unreserved Planks. Outpost requires 45 XP, the Settlement infrastructure and supply checks, six unreserved Dressed Stone, and Workshop methods research. Promotion checks these requirements without spending stock. Later ranks remain planned.
 
 
 - Define the 12 ranks from Survivor through Empire as data rows with XP, population, completed mains, infrastructure, available stock and technology predicates. Count completed structures and applicable research from the simulation. Keep progression independent of night. Gate unlocks on actual assets and gameplay handlers. Keep late ranks pending where recruitment, infrastructure or technology is unavailable. Preserve supported Wood/Stone/Copper/Iron/Diamond/final-tier equipment and optional Gold where supported.
