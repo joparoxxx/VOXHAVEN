@@ -32,6 +32,7 @@ const PAGES := {
 		["Mine / harvest","Designate digging, ore and tree work using the unified tool.","mine","mine"],
 		["Select area","Drag to select an area; choose Mine or Place, then confirm.","select","select"],
 		["Cancel order","Select a designation to cancel it.","cancel_order","cancel"],
+		["Cancel remaining area batches","Keep orders already in the queue.","cancel_order","cancel_pending_area"],
 		["Clear preview","Clear selection only; queued jobs remain.","clear_selection","clear"],
 		["Priorities & assignments","Reorder queued work and inspect blocked reasons.","sort",""]],
 	"Inventory": [

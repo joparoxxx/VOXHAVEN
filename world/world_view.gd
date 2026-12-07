@@ -90,6 +90,8 @@ var main_bar: HFlowContainer
 var mobile_panel: MobileHud
 var hud_destinations: Dictionary = {}
 var preferred_area_intent := ""
+var pending_area: Dictionary = {}
+const AREA_BATCH_COLUMNS := 8
 var discard_preview_dialog: ConfirmationDialog
 var pending_hud_page := ""
 var placement_confirm: Button
@@ -1202,11 +1204,73 @@ func _choose_area_intent(intent: String) -> void:
 
 func _confirm_area_intent() -> void:
 	if selection_stage != 2 or camera_control_enabled or area_intent not in ["Mine","Place"]: return
-	if selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS or area_editing: return
+	if selection_count() <= 0 or area_editing: return
+	if _needs_area_batches():
+		_queue_area_batches()
+		return
 	if area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size():
 		_selection_status()
 		return
 	select_action(area_intent)
+
+func _needs_area_batches() -> bool:
+	if selection_count() > colony.dig.MAX_COLUMNS: return true
+	return area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS
+
+func _can_batch_area() -> bool:
+	if area_shape != TerrainPlan.Shape.AREA or not area_cell_edits.is_empty(): return false
+	if area_intent == "Place": return area_build_mode in [TerrainPlan.BuildMode.FILL,TerrainPlan.BuildMode.FLOOR]
+	return area_intent == "Mine" and area_mine_mode in [TerrainPlan.MineMode.EXCAVATE,TerrainPlan.MineMode.LEVEL,TerrainPlan.MineMode.LAYER]
+
+func _queue_area_batches() -> void:
+	if not _can_batch_area():
+		status.text = "For a large selection, use Area with Fill, Floor, Excavate, Level or Layer."
+		return
+	if not pending_area.is_empty():
+		status.text = "An area is already waiting. See Work orders."
+		return
+	var first := Vector2i(mini(selection_first.x,selection_last.x),mini(selection_first.z,selection_last.z))
+	var width := absi(selection_first.x-selection_last.x)+1
+	pending_area = {"intent":area_intent,"first":first,"width":width,"count":selection_count(),"cursor":0,"anchor":selection_first}
+	if area_intent == "Place":
+		pending_area["block"] = area_material_selector.get_selected_id()
+		pending_area["height"] = TerrainPlan.build_height(area_build_mode,0,place_height)
+		pending_area["group"] = colony.builder.begin_area()
+	else:
+		pending_area["mode"] = area_mine_mode
+		pending_area["depth"] = dig_depth
+	clear_selection()
+	action_mode = "Pan"
+	_update_action_buttons()
+	status.text = "Large area queued in batches. See Colony → Work orders."
+
+func _feed_area_batch() -> void:
+	if pending_area.is_empty(): return
+	var plan := pending_area
+	var placing: bool = plan["intent"] == "Place"
+	var available := BuilderJobs.MAX_ORDERS-colony.builder.orders.size() if placing else colony.dig.MAX_COLUMNS-colony.dig.columns.size()
+	var height: int = plan.get("height",1)
+	var limit := mini(AREA_BATCH_COLUMNS,mini(available/height,int(plan["count"])-int(plan["cursor"])))
+	if limit <= 0: return
+	var keys: Array[Vector2i] = []
+	var first: Vector2i = plan["first"]
+	var width: int = plan["width"]
+	for index in range(int(plan["cursor"]),int(plan["cursor"])+limit):
+		keys.append(first+Vector2i(index%width,index/width))
+	var anchor: Vector3i = plan["anchor"]
+	if placing:
+		var markers: Array[Vector3i] = []
+		for key in keys:
+			_queue_build_column(key,anchor.y+1,height,int(plan["block"]),int(plan["group"]),markers)
+		if not markers.is_empty(): show_build_markers(markers)
+	else:
+		var mode: int = plan["mode"]
+		var excavation := TerrainPlan.excavation(world,keys,anchor,mode,int(plan["depth"]))
+		var result := WorkOrders.shaped_area(world,colony.mining,colony.woodcut,colony.dig,keys,excavation["bounds"],mode != TerrainPlan.MineMode.LAYER,true)
+		for tree in result["trees"]: show_woodcut_marker(tree)
+	plan["cursor"] += limit
+	if plan["cursor"] >= plan["count"]:
+		pending_area = {}
 
 func _open_alerts() -> void:
 	if colony_management == null: return
@@ -1243,6 +1307,9 @@ func _management_command(command: String) -> void:
 			_update_quest_tracker()
 			colony_management.tabs.current_tab = 1
 			_refresh_management()
+		"cancel_pending_area":
+			pending_area.clear()
+			status.text = "Remaining area batches cancelled. Existing orders are still queued."
 		"quest_claim":
 			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
 			colony_management.tabs.current_tab = 1
@@ -1418,6 +1485,7 @@ func _refresh_management() -> void:
 				counts[reason] = int(counts.get(reason,0))+1
 			for reason in counts: waiting.append("Dig: %d × %s" % [int(counts[reason]),reason])
 			waiting.append("High priority: %d excavation columns / %d build orders" % [colony.dig.priority_columns.size(),colony.builder.priority_orders.size()])
+			if not pending_area.is_empty(): waiting.append("Waiting for queue space: %d area columns" % (int(pending_area["count"])-int(pending_area["cursor"])))
 			result = "Completed this session: %d mined, %d built\n" % [session_mined,session_built]
 			result += "Excavation: %d blocks remaining | %d active targets | %d paused columns\nMine assigned: %d | Timber: %d | Build: %d remaining, %d assigned, %d paused\n%s" % [colony.dig.remaining_blocks(),colony.dig.active.size(),colony.dig.paused_columns.size(),colony.mining.assignments.size(),colony.woodcut.designations.size(),colony.builder.orders.size(),colony.builder.assignments.size(),colony.builder.paused_orders.size(),"\n".join(waiting)]
 		"Inventory":
@@ -2422,7 +2490,7 @@ func _selection_status() -> void:
 		return
 	_update_action_buttons()
 	if selection_count() > colony.dig.MAX_COLUMNS:
-		status.text = "Too large: %d columns (maximum %d). Select a smaller area" % [selection_count(),colony.dig.MAX_COLUMNS]
+		status.text = "%d columns selected • Confirm to queue in batches" % selection_count() if _can_batch_area() else "%d columns selected • Large batches use rectangular Area mode" % selection_count()
 	elif selection_stage == 1 and not select_drag_active:
 		status.text = tr("Drag to select an area, or tap the second corner")
 	elif area_editing:
@@ -2446,7 +2514,7 @@ func _selection_status() -> void:
 					status.text = "%d columns • %s • %d solid blocks / %d skipped • Confirm" % [selection_count(),mode_hint,int(plan["blocks"]),int(plan["skipped"])]
 				"Place":
 					var height_hint := 1 if area_build_mode == TerrainPlan.BuildMode.FLOOR else place_height
-					status.text = "%d blocks • Height %d • %d free build slots" % [_planned_build_count(),height_hint,BuilderJobs.MAX_ORDERS-colony.builder.orders.size()]
+					status.text = "%d blocks • Height %d • %s" % [_planned_build_count(),height_hint,"Confirm to queue in batches" if _needs_area_batches() and _can_batch_area() else "%d free build slots" % (BuilderJobs.MAX_ORDERS-colony.builder.orders.size())]
 				_: status.text = "%d columns selected • Choose Mine or Place" % selection_count()
 	_update_action_buttons()
 
@@ -2477,7 +2545,6 @@ func update_selection_preview() -> void:
 	selection_preview.position = Vector3(float(x0+x1+1)*0.5,center_y,float(z0+z1+1)*0.5)
 	var paint := selection_preview.material_override as StandardMaterial3D
 	paint.albedo_color = Color(0.9,0.22,0.2,0.35) if area_intent == "Mine" else (Color(0.2,0.72,1.0,0.25) if area_intent == "Place" else Color(0.95,0.76,0.22,0.4))
-	if selection_count()>colony.dig.MAX_COLUMNS: paint.albedo_color = Color(1.0,0.42,0.1,0.4)
 
 func _update_cell_preview() -> void:
 	if selection_cells_preview == null:
@@ -2602,35 +2669,30 @@ func _place_selected() -> void:
 	var block := area_material_selector.get_selected_id()
 	var base_y := selection_first.y + 1
 	var area_group: int = colony.builder.begin_area()
-	var queued := 0
 	var markers: Array[Vector3i] = []
 	var skipped := 0
 	var keys := _selection_columns()
 	for i in keys.size():
-		var key := keys[i]
 		var height := TerrainPlan.build_height(area_build_mode,i,place_height)
-		for level in range(height):
-			var target := Vector3i(key.x,base_y+level,key.y)
-			var support := target+Vector3i.DOWN
-			# Extend compatible existing terrain/orders without duplicating them.
-			if world.block_at(target) == block or int(colony.builder.orders.get(target,-1)) == block:
-				continue
-			var accepted := false
-			if colony.builder.orders.has(support):
-				accepted = colony.builder.designate_above(target,block,support,true,area_group)
-			else:
-				accepted = colony.builder.designate(target,block,true,area_group)
-			if not accepted:
-				skipped += height-level
-				break
-			queued += 1
-			markers.append(target)
+		skipped += _queue_build_column(keys[i],base_y,height,block,area_group,markers)
+	var queued := markers.size()
 
 	if queued > 0:
 		show_build_markers(markers)
 		clear_selection()
 		action_mode = "Pan"
 	status.text = "Queued %d blocks; %d already built/queued; %d invalid or unsupported. Occupied sites wait for clearance." % [queued,maxi(0,desired-queued-skipped),skipped]
+
+func _queue_build_column(key: Vector2i, base_y: int, height: int, block: int, group: int, markers: Array[Vector3i]) -> int:
+	for level in range(height):
+		var target := Vector3i(key.x,base_y+level,key.y)
+		var support := target+Vector3i.DOWN
+		if world.block_at(target) == block or int(colony.builder.orders.get(target,-1)) == block:
+			continue
+		var accepted := colony.builder.designate_above(target,block,support,true,group) if colony.builder.orders.has(support) else colony.builder.designate(target,block,true,group)
+		if not accepted: return height-level
+		markers.append(target)
+	return 0
 
 func _cancel_area() -> void:
 	if selection_stage == 0:
@@ -2723,7 +2785,8 @@ func _update_action_buttons() -> void:
 	if area_ready and area_intent == "Place" and place_height_controls != null and area_build_mode == TerrainPlan.BuildMode.FLOOR: place_height_controls.hide()
 	if area_confirm != null:
 		area_confirm.visible = area_ready and not area_intent.is_empty()
-		area_confirm.disabled = area_editing or selection_count() <= 0 or selection_count() > colony.dig.MAX_COLUMNS or (area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
+		var batched := _needs_area_batches()
+		area_confirm.disabled = area_editing or selection_count() <= 0 or (batched and (not _can_batch_area() or not pending_area.is_empty())) or (not batched and area_intent == "Place" and _planned_build_count() > BuilderJobs.MAX_ORDERS-colony.builder.orders.size())
 	for intent in area_mode_buttons:
 		area_mode_buttons[intent].set_pressed_no_signal(area_intent == intent)
 	if exit_tool_button != null:
@@ -3715,6 +3778,7 @@ func _process(_delta: float) -> void:
 	hud_elapsed += _delta
 	if hud_elapsed >= HUD_UPDATE_INTERVAL:
 		hud_elapsed = 0.0
+		if simulation_speed > 0.0: _feed_area_batch()
 		update_info()
 		_refresh_layer_objects()
 		_update_mining_cracks()

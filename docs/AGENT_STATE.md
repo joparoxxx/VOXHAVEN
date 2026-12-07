@@ -1,5 +1,10 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Large rectangular selections and side placement
+- Large rectangular Fill/Floor and Excavate/Level/Layer confirmations stage up to eight columns per HUD interval as existing job capacity opens. Work orders shows the remaining count and can cancel unstaged batches. Staged work is session-only and advanced shapes retain their existing bounds.
+- Build labels the single-block route as face placement. Controls, UI layout and selection concurrency regressions cover the 81-column queue, real excavation dispatch and side-face coordinates. Godot 4.5.1 local PASS. Full validation runs on push. Android and APK NOT RUN.
+
+
 ## 2026-12-07 — Quest tracker
 - Quest Journal toggles a compact, session-only progress tracker below the clock. It listens for actual quest changes, shows completed missions awaiting reward, and drops claimed missions. It starts hidden and passes map input through.
 - Godot 4.5.1 UI layout and colony simulation regressions passed. Full Godot validation runs on push. Physical Android and APK NOT RUN. Separate daily filtering remains open along with Q3 colony ranks.

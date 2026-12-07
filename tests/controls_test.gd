@@ -50,6 +50,7 @@ class AreaView extends "res://world/world_view.gd":
 func _initialize() -> void:
 	_check_direct_worker_control()
 	_check_area_placement()
+	_check_large_area_and_side_face()
 	_check_terrain_modes()
 	_check_frontier_theme()
 	_check_management_catalog()
@@ -124,7 +125,7 @@ func _initialize() -> void:
 	view.clear_selection()
 	view._record_selection(Vector3i(0, 0, 0))
 	view._record_selection(Vector3i(8, 0, 8))
-	_check(view.status.text.contains("64"), "Oversized area explains limit")
+	_check(view.selection_count() == 81 and view.status.text.contains("81"), "Large selection keeps the full rectangular footprint")
 	view.clear_selection()
 	_touch(view, 0, true, Vector2(1, 1))
 	_drag(view, 0, Vector2(21, 21), Vector2(20, 20))
@@ -313,6 +314,7 @@ func _check_management_catalog() -> void:
 	var menu = preload("res://world/colony_management.gd")
 	var frontier = preload("res://assets/ui/frontier/frontier_theme.gd")
 	var allowed := ["profile","center","storage","save","mine","select","cancel","clear","stockpile","build_dirt","build_wood","build_stone","build_door","build_bed","build_house","inspect","water","farm","toggle_husbandry","collect_water","beacon_site","craft_site","craft_planks","craft_stone","craft_copper","craft_iron","craft_gold","craft_diamond","craft_heavensteel","craft_repeat","craft_cancel","furnace_site","furnace_repeat","furnace_cancel","craft_pause","furnace_pause","craft_defer","furnace_defer","craft_remove_next","furnace_remove_next","craft_target","furnace_target","haven_chat","survey_start","survey_resume","survey_cancel","trade_accept","research_irrigation","research_workshop","event_accept","event_decline","event_ack","event_mode","pause","speed1","speed2","speed3","new_world","reset_camera","camera_speed","stats","pan","camera","close"]
+	allowed.append_array(["quest_journal","quest_claim","quest_tracker","cancel_pending_area"])
 	var titles := {}
 	var planned := 0
 	var active := 0
@@ -328,7 +330,7 @@ func _check_management_catalog() -> void:
 			else:
 				active += 1
 				_check(row[3] in allowed, "Management action is allowlisted: " + row[3])
-	_check(titles.size() == 17 and menu.PAGES.size() == titles.size(), "All 17 management sections exist")
+	_check(titles.size() == 18 and menu.PAGES.size() == titles.size(), "All management sections exist")
 	_check(planned > 0 and active > 0, "Planned and active controls are represented")
 
 func _check_alerts() -> void:
@@ -582,5 +584,59 @@ func _check_construction_catalog() -> void:
 	_check(summary.contains("Queued: 4 / 64") and summary.contains("Alternative total recipes: 2 Wood OR 4 Planks") and summary.contains("Delivered escrow: 0 Wood, 4 Planks") and summary.contains("1 Dirt, 1 Dressed Stone"),"Construction summary separates demand from escrow")
 	_check(jobs.snapshot() == before,"Construction inspector is read-only")
 	view.place_material_selector.free()
+	view.status.free()
+	view.free()
+
+class FaceView extends "res://world/world_view.gd":
+	var face := Vector3.RIGHT
+	var target := Vector3i.ZERO
+	func _ray_hit(_screen: Vector2) -> Dictionary:
+		return {"position":Vector3(4,50.5,0.5) if face.x > 0.0 else Vector3(3,50.5,0.5),"normal":face}
+	func _place_at(p: Vector3i) -> void:
+		target = p
+
+func _check_large_area_and_side_face() -> void:
+	var face_view := FaceView.new()
+	face_view.action_mode = "Place"
+	face_view.pick_block(Vector2.ZERO)
+	_check(face_view.target == Vector3i(4,50,0),"Right face targets the next block at the same height")
+	face_view.face = Vector3.LEFT
+	face_view.pick_block(Vector2.ZERO)
+	_check(face_view.target == Vector3i(2,50,0),"Left face targets the previous block at the same height")
+	face_view.free()
+	var view := AreaView.new()
+	var world := FlatWorld.new()
+	for x in range(3,12):
+		for z in range(9): world.set_block(Vector3i(x,49,z),World.Block.STONE)
+	view.world = world
+	view.colony.initialize(Vector3i.ZERO)
+	view.colony.builder.terrain = world
+	view.status = Label.new()
+	view.area_material_selector = OptionButton.new()
+	view.area_material_selector.add_item("Dirt",World.Block.DIRT)
+	view.selection_first = Vector3i(3,49,0)
+	view.selection_last = Vector3i(11,49,8)
+	view.selection_stage = 2
+	view.area_intent = "Place"
+	view._confirm_area_intent()
+	_check(view.pending_area.get("count") == 81 and view.selection_stage == 0,"Confirm retains the entire large area")
+	for i in 9: view._feed_area_batch()
+	_check(view.colony.builder.orders.size() == 64 and view.pending_area.get("cursor") == 64,"Large area waits at the active job cap")
+	for p in view.colony.builder.orders.keys().slice(0,17):
+		world.set_block(p,World.Block.DIRT)
+		view.colony.builder.cancel(p)
+	for i in 3: view._feed_area_batch()
+	_check(view.pending_area.is_empty() and view.colony.builder.orders.size() == 64 and view.colony.builder.orders.has(Vector3i(11,50,8)),"All remaining columns enter the queue when slots open")
+	view.colony.dig.terrain = world
+	view.colony.mining.terrain = world
+	view.selection_first = Vector3i(3,49,0)
+	view.selection_last = Vector3i(11,49,8)
+	view.selection_stage = 2
+	view.area_intent = "Mine"
+	view.dig_depth = 1
+	view._confirm_area_intent()
+	view._feed_area_batch()
+	_check(view.colony.dig.columns.size() == 8 and view.pending_area.get("cursor") == 8,"Large excavation sends a bounded batch to the real dig planner")
+	view.area_material_selector.free()
 	view.status.free()
 	view.free()

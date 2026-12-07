@@ -279,6 +279,8 @@ These are commands to **run**, not claims that the latest commit has passed them
 The 2026-11-30 owner-directed touch changes are committed; revised regression tests and physical Android device testing remain unverified for this revision.
 
 
+For rectangular **Area** selections larger than the active queue, confirm once to stage batches. Fill, Floor, Excavate, Level and Layer modes add work as slots open. The remaining batches are session-only and can be cancelled under **Colony → Work orders**. Active orders still use the existing save. For horizontal placement, choose **Build → Place block on a face**, select Wood, tap the exposed side, and confirm the adjacent preview.
+
 ### Restored gravity, safe mining and 3D-viewer camera
 
 - **Gravity restored:** colonists fall to the next standable lower block if terrain disappears beneath them, with cached support probes and interpolated falling animations.

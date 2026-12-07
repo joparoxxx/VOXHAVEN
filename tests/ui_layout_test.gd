@@ -95,7 +95,7 @@ func _run() -> void:
 	check(commands == ["mine_area"],"Mine opens the selection-first route")
 	navigation.open_page("Build",false)
 	for child in navigation.find_children("*","Button",true,false):
-		if child.text in ["Place block","Place area"]: child.pressed.emit()
+		if child.text in ["Place block on a face","Place area"]: child.pressed.emit()
 	check(commands == ["mine_area","place_block","place_area"],"Build exposes separate face and area tools")
 	navigation.open_page("Menu",false)
 	check(not navigation.find_children("*","Button",true,false).any(func(button: Button): return button.text == "Debug sandbox"),"release navigation omits debug entry")
