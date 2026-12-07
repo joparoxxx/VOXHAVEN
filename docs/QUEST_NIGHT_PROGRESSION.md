@@ -1,11 +1,22 @@
 # Quest and night progression implementation specification
 
-**Status — Q3 starter ranks implemented.** The owner reported the Android test was okay with much less lag and requested the next step. Device metrics and individual P0 scenarios were not provided. Implemented quests track committed tree harvests, Stone mining and the first completed nearby survey. The [persistent RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04) still govern combat. Keep the same offline world, stable IDs, existing jobs and Godot 4.5.1.
+**Playable quest catalog on game/colony-foundation.** Six categories have 16 authored player missions. The existing world clock, jobs, terrain and stock ledger drive progress. Recruitment, enemy defeat and structure defense await the [RTS dependencies](GAME_MASTER_PLAN.md#owner-approved-future-direction--persistent-rts--night-zombie-survival-2026-12-04). The broader Night Director and encounter rollout are separate milestones.
+
+| Journal category | Playable missions |
+| --- | --- |
+| Main | First Timber, A Place to Call Home, Camp Stores, Settled In |
+| Daily | Stone Supply, Timber Supply |
+| Exploration | First Survey, Stake a Claim |
+| Milestone | First Haul, First Foundations, First Harvest, Copper Vein, Workshop Order, Toolmaker |
+| Night | First Watch |
+| Emergency | First Aid |
+
+First Watch opens at 19:00 and resolves at the following 05:00 with a living colonist. Collecting drinking water during that watch adds 3 XP. Cancellation or a failed watch permits a fresh attempt on a later night. First Aid opens when a Medic reserves a reachable patient and completes when treatment commits. Both pay once. The Journal category selector filters objectives and reward claims. Daily history retains the eight most recent expired offers.
 
 | Phase | Implementation and exit condition |
 | --- | --- |
 | Q1 — Quest foundation | Define shared quest and objective Resources. Subscribe to committed gameplay events. Verify eligibility, lifecycle, event filtering and actual completion using real jobs. |
-| Q2 — Quest UI | The HUD Quests button opens the Journal directly. A collapsible single-line tracker shows a claimable mission first, then one in progress. Daily filtering and reward notifications remain pending. Update from state changes. Reuse mobile layout and theme. Enable only after save and reward tests pass. |
+| Q2 — Quest UI | The HUD Quests button opens the Journal directly. A collapsible single-line tracker shows a claimable mission first, then one in progress. Category filters, scoped claims and completion notifications are implemented. Update from state changes. Reuse mobile layout and theme. Enable only after save and reward tests pass. |
 | Q3 — Colony progression | Add one XP ledger and data-defined rank requirements. Generate bounded daily offers from eligible templates at morning. Verify cross-requirement gates and deterministic daily offers. |
 | Q4 — Night foundation | Migrate the clock explicitly, expose night number and difficulty, and persist deterministic sunset snapshots. Ship peaceful timing and forecasts first when authorized. |
 | Q5 — Combat integration | After RTS recovery, housing, combat and device gates, implement one enemy and one bounded night wave using registered threat costs. Gate defeat and protection objectives on the corresponding committed events. |
@@ -24,12 +35,12 @@ Use `LOCKED → AVAILABLE → ACTIVE → COMPLETED → REWARDED`, with terminal 
 | Gather, mine specific ore, chop | Use validated resource harvest, `mining.mined` or `woodcut.chopped`. Match item or block ID. Count the designated action once. |
 | Transport | First Haul counts 3 freshly chopped Wood across main and satellite deposits. The gathered_delivered signal reports eligible units after the stock ledger is credited. Stored goods, stock transfers, refunds and automatic recovery of in-flight cargo on load do not count. |
 | Place blocks | First Foundations uses the existing `builder.built` signal. Count a completed Dirt, Stone or Oak Plank voxel after checking the committed cell and temporary scaffold ownership. Three placements earn 2 Dressed Stone and 5 Colony XP. |
-| Construct buildings | Require verified structure identity and completion. Individual placements cannot complete this objective on their own. |
-| Craft equipment | Audit equipment acquisition separately from `batch_committed` for workshop outputs. Activate equipment objectives only when equipment crafting emits its own commit. |
+| Construct buildings | Match the existing 62-component House Shell footprint at the committed site, including the correct door and bed anchors. No world scan. |
+| Craft equipment | Toolmaker observes a successful material-paid tool change. Restores and same-material exchanges do not count. Workshop Order separately counts committed Planks. |
 | Explore territory | First Survey completes when a returning colonist adds a new site to the settlement ledger. Existing worlds with a validated survey qualify on load. The Journal pays 2 Wood and 10 Colony XP once. |
-| Recruit, claim land | Require authoritative recruitment and claim commit events on the target branch. |
-| Defeat, protect, survive | Require resolved encounter events, damage or structure-state checks, and one sunrise event after the matching night. |
-| Previous quest | Check the authoritative quest state and subscribe to the relevant completion transition. |
+| Recruit, claim land | Stake a Claim observes the land ledger growing or an existing owned chunk on load. Release recruitment remains gated. |
+| Defeat, protect, survive | First Watch verifies a matching nightfall and sunrise. Enemy defeat and structure defense await committed encounters and structural damage. |
+| Previous quest | Settled In derives its three objectives from completed First Timber, First Haul and First Foundations. Camp Stores also checks First Haul, colony rank and night number. |
 
 Subscribe once to commit points around `colony_simulation.gd` and index active objectives by event and subject. Use `daily_economy.gd` as a reference for event wiring, and keep the existing Haven Wood target in `ai/objective_manager.gd` compatible. Maintain bounded active missions and a bounded archive. Test valid and invalid sources, duplicate signals, reservation/arrival versus commit, cancelled jobs and reload. Select daily candidates only when progression, resource source, equipment, job eligibility and reachable capability are established with existing bounded checks. Skip or defer an offer when feasibility cannot be established.
 
@@ -50,4 +61,4 @@ Reuse the existing versioned JSON save in `world/world_save.gd`. Add an optional
 
 Extend the existing `developer_tools.gd` debug-build gate for clock jumps, night number, colony XP/level, test mission lifecycle, and state/performance inspection as their subsystems land. Enable enemy, wave, event and threat controls only after those systems exist. Keep debug state out of normal saves and release UI.
 
-Record scope-appropriate test results in `AGENT_STATE.md`. Q1 starter uses the Colony Overview Live data tab for progress and the existing action list for reward claims. The full lifecycle and Journal remain follow-up work. A completed daily remains claimable until paid.
+The debug sandbox can generate, complete, fail and inspect test missions. Test instances are excluded from saved quest rows. Record validation results in `AGENT_STATE.md`. A completed daily remains claimable until paid.

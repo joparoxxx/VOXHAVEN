@@ -96,7 +96,9 @@ func _tools_and_recipes() -> bool:
 	if Tools.can_mine_block(Tools.IRON_PICKAXE,World.Block.HEAVENSTEEL_ORE) or not Tools.can_mine_block(Tools.DIAMOND_PICKAXE,World.Block.HEAVENSTEEL_ORE): return false
 	colony.set_role(1,"Miner")
 	stock.inventory[Resources.IRON_INGOT] = 2
+	if colony.quests.is_complete("toolmaker"): return false
 	if not colony.set_tool(1,Tools.IRON_PICKAXE) or stock.available_units(Resources.IRON_INGOT) != 0: return false
+	if not colony.quests.is_complete("toolmaker"): return false
 	c.paid_remaining = 211
 	if not colony.set_tool(1,Tools.IRON_AXE) or c.paid_remaining != 211: return false
 	var saved := colony.worker_tools()

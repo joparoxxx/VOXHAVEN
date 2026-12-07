@@ -29,6 +29,7 @@ var settlement_progress := Progression.new()
 const Haven = preload("res://ai/objective_manager.gd")
 var haven := Haven.new()
 const ColonyHousing = preload("res://colony/housing.gd")
+const HouseShell = preload("res://colony/house_shell.gd")
 const QuestProgress = preload("res://colony/quest_progress.gd")
 var quests := QuestProgress.new()
 var events := Events.new()
@@ -222,6 +223,7 @@ func restore_production(saved: Dictionary) -> void:
 	settlement_progress.restore(saved.get("settlement_progress",{}),clock.day())
 	haven.restore(saved.get("haven",{}))
 	quests.restore(saved.get("quests",{}),clock.day(),not settlement_progress.surveys.is_empty())
+	if terrain != null and not terrain.land_claims.owned.is_empty(): _record_land_claim(terrain.land_claims.owned.size())
 	wildlife.restore(saved.get("wildlife",{}))
 	_apply_research()
 	_last_event_tick = -1
@@ -385,6 +387,7 @@ func set_worker_shift(id: int,shift: String) -> bool:
 
 func _record_production(item: int,amount: int) -> void:
 	daily_economy.record(clock.day(),item,amount,true)
+	if item in [Resources.FOOD,Resources.DRINKING_WATER]: quests.record("gather",item,amount)
 
 func _record_consumption(item: int,amount: int) -> void:
 	daily_economy.record(clock.day(),item,amount,false)
@@ -392,8 +395,13 @@ func _record_consumption(item: int,amount: int) -> void:
 func _record_furniture_salvage(_p: Vector3i) -> void:
 	_record_production(Resources.WOOD,2)
 
+func _record_land_claim(new_chunks: int) -> void:
+	quests.record("claim_land",0,new_chunks)
+
 func _record_block_placement(cell: Vector3i,block: int) -> void:
 	if builder.scaffold_cells.has(cell): return
+	if not quests.is_complete(QuestProgress.HOUSE) and HouseShell.completed_by(builder.terrain,cell,block):
+		quests.record("build_house")
 	if not builder.is_direct_job(block) and block != World.Block.OAK_PLANK: return
 	if builder.terrain.block_at(cell) == block:
 		quests.record("place_block",block)
@@ -408,6 +416,7 @@ func _record_wood_harvest(_p: Vector3i,amount: int) -> void:
 func _record_recipe(input: int,input_count: int,output: int,output_count: int,fuel: int) -> void:
 	_record_consumption(input,input_count)
 	_record_production(output,output_count)
+	quests.record("craft",output,output_count)
 	if fuel > 0: _record_consumption(Resources.WOOD,fuel)
 
 # No new tasks or movement. Familiarity is observational, capped and
@@ -658,7 +667,12 @@ func advance(delta: float, step_budget: int = MAX_STEPS) -> void:
 		accumulator -= STEP
 		elapsed += STEP
 		clock.advance_tick()
-		if clock.ticks % Clock.TICKS_PER_DAY == 0:
+		var day_tick := clock.ticks % Clock.TICKS_PER_DAY
+		if day_tick == Clock.SUNSET_TICK and living_workers() > 0:
+			quests.begin_night(clock.day())
+		elif day_tick == Clock.SUNRISE_TICK:
+			quests.finish_night(clock.day(),living_workers() > 0)
+		if day_tick == 0:
 			var timber_eligible := false
 			for worker in colonists:
 				if worker.health > 0.0 and worker.job_role == "Woodcutter" and worker.can_work("chop"):
@@ -1124,6 +1138,7 @@ func _start_treatment(medic: Colonist) -> bool:
 		if not _medic_adjacent(medic,patient) and not _approach_patient(medic,patient):
 			continue
 		medic_patients[medic.id] = patient
+		quests.offer_emergency()
 		medic.work_progress = 0.0
 		medic.activity = "Going to treat " + patient.display_name
 		return true
@@ -1156,6 +1171,7 @@ func _continue_treatment(medic: Colonist) -> bool:
 		medic_patients.erase(medic.id)
 		medic.work_progress = 0.0
 		medic.activity = "Treated " + patient.display_name
+		quests.record("treat")
 	return true
 
 func execute(c: Colonist) -> void:
@@ -1720,8 +1736,10 @@ func _change_tool(worker_id: int, tool: int, restoring: bool) -> bool:
 		_next_job_search.erase(c.id)
 		_passages.erase(c.id)
 		_idle_yields.erase(c.id)
+		var crafted := not restoring and Tools.material(tool) != 0 and Tools.material(c.tool_id) != Tools.material(tool)
 		c.tool_id = tool
 		c.activity = "Idle"
+		if crafted: quests.record("make_tool",tool)
 		return true
 	return false
 

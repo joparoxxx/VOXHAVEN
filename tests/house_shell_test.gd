@@ -52,6 +52,7 @@ func _initialize() -> void:
  colony.logistics.inventory[Resources.WOOD] = House.WOOD_COST
  ok = ok and House.queue(colony.builder,origin) and colony.builder.orders.size() == House.BLOCK_COUNT
  ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == House.WOOD_COST
+ ok = ok and not colony.quests.is_complete(colony.quests.HOUSE)
  var roof_gate := origin+Vector3i(0,3,0)
  ok = ok and colony.builder.prerequisites.has(roof_gate) and not colony.builder._prerequisites_met(roof_gate)
  # Queued unsupported upper components survive the existing v1 save format.
@@ -91,6 +92,11 @@ func _initialize() -> void:
    " stock ",colony.logistics.inventory," drops ",colony.mining.drops)
   for p in colony.builder.orders:
    printerr("Pending shell component: ",p," ",colony.builder.order_status(p))
+ ok = ok and colony.quests.is_complete(colony.quests.HOUSE) and House.completed_at(world,origin)
+ world.set_block(origin,World.Block.AIR)
+ ok = ok and not House.completed_by(world,bed,colony.builder.BED_JOB)
+ world.set_block(origin,World.Block.OAK_PLANK)
+ ok = ok and House.completed_by(world,origin,World.Block.OAK_PLANK)
  ok = ok and placed == House.BLOCK_COUNT and colony.builder.orders.is_empty()
  ok = ok and colony.logistics.inventory.get(Resources.WOOD,0) == 0 and colony.logistics.carried.is_empty()
  # A two-high open doorway reaches the interior, and the scaffold reaches the roof.

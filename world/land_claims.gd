@@ -2,6 +2,7 @@ extends RefCounted
 ## Offline territory metadata, independent from terrain and work orders.
 const LIMIT := 64
 const COORD_LIMIT := 100000
+signal expanded(new_chunks: int)
 var owned: Dictionary = {}
 
 func valid_key(key: Vector2i) -> bool:
@@ -14,7 +15,9 @@ func set_claims(keys: Array[Vector2i], claimed: bool) -> bool:
 		if claimed: next[key] = true
 		else: next.erase(key)
 	if next.size() > LIMIT: return false
+	var added := next.size()-owned.size()
 	owned = next
+	if added > 0: expanded.emit(added)
 	return true
 
 func contains(key: Vector2i) -> bool:
@@ -36,4 +39,5 @@ func restore(raw: Variant) -> bool:
 		var key := Vector2i(int(row[0]),int(row[1]))
 		if key not in keys: keys.append(key)
 	owned.clear()
-	return set_claims(keys,true)
+	for key in keys: owned[key] = true
+	return true

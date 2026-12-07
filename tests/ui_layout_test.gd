@@ -158,7 +158,12 @@ func _run() -> void:
 	journal_view.colony = colony
 	journal_view.colony_management = menu
 	colony.quests.record("chop",Resources.WOOD,3)
-	journal_view._refresh_management()
+	menu.section_changed.connect(journal_view._refresh_management)
+	menu.quest_filter.select(colony.quests.CATEGORIES.find("Daily"))
+	menu.quest_filter.item_selected.emit(menu.quest_filter.selected)
+	check(menu.summary.text.contains("Stone Supply") and not menu.summary.text.contains("First Timber"),"Daily filter shows only daily missions")
+	menu.quest_filter.select(0)
+	menu.quest_filter.item_selected.emit(0)
 	check(menu.summary.text.contains("First Timber — Reward ready"),"quest progress reaches the journal")
 	menu.command_requested.connect(journal_view._management_command)
 	var journal_commands: Array[String] = []

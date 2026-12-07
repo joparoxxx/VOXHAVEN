@@ -34,6 +34,30 @@ static func cells(origin: Vector3i) -> Array[Vector3i]:
 	result.append(origin+Vector3i(2,1,1))
 	return result
 
+# Match the committed component against this blueprint. Existing worlds and
+# copied orders need no new instance ID. Only local furniture lookups precede
+# the full check, and callers stop checking once the milestone is earned.
+static var _offsets := cells(Vector3i.ZERO)
+const DOOR_OFFSET := Vector3i(1,1,0)
+const BED_OFFSET := Vector3i(2,1,1)
+
+static func completed_at(world: World,origin: Vector3i) -> bool:
+	if world.furniture.get(origin+DOOR_OFFSET,{}).get("kind") != "door": return false
+	if world.furniture.get(origin+BED_OFFSET,{}).get("kind") != "bed": return false
+	for offset in _offsets:
+		if offset != DOOR_OFFSET and offset != BED_OFFSET and world.block_at(origin+offset) != World.Block.OAK_PLANK:
+			return false
+	return true
+
+static func completed_by(world: World,cell: Vector3i,block: int) -> bool:
+	if world.furniture.size() < 2: return false
+	if block == Builder.DOOR_JOB: return completed_at(world,cell-DOOR_OFFSET)
+	if block == Builder.BED_JOB: return completed_at(world,cell-BED_OFFSET)
+	if block == World.Block.OAK_PLANK:
+		for offset in _offsets:
+			if offset != DOOR_OFFSET and offset != BED_OFFSET and completed_at(world,cell-offset): return true
+	return false
+
 static func preview_cells(origin: Vector3i) -> Array[Vector3i]:
 	var result := cells(origin)
 	result.append(origin+Vector3i(1,2,0))

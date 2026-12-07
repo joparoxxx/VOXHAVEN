@@ -20,7 +20,8 @@ const PAGES := {
 		["Center settlement","Return the camera to the colony.","house","center"],
 		["Quest Journal","Check main, daily and exploration missions.","checklist","quest_journal"]],
 	"Quest Journal": [
-		["Claim mission reward","Collect the next completed mission reward in the main stockpile.","checklist","quest_claim"],
+		["Claim mission reward","Collect a completed reward from the selected mission category.","checklist","quest_claim"],
+		["Cancel night watch","Leave the active watch and try again at the next nightfall.","close","quest_cancel_watch"],
 		["Toggle quest tracker","Show or hide mission progress below the clock.","checklist","quest_tracker"],
 		["Promote colony","Check the next rank requirements and promote when eligible.","research","colony_promote"]],
 	"Colonists": [
@@ -155,6 +156,8 @@ const GROUPS := [
 ]
 var group_buttons: Array[Button] = []
 var section_buttons: HFlowContainer
+const Quests = preload("res://colony/quest_progress.gd")
+var quest_filter: OptionButton
 var summary: Label
 var cards: VBoxContainer
 var action_scroll: ScrollContainer
@@ -188,6 +191,11 @@ func _ready() -> void:
 		group_buttons.append(button)
 	section_buttons = HFlowContainer.new()
 	body.add_child(section_buttons)
+	quest_filter = OptionButton.new()
+	quest_filter.custom_minimum_size.y = 44
+	for category in Quests.CATEGORIES: quest_filter.add_item(category+" missions")
+	quest_filter.item_selected.connect(_change_quest_filter)
+	body.add_child(quest_filter)
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_constant_override("side_margin",0)
@@ -217,6 +225,10 @@ func _ready() -> void:
 	Frontier.Feedback.bind_tree(self)
 	show_section(0)
 
+func _change_quest_filter(_index: int) -> void:
+	scroll.scroll_vertical = 0
+	section_changed.emit()
+
 func section_name() -> String:
 	return SECTIONS[current_section][0]
 
@@ -244,6 +256,8 @@ func show_section(index: int) -> void:
 		Frontier.decorate(button,SECTIONS[section_index][1],"FrontierTool")
 		button.pressed.connect(show_section.bind(section_index))
 		section_buttons.add_child(button)
+	quest_filter.visible = section_name() == "Quest Journal"
+	section_buttons.visible = not quest_filter.visible
 	active_rows.clear()
 	var descriptions := PackedStringArray()
 	for row in PAGES[section_name()]:
@@ -323,5 +337,5 @@ func set_live_summary(value: String) -> void:
 	if summary != null and summary.text != value: summary.text = value
 
 func _request(command: String) -> void:
-	if command not in ["quest_claim","quest_tracker","colony_promote"]: hide()
+	if command not in ["quest_claim","quest_tracker","colony_promote","quest_cancel_watch"]: hide()
 	command_requested.emit(command)

@@ -1,5 +1,13 @@
 # VOXHAVEN agent checkpoint — mobile usability branch
 
+## 2026-12-07 — Playable quest catalog and Journal
+- Phase: Q1/Q2 playable objectives, Q7 quest persistence. 16 authored missions in six categories. First Watch uses existing 19:00 and 05:00 world-clock boundaries. House completion checks the full 62-component furnished blueprint at the committed site.
+- Completed: event-indexed tracking, prerequisite/rank/night gates, one-time filtered claims, optional night bonus, retry after cancelled/failed watches, eight expired daily records, category filtering, completion feedback and sandbox-only quest controls.
+- Modified: quest progress, colony simulation, clock, house blueprint validation, land-claim events, Journal/HUD, gameplay regression suites and validation registration.
+- Verified: Godot 4.5.1 gameplay group `all` passed 43/43 locally. Rendered HUD-to-Journal category switch and window fit passed at 960×540 and 854×480. Prior full CI passed on b3c44d7. Physical Android untested.
+- Gated: recruitment is disabled in release gameplay. Enemy defeat and structure defense require the combat/damage runtime and existing RTS acceptance. No normal quest references these systems.
+- Next task: Android Journal usability and save/resume acceptance. See the quest roadmap for the separate Q4 clock migration.
+
 ## 2026-12-07 — First Foundations Builder milestone
 - Three permanent Builder voxel placements qualify across single, area and blueprint orders. The simulation observes the completed build signal, filters temporary scaffold cells and furniture jobs, and verifies the terrain at the target. Existing worlds start this objective at zero.
 - Modified quest progress, simulation and the builder, scaffold and wood delivery regressions. Godot 4.5.1 builder jobs, scaffold, wood delivery, colony simulation and UI layout passed locally, including partial progress reload and a one-time reward claim. Physical Android untested.

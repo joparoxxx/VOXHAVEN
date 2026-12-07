@@ -330,6 +330,7 @@ func _ready() -> void:
 	update_camera()
 	refresh_chunks()
 	spawn_colony(spawn)
+	world.land_claims.expanded.connect(colony._record_land_claim)
 	wildlife.terrain = world
 	colony.mining.terrain = world
 	colony.logistics.terrain = world
@@ -503,6 +504,7 @@ func _ready() -> void:
 	quest_tracker.add_theme_font_size_override("font_size",14)
 	quest_tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock_contents.add_child(quest_tracker)
+	colony.quests.completed.connect(_on_quest_completed)
 	colony.quests.changed.connect(_update_quest_tracker)
 	_update_quest_tracker()
 	var panel := _dock_hud_panel(hud, frontier_theme, true)
@@ -1316,8 +1318,12 @@ func _management_command(command: String) -> void:
 			quest_feedback = colony.promote_colony()
 			colony_management.tabs.current_tab = 1
 			_refresh_management()
+		"quest_cancel_watch":
+			quest_feedback = "Watch cancelled. Try again next nightfall." if colony.quests.cancel_watch() else "No active watch."
+			colony_management.tabs.current_tab = 1
+			_refresh_management()
 		"quest_claim":
-			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day())
+			quest_feedback = colony.quests.claim_next(colony.logistics,colony.clock.day(),_quest_category())
 			colony_management.tabs.current_tab = 1
 			_refresh_management()
 		"survey_start":
@@ -1451,7 +1457,18 @@ func _station_rooms() -> String:
 		station_room_cache = {"workshop":Housing.station_room(world,colony.craft.station,colony.logistics.depot),"furnace":Housing.station_room(world,colony.furnace.station,colony.logistics.depot)}
 	return "Workshop: %s | Furnace: %s" % [station_room_cache["workshop"],station_room_cache["furnace"]]
 
+func _quest_category() -> String:
+	return colony.quests.CATEGORIES[colony_management.quest_filter.selected]
+
+func _on_quest_completed(title: String) -> void:
+	quest_feedback = title+" complete · Claim in the Quest Journal"
+	if status != null: status.text = quest_feedback
+	if colony_management != null and colony_management.visible and colony_management.section_name() == "Quest Journal":
+		_refresh_management()
+
 func _update_quest_tracker() -> void:
+	if colony_management != null and colony_management.visible and colony_management.section_name() == "Quest Journal":
+		_refresh_management()
 	if quest_tracker == null: return
 	if not quest_tracker_enabled:
 		quest_tracker.hide()
@@ -1470,7 +1487,7 @@ func _refresh_management() -> void:
 			result = "Population: %d | Storage: %d / %d\nDrops: %d | Mining: %d | Timber: %d | Building: %d" % [colony.colonists.size(), logistics.stored_units(), logistics.capacity, logistics.unhauled_units(), colony.mining.designations.size(), colony.woodcut.designations.size(), colony.builder.orders.size()]
 			result += "\n\n"+colony.quests.rank_summary()+"\n"+colony.quests.summary()
 		"Quest Journal":
-			result = colony.quests.rank_summary()+"\n\n"+colony.quests.summary()
+			result = colony.quests.rank_summary()+"\n"+colony.quests.summary(_quest_category(),true)
 			if not quest_feedback.is_empty(): result += "\n\n"+quest_feedback
 		"Colonists":
 			var lines := PackedStringArray()
@@ -1810,6 +1827,8 @@ func _make_debug_dialog(layer: CanvasLayer, skin: Theme) -> void:
 	_debug_button(debug_actions,"Stress needs (90 hunger/thirst)","warning",_debug_stress_needs)
 	_debug_button(debug_actions,"Pause / resume simulation","pause",_debug_toggle_pause)
 	_debug_button(debug_actions,"Step simulation 0.25 s","fast_forward",_debug_step)
+	for command in ["Generate test quest","Complete test quest","Fail test quest","Inspect quests"]:
+		_debug_button(debug_actions,command,"checklist",_debug_quest.bind(command))
 	_debug_button(debug_actions,"Show performance stats","info",_debug_show_stats)
 	_debug_button(debug_actions,"Discard sandbox & reload","refresh",_debug_exit)
 	debug_feedback = Label.new()
@@ -1843,6 +1862,20 @@ func _start_debug_sandbox() -> void:
 	debug_actions.show()
 	debug_feedback.text = "Sandbox active. Normal save is protected."
 	update_info()
+
+func _debug_quest(command: String) -> void:
+	if not _debug_ready(): return
+	var quests = colony.quests
+	match command:
+		"Generate test quest": quests.generate_test_quest()
+		"Complete test quest": quests.record("sandbox_delivery")
+		"Fail test quest": quests.fail_test_quest()
+		"Inspect quests":
+			var rows := PackedStringArray()
+			for id in quests.quest_ids: rows.append("%s · %s" % [id,quests.state(id)])
+			debug_feedback.text = "\n".join(rows)
+			return
+	debug_feedback.text = "Test Delivery · "+quests.state(quests.TEST)
 
 func _debug_ready() -> bool:
 	return Developer.available() and debug_active
@@ -2375,7 +2408,7 @@ func update_info() -> void:
 		colonist_profile.refresh()
 	if storage_dialog != null and storage_dialog.visible:
 		_refresh_storage_dialog()
-	_refresh_management()
+	if colony_management != null and colony_management.section_name() != "Quest Journal": _refresh_management()
 	if action_mode == "Move colonist" and _controlled_worker() == null:
 		var live := _move_ids()
 		if move_group_enabled and not live.is_empty():

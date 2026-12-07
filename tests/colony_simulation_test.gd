@@ -215,6 +215,7 @@ func _farm_test() -> bool:
 			restored.farm.restore(Save.restore_farm(path))
 			persisted = restored.farm.snapshot() == colony.farm.snapshot() and Save.restore_worker_roles(path).has("Farmer")
 		if colony.logistics.inventory.get(Resources.FOOD,0) >= Farm.FOOD_YIELD: break
+	ok = ok and colony.quests.state("first_harvest") == "COMPLETED"
 	ok = ok and grew and persisted and colony.logistics.inventory.get(Resources.FOOD,0) == Farm.FOOD_YIELD
 	ok = ok and colony.farm.cancel(plot) and colony.farm.plots.is_empty() and not colony.farm.has_assignment(1)
 	ok = ok and colony.farm.designate(plot)
@@ -603,6 +604,7 @@ func _craft_test() -> bool:
 	colony.clock.restore(Clock.TICKS_PER_DAY-1)
 	colony.daily_economy.roll(colony.clock.day())
 	var economy_saved: Dictionary = JSON.parse_string(JSON.stringify(colony.production_snapshot()))
+	ok = ok and colony.quests.state("workshop_order") == "COMPLETED"
 	var economy_copy := Colony.new()
 	economy_copy.initialize(Vector3i.ZERO)
 	economy_copy.clock.restore(colony.clock.ticks)

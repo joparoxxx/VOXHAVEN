@@ -2,6 +2,10 @@ extends RefCounted
 ## Calendar independent from transient AI retry timers. One tick = 0.25s.
 const DAY_SECONDS := 600.0
 const TICKS_PER_DAY := 2400
+const SUNSET_HOUR := 19
+const SUNRISE_HOUR := 5
+const SUNSET_TICK := TICKS_PER_DAY * SUNSET_HOUR / 24
+const SUNRISE_TICK := TICKS_PER_DAY * SUNRISE_HOUR / 24
 const START_TICK := 800 # 08:00 on day one
 const REST_FROM_HOUR := 21.0
 const REST_UNTIL_HOUR := 6.0
@@ -29,7 +33,7 @@ func clock_label() -> String:
 
 func period() -> String:
 	var h := hour()
-	if h < 5.0 or h >= 19.0: return "Night"
+	if h < SUNRISE_HOUR or h >= SUNSET_HOUR: return "Night"
 	if h < 7.0: return "Dawn"
 	if h < 17.0: return "Daylight"
 	return "Dusk"

@@ -99,11 +99,13 @@ func _test_medic() -> void:
 	colony.colonists[2].health = 0.0
 	_check(colony.set_role(medic.id,"Medic") and colony.set_role(patient.id,"Shield Guard"),"medic can be assigned")
 	colony.advance(Colony.STEP)
+	_check(colony.quests.state(colony.quests.EMERGENCY) == "ACTIVE","First Aid activates when a real patient is reserved")
 	_check(colony.active_job_count(medic.id) == 1 and not medic.route.is_empty(),"medic reserves a patient and approaches")
 	for tick in 80:
 		if patient.health > 55.0:
 			break
 		colony.advance(Colony.STEP)
+	_check(colony.quests.state(colony.quests.EMERGENCY) == "COMPLETED","only a completed treatment earns First Aid")
 	_check(patient.health == 75.0 and medic.stamina < 95.0,"medic treats a living patient and spends stamina")
 	_check(colony.active_job_count(medic.id) == 0,"completed treatment releases its reservation")
 	var path := "user://vox-medic-role-test.json"

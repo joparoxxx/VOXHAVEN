@@ -179,7 +179,7 @@ jobs:
         run: |
           set -o pipefail
           failed=()
-          for test in haven_intelligence_test settlement_progression_test event_director_test environment_test settlement_test equipment_progression_test scaffold_test colonist_v2_gameplay_test controls_test camera_controls_test colonist_profile_test selection_concurrency_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test mining_support_camera_test mining_jobs_test role_and_mine_tool_test worker_jobs_test beacon_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test woodcut_stockpile_test stockpile_view_test; do
+          for test in quest_catalog_test haven_intelligence_test settlement_progression_test event_director_test environment_test settlement_test equipment_progression_test scaffold_test colonist_v2_gameplay_test controls_test camera_controls_test colonist_profile_test selection_concurrency_test colony_simulation_test colony_ai_test colonist_movement_test colonist_path_avoidance_test mining_support_camera_test mining_jobs_test role_and_mine_tool_test worker_jobs_test beacon_test builder_jobs_test resource_logistics_test hauling_queue_test resource_conservation_test woodcut_stockpile_test stockpile_view_test; do
             if ! timeout 180 godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "$test.log"; then
               failed+=("$test")
             elif grep -E 'SCRIPT ERROR:|ERROR:' "$test.log"; then
